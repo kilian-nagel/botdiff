@@ -11,7 +11,7 @@ import pytest
 from aiohttp import web
 
 import riot_api
-from riot_api import RateLimiter, RiotAPI, RiotAPIError, parse_rate_limits
+from riot_api import RateLimiter, RiotAPI, RiotAPIError, parse_rate_limits, region_for_platform
 
 
 @pytest.fixture
@@ -185,3 +185,22 @@ async def test_le_client_passe_par_le_limiteur(server, monkeypatch) -> None:
         await c._request(server["base"] + "/ok")
     await c.close()
     assert time.monotonic() - start >= 0.29
+
+
+# ── Serveur → région ────────────────────────────────────────
+@pytest.mark.parametrize(
+    "platform, region",
+    [("euw1", "europe"), ("EUN1", "europe"), ("na1", "americas"), ("kr", "asia"), ("vn2", "sea")],
+)
+def test_region_for_platform(platform, region) -> None:
+    assert region_for_platform(platform) == region
+
+
+def test_region_for_platform_inconnue() -> None:
+    with pytest.raises(ValueError, match="Serveur inconnu"):
+        region_for_platform("euw")
+
+
+def test_account_v1_jamais_sur_sea() -> None:
+    assert RiotAPI("K", region="europe").account_region == "europe"
+    assert RiotAPI("K", region="sea").account_region == "asia"

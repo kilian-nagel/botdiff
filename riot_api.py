@@ -31,6 +31,26 @@ MATCH_V5_DETAIL_URL = "https://{region}.api.riotgames.com/lol/match/v5/matches/{
 # Limites d'une clé de développement : 20 requêtes / 1 s et 100 requêtes / 2 min.
 DEFAULT_RATE_LIMITS: list[tuple[int, float]] = [(20, 1.0), (100, 120.0)]
 
+# Serveur de jeu (platform) → région de routage de Match-V5.
+PLATFORM_REGIONS = {
+    "euw1": "europe", "eun1": "europe", "tr1": "europe", "ru": "europe", "me1": "europe",
+    "na1": "americas", "br1": "americas", "la1": "americas", "la2": "americas",
+    "kr": "asia", "jp1": "asia",
+    "oc1": "sea", "ph2": "sea", "sg2": "sea", "th2": "sea", "tw2": "sea", "vn2": "sea",
+}  # fmt: skip
+# Account-V1 n'existe pas sur "sea" : on passe par "asia".
+ACCOUNT_REGIONS = {"sea": "asia"}
+
+
+def region_for_platform(platform: str) -> str:
+    """Région de routage correspondant à un serveur de jeu (ex : euw1 → europe)."""
+    try:
+        return PLATFORM_REGIONS[platform.lower()]
+    except KeyError:
+        known = ", ".join(sorted(PLATFORM_REGIONS))
+        raise ValueError(f"Serveur inconnu : {platform!r} (valeurs possibles : {known})") from None
+
+
 _RETRY = object()  # sentinelle interne : la requête doit être retentée
 
 
@@ -93,6 +113,7 @@ class RiotAPI:
     ) -> None:
         self.api_key = api_key
         self.region = region
+        self.account_region = ACCOUNT_REGIONS.get(region, region)
         self.limiter = RateLimiter(DEFAULT_RATE_LIMITS if rate_limits is None else rate_limits)
         self._session: aiohttp.ClientSession | None = None
 
@@ -147,7 +168,7 @@ class RiotAPI:
     # ── Account-V1 ──────────────────────────────────────────
     async def get_puuid(self, game_name: str, tag_line: str) -> str:
         url = ACCOUNT_V1_URL.format(
-            region=self.region,
+            region=self.account_region,
             game_name=quote(game_name, safe=""),
             tag_line=quote(tag_line, safe=""),
         )
@@ -155,7 +176,7 @@ class RiotAPI:
         return data["puuid"]
 
     async def get_account_by_puuid(self, puuid: str) -> dict[str, Any]:
-        url = ACCOUNT_V1_PUUID_URL.format(region=self.region, puuid=puuid)
+        url = ACCOUNT_V1_PUUID_URL.format(region=self.account_region, puuid=puuid)
         return await self._request(url)
 
     # ── Match-V5 ────────────────────────────────────────────

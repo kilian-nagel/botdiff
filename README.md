@@ -23,8 +23,8 @@ Variables du `.env` :
 | ------------------ | ----------- | ------------------------------------------------------------ |
 | `DISCORD_TOKEN`    |             | Token du bot Discord                                         |
 | `RIOT_API_KEY`     |             | Clé API Riot                                                 |
-| `RIOT_REGION`      | `europe`    | Routage Account-V1 / Match-V5 (`europe`, `americas`, `asia`) |
-| `RIOT_PLATFORM`    | `euw1`      | Serveur de jeu (`euw1`, `na1`, `kr`…)                        |
+| `RIOT_PLATFORM`    | `euw1`      | Serveur de jeu des joueurs suivis (`euw1`, `eun1`, `na1`, `kr`…) |
+| `RIOT_REGION`      | déduite     | Région de routage, déduite du serveur (`euw1` → `europe`)    |
 | `RIOT_RATE_LIMITS` | `20:1,100:120` | Limites de débit de la clé (`requêtes:secondes`)         |
 | `BOTDIFF_DATA_DIR` | `/app/data` | Dossier de la base SQLite                                    |
 
@@ -59,6 +59,8 @@ Toutes les 2 minutes, le bot récupère les derniers matchs de chaque joueur sui
 Si plusieurs joueurs suivis étaient dans la même partie, un seul message est envoyé. Les boutons des messages (Profil, Détails) continuent de fonctionner après un redémarrage du bot.
 
 Les requêtes vers l'API Riot respectent les limites de débit de la clé (`RIOT_RATE_LIMITS`). Un joueur suivi sur plusieurs serveurs n'est interrogé qu'une fois par cycle. Si Riot renvoie quand même une erreur 429, le bot attend le délai du header `Retry-After`. Une erreur sur un joueur n'empêche pas le traitement des autres.
+
+Tous les joueurs suivis doivent être sur le même serveur (`RIOT_PLATFORM`). Un joueur d'un autre serveur de la même région (EUNE avec EUW, par exemple) aura ses parties détectées, mais pas son rang.
 
 La clé API de développement Riot expire toutes les 24 h. Pour un usage permanent, il faut demander une clé personnelle ou de production.
 

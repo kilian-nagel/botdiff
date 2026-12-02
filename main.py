@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 
 from bot import BotDiff
 from database import Database
-from riot_api import DEFAULT_RATE_LIMITS, RiotAPI, parse_rate_limits
+from riot_api import DEFAULT_RATE_LIMITS, RiotAPI, parse_rate_limits, region_for_platform
 
 
 def main() -> None:
@@ -22,6 +22,14 @@ def main() -> None:
         sys.exit("Variable d'environnement DISCORD_TOKEN manquante.")
     if not riot_api_key:
         sys.exit("Variable d'environnement RIOT_API_KEY manquante.")
+
+    platform = os.getenv("RIOT_PLATFORM", "euw1").lower()
+    region = os.getenv("RIOT_REGION")  # facultatif : déduit du serveur
+    if not region:
+        try:
+            region = region_for_platform(platform)
+        except ValueError as exc:
+            sys.exit(f"RIOT_PLATFORM invalide : {exc}")
 
     rate_limits = DEFAULT_RATE_LIMITS
     if spec := os.getenv("RIOT_RATE_LIMITS"):
@@ -38,12 +46,12 @@ def main() -> None:
 
     riot = RiotAPI(
         api_key=riot_api_key,
-        region=os.getenv("RIOT_REGION", "europe"),
+        region=region,
         rate_limits=rate_limits,
     )
-    bot = BotDiff(riot_api=riot, db=Database(), platform=os.getenv("RIOT_PLATFORM", "euw1"))
+    bot = BotDiff(riot_api=riot, db=Database(), platform=platform)
 
-    logging.info("Démarrage de BotDiff…")
+    logging.info("Démarrage de BotDiff (serveur %s, région %s)…", platform, region)
     bot.run(discord_token, log_handler=None)
 
 
