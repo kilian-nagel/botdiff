@@ -38,6 +38,21 @@ git pull && docker compose up -d --build   # mettre à jour
 
 La base SQLite est stockée dans le volume `botdiff_data`. Le bot tourne sous un utilisateur sans droits root.
 
+## Déploiement automatique
+
+Chaque push sur `main` lance `ruff` et `pytest`, puis, s'ils passent, se connecte en SSH au VPS pour faire `git pull` et `docker compose up -d --build` (`.github/workflows/deploy.yml`). Les pull requests lancent seulement les tests.
+
+Secrets à créer dans l'environnement GitHub `production` (Settings → Environments) :
+
+| Secret            | Contenu                                                        |
+|-------------------|----------------------------------------------------------------|
+| `VPS_HOST`        | IP ou domaine du VPS                                           |
+| `VPS_USER`        | utilisateur SSH (membre du groupe `docker`)                    |
+| `VPS_PORT`        | port SSH (facultatif, `22` par défaut)                         |
+| `VPS_APP_DIR`     | chemin du dépôt cloné sur le VPS                               |
+| `VPS_SSH_KEY`     | clé privée dédiée au déploiement                               |
+| `VPS_KNOWN_HOSTS` | sortie de `ssh-keyscan -p <port> <host>`, lancée depuis ta machine |
+
 ## Commandes
 
 | Commande                      | Description                                                    |
