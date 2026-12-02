@@ -18,7 +18,7 @@ from discord.ext import commands, tasks
 from database import TrackedPlayer
 from embeds.leaderboard import build_leaderboard_embed
 from embeds.match import build_match_embed
-from leaderboard import TIMEZONE, Week
+from leaderboard import TIMEZONE, Week, counts_for_leaderboard
 from models import Match, match_sort_key
 from ranks import Rank, RankChange, detect_rank_change, find_solo_queue
 from riot_api import RiotAPIError
@@ -217,13 +217,14 @@ class TrackingCog(commands.Cog):
             participant = match.participant(player.puuid)
             if participant is None or match.is_remake(participant):
                 continue
-            self.bot.db.record_match_result(
-                player.puuid,
-                player.guild_id,
-                match.match_id,
-                participant.win,
-                match.ended_at or int(time.time()),
-            )
+            if counts_for_leaderboard(match):
+                self.bot.db.record_match_result(
+                    player.puuid,
+                    player.guild_id,
+                    match.match_id,
+                    participant.win,
+                    match.ended_at or int(time.time()),
+                )
             if participant.win:
                 player.streak = player.streak + 1 if player.streak > 0 else 1
             else:

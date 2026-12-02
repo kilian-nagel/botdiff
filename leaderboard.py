@@ -8,9 +8,17 @@ from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from database import PlayerResults
+from models import Match
 
 # Fuseau des semaines (lundi 0 h → lundi suivant 0 h) et de l'heure du récap.
 TIMEZONE = ZoneInfo(os.getenv("BOTDIFF_TIMEZONE", "Europe/Paris"))
+
+# Files comptées : classées (Solo/Duo, Flex) et normales (Draft, Blind, Quickplay, Swiftplay).
+COUNTED_QUEUES = frozenset({420, 440, 400, 430, 480, 490})
+
+
+def counts_for_leaderboard(match: Match) -> bool:
+    return match.queue_id in COUNTED_QUEUES
 
 
 @dataclass(frozen=True)

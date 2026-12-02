@@ -68,7 +68,7 @@ La clé API de développement Riot expire toutes les 24 h. Pour un usage permane
 
 ## Classement hebdomadaire
 
-Chaque partie détectée est enregistrée (toutes les files, sauf les remakes). `/leaderboard` affiche deux classements pour la semaine en cours ou la précédente : le plus de parties jouées et le plus de victoires (à égalité, le meilleur taux de victoire l'emporte). Une semaine va du lundi 0 h au dimanche 23 h 59, dans le fuseau `BOTDIFF_TIMEZONE`.
+Chaque partie classée (Solo/Duo, Flex) ou normale (Draft, Blind, Quickplay, Swiftplay) détectée est enregistrée, hors remakes. ARAM, Arena et modes spéciaux ne comptent pas. `/leaderboard` affiche deux classements pour la semaine en cours ou la précédente : le plus de parties jouées et le plus de victoires (à égalité, le meilleur taux de victoire l'emporte). Une semaine va du lundi 0 h au dimanche 23 h 59, dans le fuseau `BOTDIFF_TIMEZONE`.
 
 Chaque lundi à 10 h, le bot poste le classement de la semaine écoulée dans le salon d'alerte, sur les serveurs où au moins un joueur a joué.
 

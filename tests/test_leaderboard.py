@@ -9,7 +9,7 @@ from discord import app_commands
 
 from database import Database, PlayerResults
 from embeds.leaderboard import build_leaderboard_embed
-from leaderboard import TIMEZONE, Week, rank_by_games, rank_by_wins
+from leaderboard import TIMEZONE, Week, counts_for_leaderboard, rank_by_games, rank_by_wins
 from models import Match
 
 from .conftest import (
@@ -114,6 +114,16 @@ def test_fin_de_partie_depuis_l_api() -> None:
     assert Match.from_api(data).ended_at == 1_700_001_900
 
 
+def test_files_comptees() -> None:
+    def match(queue: int) -> Match:
+        return Match.from_api(make_match("EUW1_1", [make_participant(PA, 100, True)], queue=queue))
+
+    assert [q for q in (420, 440, 400, 430, 480, 490) if counts_for_leaderboard(match(q))] == [
+        420, 440, 400, 430, 480, 490,
+    ]  # fmt: skip
+    assert not any(counts_for_leaderboard(match(q)) for q in (450, 1700, 900, 700))
+
+
 # ── Embed ───────────────────────────────────────────────────
 def test_embed_classement() -> None:
     week = Week.containing(paris(2026, 12, 2))
@@ -146,13 +156,14 @@ def test_embed_semaine_vide() -> None:
 # ── Boucle de suivi ─────────────────────────────────────────
 async def test_les_parties_detectees_sont_enregistrees(tracked_bot, tracking, riot, db) -> None:
     await tracking.run_cycle()  # premier passage : pas de résultat enregistré
-    riot.match_ids[PA] = ["EUW1_200", "EUW1_100"]
+    riot.match_ids[PA] = ["EUW1_400", "EUW1_200", "EUW1_100"]
     riot.match_ids[PB] = ["EUW1_301", "EUW1_300", "EUW1_250", "EUW1_200", "EUW1_100"]
 
     await tracking.run_cycle()
 
     now = int(time.time())
     results = {r.puuid: r for r in db.results_between(GUILD_ID, now - 60, now + 60)}
+    # Alice : EUW1_200 compte, l'ARAM (EUW1_400) non.
     assert (results[PA].games, results[PA].wins) == (1, 1)
     # Bob : 1 victoire (EUW1_200) + 2 défaites ; le remake (EUW1_250) ne compte pas.
     assert (results[PB].games, results[PB].wins) == (3, 1)

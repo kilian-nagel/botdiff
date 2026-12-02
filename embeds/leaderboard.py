@@ -61,5 +61,5 @@ def build_leaderboard_embed(results: list[PlayerResults], week: Week, title: str
             value="\n".join(_wins_line(i, r) for i, r in enumerate(by_wins)) or "Aucune victoire… 💀",
             inline=False,
         )
-    embed.set_footer(text="Toutes les files comptent, sauf les remakes")
+    embed.set_footer(text="Parties classées et normales, hors remakes")
     return embed
