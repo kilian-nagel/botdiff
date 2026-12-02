@@ -70,6 +70,7 @@ class Match:
     queue_id: int
     duration: int  # secondes
     participants: tuple[Participant, ...]
+    ended_at: int | None = None  # horodatage Unix (secondes) de la fin de partie
 
     @classmethod
     def from_api(cls, data: dict[str, Any]) -> Match:
@@ -79,6 +80,7 @@ class Match:
             queue_id=info.get("queueId", 0),
             duration=info.get("gameDuration", 0),
             participants=tuple(Participant.from_api(p) for p in info.get("participants", [])),
+            ended_at=_end_timestamp(info),
         )
 
     def participant(self, puuid: str) -> Participant | None:
@@ -90,6 +92,15 @@ class Match:
     @property
     def is_ranked_solo(self) -> bool:
         return self.queue_id == QUEUE_RANKED_SOLO
+
+
+def _end_timestamp(info: dict[str, Any]) -> int | None:
+    """Fin de partie en secondes Unix, à partir des horodatages Riot (millisecondes)."""
+    if end := info.get("gameEndTimestamp"):
+        return end // 1000
+    if start := info.get("gameStartTimestamp"):
+        return start // 1000 + info.get("gameDuration", 0)
+    return None
 
 
 def match_sort_key(match_id: str) -> int:

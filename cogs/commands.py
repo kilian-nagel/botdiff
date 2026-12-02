@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import logging
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 import discord
 from discord import app_commands
 from discord.ext import commands
 
+from embeds.leaderboard import build_leaderboard_embed
 from embeds.match import build_match_embed
 from embeds.utils import COLOR_INFO
+from leaderboard import TIMEZONE, Week
 from services import (
     UserFacingError,
     load_history,
@@ -115,6 +118,27 @@ class CommandsCog(commands.Cog):
         )
         embed.set_footer(text=f"{len(players)} joueur(s)")
         await interaction.response.send_message(embed=embed)
+
+    @app_commands.guild_only()
+    @app_commands.command(
+        name="leaderboard", description="Classement de la semaine : qui a joué et gagné le plus de parties."
+    )
+    @app_commands.describe(semaine="Semaine à afficher (par défaut, la semaine en cours)")
+    @app_commands.choices(
+        semaine=[
+            app_commands.Choice(name="Cette semaine", value=0),
+            app_commands.Choice(name="Semaine dernière", value=1),
+        ]
+    )
+    async def leaderboard(
+        self, interaction: discord.Interaction, semaine: app_commands.Choice[int] | None = None
+    ) -> None:
+        assert interaction.guild_id is not None
+        weeks_ago = semaine.value if semaine else 0
+        week = Week.containing(datetime.now(TIMEZONE), weeks_ago=weeks_ago)
+        results = self.bot.db.results_between(interaction.guild_id, week.start, week.end)
+        title = "🏆  Classement de la semaine" if weeks_ago == 0 else "📅  Classement de la semaine dernière"
+        await interaction.response.send_message(embed=build_leaderboard_embed(results, week, title))
 
     # ── Administration ──────────────────────────────────────
     @app_commands.guild_only()

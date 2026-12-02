@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
+from datetime import datetime
+from datetime import time as dtime
 from itertools import takewhile
 from typing import TYPE_CHECKING, Any
 
@@ -13,7 +16,9 @@ import discord
 from discord.ext import commands, tasks
 
 from database import TrackedPlayer
+from embeds.leaderboard import build_leaderboard_embed
 from embeds.match import build_match_embed
+from leaderboard import TIMEZONE, Week
 from models import Match, match_sort_key
 from ranks import Rank, RankChange, detect_rank_change, find_solo_queue
 from riot_api import RiotAPIError
@@ -27,6 +32,8 @@ CHECK_INTERVAL_MINUTES = 2
 RECENT_MATCH_COUNT = 5
 RESTART_DELAY_SECONDS = 30
 RANK_BANNER_COLOR = 0xFFD700
+# Récap du classement de la semaine écoulée, chaque lundi à cette heure.
+WEEKLY_RECAP_TIME = dtime(hour=10, tzinfo=TIMEZONE)
 
 
 class CycleCache:
@@ -71,9 +78,11 @@ class TrackingCog(commands.Cog):
 
     async def cog_load(self) -> None:
         self.check_matches.start()
+        self.weekly_recap.start()
 
     async def cog_unload(self) -> None:
         self.check_matches.cancel()
+        self.weekly_recap.cancel()
 
     # ── Boucle ──────────────────────────────────────────────
     @tasks.loop(minutes=CHECK_INTERVAL_MINUTES)
@@ -89,6 +98,29 @@ class TrackingCog(commands.Cog):
         logger.exception("La boucle de suivi a planté, redémarrage.", exc_info=exc)
         await asyncio.sleep(RESTART_DELAY_SECONDS)
         self.check_matches.restart()
+
+    @tasks.loop(time=WEEKLY_RECAP_TIME)
+    async def weekly_recap(self) -> None:
+        if datetime.now(TIMEZONE).weekday() == 0:  # lundi
+            await self.post_weekly_recap()
+
+    @weekly_recap.before_loop
+    async def _before_recap(self) -> None:
+        await self.bot.wait_until_ready()
+
+    async def post_weekly_recap(self, now: datetime | None = None) -> None:
+        """Poste le classement de la semaine précédente sur chaque serveur où quelqu'un a joué."""
+        week = Week.containing(now or datetime.now(TIMEZONE), weeks_ago=1)
+        for guild_id, channel_id in self.bot.db.guilds_with_channel():
+            results = self.bot.db.results_between(guild_id, week.start, week.end)
+            channel = self.bot.get_channel(channel_id)
+            if not results or channel is None:
+                continue
+            embed = build_leaderboard_embed(results, week, "📅  Classement de la semaine dernière")
+            try:
+                await channel.send(embed=embed)
+            except discord.HTTPException as exc:
+                logger.error("Impossible d'envoyer le classement (serveur %s) : %s", guild_id, exc)
 
     async def run_cycle(self) -> None:
         players = self.bot.db.get_all_players()
@@ -185,6 +217,13 @@ class TrackingCog(commands.Cog):
             participant = match.participant(player.puuid)
             if participant is None or match.is_remake(participant):
                 continue
+            self.bot.db.record_match_result(
+                player.puuid,
+                player.guild_id,
+                match.match_id,
+                participant.win,
+                match.ended_at or int(time.time()),
+            )
             if participant.win:
                 player.streak = player.streak + 1 if player.streak > 0 else 1
             else:

@@ -1,6 +1,6 @@
 # BotDiff
 
-Bot Discord qui suit des comptes League of Legends et poste un message dans un salon à la fin de chaque partie : champion, KDA, CS, dégâts, objets. Il signale aussi les montées et descentes de rang en Solo/Duo et les séries de victoires ou de défaites.
+Bot Discord qui suit des comptes League of Legends et poste un message dans un salon à la fin de chaque partie : champion, KDA, CS, dégâts, objets. Il signale aussi les montées et descentes de rang en Solo/Duo et les séries de victoires ou de défaites, et tient un classement hebdomadaire des joueurs suivis.
 
 ## Installation
 
@@ -27,6 +27,7 @@ Variables du `.env` :
 | `RIOT_REGION`      | déduite     | Région de routage, déduite du serveur (`euw1` → `europe`)    |
 | `RIOT_RATE_LIMITS` | `20:1,100:120` | Limites de débit de la clé (`requêtes:secondes`)         |
 | `BOTDIFF_DATA_DIR` | `/app/data` | Dossier de la base SQLite                                    |
+| `BOTDIFF_TIMEZONE` | `Europe/Paris` | Fuseau des semaines du classement et de l'heure du récap  |
 
 ## Utilisation avec Docker
 
@@ -48,6 +49,7 @@ La base SQLite est stockée dans le volume `botdiff_data`. Le bot tourne sous un
 | `/list`                       | Liste les joueurs suivis sur le serveur                        |
 | `/profile <riot_id> <tag>`    | Rangs, moyennes sur les 10 dernières parties, champions joués  |
 | `/history <riot_id> <tag>`    | 5 dernières parties                                            |
+| `/leaderboard [semaine]`      | Classement de la semaine : parties jouées et victoires         |
 | `/test_alert <riot_id> <tag>` | Envoie l'alerte de la dernière partie, pour tester le rendu    |
 
 `/setup_channel` et `/test_alert` sont réservées par défaut aux membres qui ont la permission « Gérer le serveur ». Les permissions de chaque commande se changent dans Paramètres du serveur > Intégrations.
@@ -64,6 +66,14 @@ Tous les joueurs suivis doivent être sur le même serveur (`RIOT_PLATFORM`). Un
 
 La clé API de développement Riot expire toutes les 24 h. Pour un usage permanent, il faut demander une clé personnelle ou de production.
 
+## Classement hebdomadaire
+
+Chaque partie détectée est enregistrée (toutes les files, sauf les remakes). `/leaderboard` affiche deux classements pour la semaine en cours ou la précédente : le plus de parties jouées et le plus de victoires (à égalité, le meilleur taux de victoire l'emporte). Une semaine va du lundi 0 h au dimanche 23 h 59, dans le fuseau `BOTDIFF_TIMEZONE`.
+
+Chaque lundi à 10 h, le bot poste le classement de la semaine écoulée dans le salon d'alerte, sur les serveurs où au moins un joueur a joué.
+
+Seules les parties détectées par le bot comptent : rien n'est récupéré d'avant l'ajout d'un joueur, et si un joueur enchaîne plus de 5 parties pendant un arrêt du bot, seules les 5 dernières sont comptées. Retirer un joueur efface ses résultats.
+
 ## Structure
 
 ```
@@ -75,6 +85,7 @@ services.py         chargement profil / historique, messages d'erreur
 riot_api.py         client de l'API Riot, limiteur de débit
 models.py           données d'un match (Match, Participant, PlayerRef)
 ranks.py            comparaison des rangs, messages de montée / descente
+leaderboard.py      classement hebdomadaire : bornes de la semaine, tri
 database.py         stockage SQLite et migrations
 embeds/             rendu Discord : cartes de partie, profil, images, boutons
 tests/              tests pytest

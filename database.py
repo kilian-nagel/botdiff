@@ -3,6 +3,7 @@
 Tables :
   • tracked_players  – joueurs suivis (riot_id, tag, puuid, guild, dernier match, streak, rang)
   • config           – paramètres par serveur (salon d'alerte)
+  • match_results    – résultat de chaque partie détectée, pour le classement hebdomadaire
 
 Le schéma est versionné avec PRAGMA user_version (voir MIGRATIONS).
 """
@@ -35,6 +36,29 @@ class TrackedPlayer:
     @property
     def ref(self) -> PlayerRef:
         return PlayerRef(self.riot_id, self.tag, self.puuid)
+
+
+@dataclass(frozen=True)
+class PlayerResults:
+    """Parties jouées et gagnées par un joueur suivi sur une période."""
+
+    riot_id: str
+    tag: str
+    puuid: str
+    games: int
+    wins: int
+
+    @property
+    def ref(self) -> PlayerRef:
+        return PlayerRef(self.riot_id, self.tag, self.puuid)
+
+    @property
+    def losses(self) -> int:
+        return self.games - self.wins
+
+    @property
+    def winrate(self) -> float:
+        return self.wins / self.games if self.games else 0.0
 
 
 def _columns(conn: sqlite3.Connection, table: str) -> set[str]:
@@ -76,10 +100,29 @@ def _migration_2_streak_and_rank(conn: sqlite3.Connection) -> None:
             conn.execute(f"ALTER TABLE tracked_players ADD COLUMN {name} {ddl}")
 
 
+def _migration_3_match_results(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS match_results (
+            puuid    TEXT    NOT NULL,
+            guild_id INTEGER NOT NULL,
+            match_id TEXT    NOT NULL,
+            win      INTEGER NOT NULL,
+            ended_at INTEGER NOT NULL,
+            PRIMARY KEY (guild_id, puuid, match_id)
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_match_results_ended_at ON match_results (guild_id, ended_at)"
+    )
+
+
 # L'index + 1 de chaque migration est la version de schéma qu'elle produit.
 MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [
     _migration_1_initial,
     _migration_2_streak_and_rank,
+    _migration_3_match_results,
 ]
 
 _PLAYER_COLUMNS = "riot_id, tag, puuid, guild_id, last_match_id, streak, solo_tier, solo_rank"
@@ -121,8 +164,14 @@ class Database:
             return False
 
     def remove_player(self, riot_id: str, tag: str, guild_id: int) -> bool:
-        """Retire un joueur (insensible à la casse). Renvoie False s'il n'existait pas."""
+        """Retire un joueur (insensible à la casse) et ses résultats. Renvoie False s'il n'existait pas."""
         with self.conn:
+            self.conn.execute(
+                "DELETE FROM match_results WHERE guild_id=? AND puuid IN ("
+                " SELECT puuid FROM tracked_players"
+                " WHERE LOWER(riot_id)=LOWER(?) AND LOWER(tag)=LOWER(?) AND guild_id=?)",
+                (guild_id, riot_id, tag, guild_id),
+            )
             cursor = self.conn.execute(
                 "DELETE FROM tracked_players"
                 " WHERE LOWER(riot_id)=LOWER(?) AND LOWER(tag)=LOWER(?) AND guild_id=?",
@@ -161,6 +210,35 @@ class Database:
                 "UPDATE tracked_players SET solo_tier=?, solo_rank=? WHERE puuid=? AND guild_id=?",
                 (tier, rank, puuid, guild_id),
             )
+
+    # ── Résultats (classement) ──────────────────────────────
+    def record_match_result(self, puuid: str, guild_id: int, match_id: str, win: bool, ended_at: int) -> None:
+        """Enregistre le résultat d'une partie (ignoré s'il est déjà connu)."""
+        with self.conn:
+            self.conn.execute(
+                "INSERT OR IGNORE INTO match_results (puuid, guild_id, match_id, win, ended_at)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (puuid, guild_id, match_id, int(win), ended_at),
+            )
+
+    def results_between(self, guild_id: int, start: int, end: int) -> list[PlayerResults]:
+        """Parties et victoires des joueurs suivis, terminées dans [start, end[ (secondes Unix)."""
+        rows = self.conn.execute(
+            """
+            SELECT p.riot_id, p.tag, p.puuid, COUNT(*) AS games, SUM(r.win) AS wins
+            FROM match_results r
+            JOIN tracked_players p ON p.puuid = r.puuid AND p.guild_id = r.guild_id
+            WHERE r.guild_id = ? AND r.ended_at >= ? AND r.ended_at < ?
+            GROUP BY p.puuid
+            """,
+            (guild_id, start, end),
+        ).fetchall()
+        return [PlayerResults(**dict(r)) for r in rows]
+
+    def guilds_with_channel(self) -> list[tuple[int, int]]:
+        """(serveur, salon d'alerte) de chaque serveur configuré."""
+        rows = self.conn.execute("SELECT guild_id, channel_id FROM config ORDER BY guild_id").fetchall()
+        return [(r["guild_id"], r["channel_id"]) for r in rows]
 
     # ── Salon d'alerte ──────────────────────────────────────
     def set_channel(self, guild_id: int, channel_id: int) -> None:
