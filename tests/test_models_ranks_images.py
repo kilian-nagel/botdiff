@@ -1,0 +1,155 @@
+"""Tests des modèles, de la logique de rang et du cache d'images."""
+
+from __future__ import annotations
+
+import pytest
+from PIL import Image
+
+import embeds.images as images
+from models import Match, PlayerRef, match_sort_key
+from ranks import Rank, detect_rank_change, find_solo_queue, rank_value
+
+from .conftest import MATCHES, PA
+
+ALICE = PlayerRef("Alice", "EUW", PA)
+
+
+# ── Modèles ─────────────────────────────────────────────────
+def test_match_from_api() -> None:
+    match = Match.from_api(MATCHES["EUW1_200"])
+    assert match.match_id == "EUW1_200"
+    assert match.is_ranked_solo
+    p = match.participant(PA)
+    assert (p.champion, p.cs, p.items, p.spells) == ("Ahri", 160, (3089, 3020, 3340), (4, 14))
+    assert p.kda == 6.0
+    assert match.participant("absent") is None
+
+
+def test_remake() -> None:
+    match = Match.from_api(MATCHES["EUW1_250"])
+    assert match.is_remake(match.participants[0])
+
+
+def test_match_sort_key() -> None:
+    assert sorted(["EUW1_300", "EUW1_25", "EUW1_100"], key=match_sort_key) == [
+        "EUW1_25",
+        "EUW1_100",
+        "EUW1_300",
+    ]
+    assert match_sort_key("invalide") == 0
+
+
+# ── Rangs ───────────────────────────────────────────────────
+def test_rank_value_ordre() -> None:
+    assert rank_value("GOLD", "I") < rank_value("PLATINUM", "IV")
+    assert rank_value("SILVER", "II") < rank_value("SILVER", "I")
+    assert rank_value("MASTER", "I") < rank_value("CHALLENGER", "I")
+
+
+def test_find_solo_queue() -> None:
+    entries = [{"queueType": "RANKED_FLEX_SR"}, {"queueType": "RANKED_SOLO_5x5", "tier": "GOLD"}]
+    assert find_solo_queue(entries)["tier"] == "GOLD"
+    assert find_solo_queue([]) is None
+
+
+def test_pas_de_changement() -> None:
+    assert detect_rank_change(ALICE, Rank("GOLD", "I"), Rank("GOLD", "I")) is None
+    assert detect_rank_change(ALICE, None, Rank("GOLD", "I")) is None
+
+
+@pytest.mark.parametrize(
+    "old, new, expected",
+    [
+        (
+            Rank("GOLD", "I"),
+            Rank("PLATINUM", "IV"),
+            "🏆 **Alice#EUW** vient de **MONTER de division** ! Gold I ➔ **Platinum IV** 🎉",
+        ),
+        (Rank("GOLD", "II"), Rank("GOLD", "I"), "📈 **Alice#EUW** a rank up ! (Gold II ➔ **Gold I**)"),
+        (
+            Rank("GOLD", "IV"),
+            Rank("SILVER", "I"),
+            "💀 **Alice#EUW** vient de **DESCENDRE de division**... Décidément, LoL c'est pas fait "
+            "pour tout le monde 🥶 Bienvenue en **Silver I** !",
+        ),
+        (
+            Rank("GOLD", "I"),
+            Rank("GOLD", "II"),
+            "📉 **Alice#EUW** a rank down !\nDécidément, LoL c'est pas fait pour tout le monde 🥶... "
+            "Bienvenue en **Gold II** !",
+        ),
+    ],
+)
+def test_messages_de_changement(old, new, expected) -> None:
+    change = detect_rank_change(ALICE, old, new)
+    assert change.message() == expected
+
+
+def test_banniere_seulement_si_le_tier_change() -> None:
+    assert detect_rank_change(ALICE, Rank("GOLD", "II"), Rank("GOLD", "I")).banner() is None
+    banner = detect_rank_change(ALICE, Rank("GOLD", "I"), Rank("PLATINUM", "IV")).banner()
+    img = Image.open(banner)
+    assert img.format == "PNG" and img.width > 400
+
+
+# ── Cache d'images ──────────────────────────────────────────
+class _FakeResponse:
+    def __init__(self, data: bytes, status: int = 200) -> None:
+        self.status, self._data = status, data
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return False
+
+    async def read(self) -> bytes:
+        return self._data
+
+
+class _FakeSession:
+    def __init__(self, status: int = 200) -> None:
+        self.urls: list[str] = []
+        self.status = status
+        buf = __import__("io").BytesIO()
+        Image.new("RGBA", (10, 10)).save(buf, format="PNG")
+        self.png = buf.getvalue()
+
+    def get(self, url: str):
+        self.urls.append(url)
+        return _FakeResponse(self.png, self.status)
+
+
+@pytest.fixture
+def real_download(monkeypatch):
+    """Rétablit le vrai download_image (désactivé par défaut) avec une session factice."""
+    monkeypatch.setattr(images, "download_image", _ORIGINAL_DOWNLOAD)
+    monkeypatch.setattr(images, "_image_cache", type(images._image_cache)())
+    session = _FakeSession()
+    monkeypatch.setattr(images.utils, "get_session", lambda: session)
+    return session
+
+
+_ORIGINAL_DOWNLOAD = images.download_image
+
+
+async def test_images_mises_en_cache(real_download) -> None:
+    await images.download_image("http://x/a.png")
+    await images.download_image("http://x/a.png")
+    await images.download_image("http://x/b.png")
+    assert real_download.urls == ["http://x/a.png", "http://x/b.png"]
+
+
+async def test_echec_non_mis_en_cache(real_download) -> None:
+    real_download.status = 404
+    assert await images.download_image("http://x/a.png") is None
+    real_download.status = 200
+    assert await images.download_image("http://x/a.png") is not None
+    assert len(real_download.urls) == 2
+
+
+async def test_cache_borne(real_download, monkeypatch) -> None:
+    monkeypatch.setattr(images, "IMAGE_CACHE_SIZE", 2)
+    for name in "abc":
+        await images.download_image(f"http://x/{name}.png")
+    assert list(images._image_cache) == ["http://x/b.png", "http://x/c.png"]

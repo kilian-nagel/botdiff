@@ -1,27 +1,28 @@
-"""
-database.py — Couche de persistance SQLite pour BotDiff.
+"""Couche de persistance SQLite pour BotDiff.
 
 Tables :
-  • tracked_players  – joueurs surveillés (riot_id, tag, puuid, guild, last_match_id)
-  • config           – paramètres par serveur (channel d'alerte)
+  • tracked_players  – joueurs suivis (riot_id, tag, puuid, guild, dernier match, streak, rang)
+  • config           – paramètres par serveur (salon d'alerte)
+
+Le schéma est versionné avec PRAGMA user_version (voir MIGRATIONS).
 """
 
 from __future__ import annotations
 
 import os
 import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-# Dossier des données (volume Docker par défaut, surchargeable pour le dev/les tests).
+from models import PlayerRef
+
 DATA_DIR = Path(os.getenv("BOTDIFF_DATA_DIR", "/app/data"))
 DB_PATH = DATA_DIR / "botdiff.db"
 
 
 @dataclass
 class TrackedPlayer:
-    """Représente un joueur surveillé."""
-
     riot_id: str
     tag: str
     puuid: str
@@ -31,73 +32,84 @@ class TrackedPlayer:
     solo_tier: str | None = None
     solo_rank: str | None = None
 
+    @property
+    def ref(self) -> PlayerRef:
+        return PlayerRef(self.riot_id, self.tag, self.puuid)
+
+
+def _columns(conn: sqlite3.Connection, table: str) -> set[str]:
+    return {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+
+
+def _migration_1_initial(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS tracked_players (
+            riot_id       TEXT    NOT NULL,
+            tag           TEXT    NOT NULL,
+            puuid         TEXT    NOT NULL,
+            guild_id      INTEGER NOT NULL,
+            last_match_id TEXT,
+            PRIMARY KEY (puuid, guild_id)
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS config (
+            guild_id   INTEGER PRIMARY KEY,
+            channel_id INTEGER NOT NULL
+        )
+        """
+    )
+
+
+def _migration_2_streak_and_rank(conn: sqlite3.Connection) -> None:
+    # Les anciennes bases (avant le versionnage) peuvent déjà avoir certaines colonnes.
+    existing = _columns(conn, "tracked_players")
+    for name, ddl in (
+        ("streak", "INTEGER DEFAULT 0"),
+        ("solo_tier", "TEXT"),
+        ("solo_rank", "TEXT"),
+    ):
+        if name not in existing:
+            conn.execute(f"ALTER TABLE tracked_players ADD COLUMN {name} {ddl}")
+
+
+# L'index + 1 de chaque migration est la version de schéma qu'elle produit.
+MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [
+    _migration_1_initial,
+    _migration_2_streak_and_rank,
+]
+
+_PLAYER_COLUMNS = "riot_id, tag, puuid, guild_id, last_match_id, streak, solo_tier, solo_rank"
+
 
 class Database:
-    """Interface synchrone vers la base SQLite (suffisant pour du léger)."""
+    """Interface synchrone vers SQLite (les requêtes sont très courtes)."""
 
     def __init__(self, path: Path | str = DB_PATH) -> None:
         if str(path) != ":memory:":
             Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(str(path))
         self.conn.row_factory = sqlite3.Row
-        self._create_tables()
+        self._migrate()
 
-    # ── Initialisation ──────────────────────────────────────
-    def _create_tables(self) -> None:
-        with self.conn:
-            self.conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS tracked_players (
-                    riot_id       TEXT    NOT NULL,
-                    tag           TEXT    NOT NULL,
-                    puuid         TEXT    NOT NULL,
-                    guild_id      INTEGER NOT NULL,
-                    last_match_id TEXT,
-                    streak        INTEGER DEFAULT 0,
-                    solo_tier     TEXT,
-                    solo_rank     TEXT,
-                    PRIMARY KEY (puuid, guild_id)
-                )
-                """
-            )
-            self.conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS config (
-                    guild_id   INTEGER PRIMARY KEY,
-                    channel_id INTEGER NOT NULL
-                )
-                """
-            )
+    def _migrate(self) -> None:
+        version = self.conn.execute("PRAGMA user_version").fetchone()[0]
+        for target, migration in enumerate(MIGRATIONS, start=1):
+            if version < target:
+                with self.conn:
+                    migration(self.conn)
+                    self.conn.execute(f"PRAGMA user_version = {target}")
 
-            # Migration : ajouter la colonne streak si elle n'existe pas
-            try:
-                self.conn.execute(
-                    "ALTER TABLE tracked_players ADD COLUMN streak INTEGER DEFAULT 0"
-                )
-            except sqlite3.OperationalError:
-                pass  # La colonne existe déjà
-
-            # Migration : ajouter les colonnes rank si elles n'existent pas
-            try:
-                self.conn.execute(
-                    "ALTER TABLE tracked_players ADD COLUMN solo_tier TEXT"
-                )
-                self.conn.execute(
-                    "ALTER TABLE tracked_players ADD COLUMN solo_rank TEXT"
-                )
-            except sqlite3.OperationalError:
-                pass  # Les colonnes existent déjà
+    @property
+    def schema_version(self) -> int:
+        return self.conn.execute("PRAGMA user_version").fetchone()[0]
 
     # ── Joueurs ─────────────────────────────────────────────
-
-    def add_player(
-        self,
-        riot_id: str,
-        tag: str,
-        puuid: str,
-        guild_id: int,
-    ) -> bool:
-        """Ajoute un joueur. Renvoie True si ajouté, False s'il existait déjà."""
+    def add_player(self, riot_id: str, tag: str, puuid: str, guild_id: int) -> bool:
+        """Ajoute un joueur. Renvoie False s'il était déjà suivi sur ce serveur."""
         try:
             with self.conn:
                 self.conn.execute(
@@ -109,41 +121,27 @@ class Database:
             return False
 
     def remove_player(self, riot_id: str, tag: str, guild_id: int) -> bool:
-        """Retire un joueur. Renvoie True si supprimé, False s'il n'existait pas."""
+        """Retire un joueur (insensible à la casse). Renvoie False s'il n'existait pas."""
         with self.conn:
             cursor = self.conn.execute(
-                "DELETE FROM tracked_players WHERE LOWER(riot_id)=LOWER(?) AND LOWER(tag)=LOWER(?) AND guild_id=?",
+                "DELETE FROM tracked_players"
+                " WHERE LOWER(riot_id)=LOWER(?) AND LOWER(tag)=LOWER(?) AND guild_id=?",
                 (riot_id, tag, guild_id),
             )
         return cursor.rowcount > 0
 
     def list_players(self, guild_id: int) -> list[TrackedPlayer]:
-        """Liste tous les joueurs traqués pour un serveur donné."""
         rows = self.conn.execute(
-            "SELECT riot_id, tag, puuid, guild_id, last_match_id, streak, solo_tier, solo_rank FROM tracked_players WHERE guild_id=?",
+            f"SELECT {_PLAYER_COLUMNS} FROM tracked_players WHERE guild_id=? ORDER BY rowid",
             (guild_id,),
         ).fetchall()
         return [TrackedPlayer(**dict(r)) for r in rows]
 
     def get_all_players(self) -> list[TrackedPlayer]:
-        """Liste tous les joueurs traqués, toutes guildes confondues."""
-        rows = self.conn.execute(
-            "SELECT riot_id, tag, puuid, guild_id, last_match_id, streak, solo_tier, solo_rank FROM tracked_players"
-        ).fetchall()
+        rows = self.conn.execute(f"SELECT {_PLAYER_COLUMNS} FROM tracked_players ORDER BY rowid").fetchall()
         return [TrackedPlayer(**dict(r)) for r in rows]
 
-    # ── Last match ──────────────────────────────────────────
-
-    def get_last_match_id(self, puuid: str, guild_id: int) -> str | None:
-        """Récupère le dernier match traité pour un joueur."""
-        row = self.conn.execute(
-            "SELECT last_match_id FROM tracked_players WHERE puuid=? AND guild_id=?",
-            (puuid, guild_id),
-        ).fetchone()
-        return row["last_match_id"] if row else None
-
     def update_last_match_id(self, puuid: str, guild_id: int, match_id: str) -> None:
-        """Met à jour le dernier match traité pour un joueur."""
         with self.conn:
             self.conn.execute(
                 "UPDATE tracked_players SET last_match_id=? WHERE puuid=? AND guild_id=?",
@@ -151,7 +149,6 @@ class Database:
             )
 
     def update_streak(self, puuid: str, guild_id: int, streak: int) -> None:
-        """Met à jour le streak (win/lose) pour un joueur."""
         with self.conn:
             self.conn.execute(
                 "UPDATE tracked_players SET streak=? WHERE puuid=? AND guild_id=?",
@@ -159,33 +156,25 @@ class Database:
             )
 
     def update_rank(self, puuid: str, guild_id: int, tier: str, rank: str) -> None:
-        """Met à jour le rang solo d'un joueur."""
         with self.conn:
             self.conn.execute(
                 "UPDATE tracked_players SET solo_tier=?, solo_rank=? WHERE puuid=? AND guild_id=?",
                 (tier, rank, puuid, guild_id),
             )
 
-    # ── Configuration (salon d'alerte) ──────────────────────
-
+    # ── Salon d'alerte ──────────────────────────────────────
     def set_channel(self, guild_id: int, channel_id: int) -> None:
-        """Définit le salon d'alerte pour un serveur."""
         with self.conn:
             self.conn.execute(
                 """
-                INSERT INTO config (guild_id, channel_id)
-                VALUES (?, ?)
+                INSERT INTO config (guild_id, channel_id) VALUES (?, ?)
                 ON CONFLICT(guild_id) DO UPDATE SET channel_id=excluded.channel_id
                 """,
                 (guild_id, channel_id),
             )
 
     def get_channel(self, guild_id: int) -> int | None:
-        """Récupère le salon d'alerte configuré pour un serveur."""
-        row = self.conn.execute(
-            "SELECT channel_id FROM config WHERE guild_id=?",
-            (guild_id,),
-        ).fetchone()
+        row = self.conn.execute("SELECT channel_id FROM config WHERE guild_id=?", (guild_id,)).fetchone()
         return row["channel_id"] if row else None
 
     def close(self) -> None:

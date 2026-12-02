@@ -1,167 +1,113 @@
+"""Profil d'un joueur : rangs, moyennes sur les dernières parties, champions joués."""
+
 from __future__ import annotations
 
-import asyncio
 import io
-import logging
-import re
+from collections import Counter
 from typing import Any
-import aiohttp
+
 import discord
 
-from .utils import (
-    RANK_COLORS, _get_latest_version, DDRAGON_PROFILE_ICON,
-    CD_RANK_ICON, DPM_PROFILE_URL
-)
-from .images import _download_image, _build_top_champs_strip
+from models import Match, PlayerRef
 
-logger = logging.getLogger("botdiff.embeds.profile")
+from . import images, utils
+from .utils import CD_RANK_ICON, DDRAGON_PROFILE_ICON, RANK_COLORS, dpm_url
+
+TOP_CHAMPIONS = 3
+
+
+def _format_queue_entry(entry: dict[str, Any]) -> str:
+    wins, losses = entry["wins"], entry["losses"]
+    winrate = wins / (wins + losses) * 100 if wins + losses else 0
+    return (
+        f"**{entry['tier'].title()} {entry['rank']}** ({entry['leaguePoints']} LP)\n"
+        f"{wins}W / {losses}L — {winrate:.1f}% WR"
+    )
+
+
+def _averages(puuid: str, matches: list[Match]) -> tuple[int, str, Counter[str]]:
+    games = [(m, m.participant(puuid)) for m in matches]
+    games = [(m, p) for m, p in games if p is not None]
+    champions = Counter(p.champion for _, p in games)
+    if not games:
+        return 0, "Aucune partie récente trouvée.", champions
+
+    n = len(games)
+    kills = sum(p.kills for _, p in games)
+    deaths = sum(p.deaths for _, p in games)
+    assists = sum(p.assists for _, p in games)
+    minutes = sum(m.duration for m, _ in games) / 60
+    cs_per_min = sum(p.cs for _, p in games) / minutes if minutes else 0
+    damage = sum(p.damage for _, p in games) / n
+    text = (
+        f"⚔️ **KDA:** {kills / n:.1f} / {deaths / n:.1f} / {assists / n:.1f}"
+        f" — (**{(kills + assists) / max(deaths, 1):.2f}**)\n"
+        f"🌾 **CS/min:** {cs_per_min:.1f}  •  💥 **Dégâts:** {int(damage):,}"
+    )
+    return n, text, champions
+
 
 async def build_profile_embed(
-    riot_id: str, tag: str, summoner: dict[str, Any], league_entries: list[dict[str, Any]],
-    last_matches: list[dict[str, Any]], puuid: str, platform: str = "euw1",
-    session: aiohttp.ClientSession | None = None,
+    player: PlayerRef,
+    summoner: dict[str, Any],
+    league_entries: list[dict[str, Any]],
+    matches: list[Match],
 ) -> tuple[discord.Embed, list[discord.File], discord.ui.View]:
-    level = summoner["summonerLevel"]
-    profile_icon_id = summoner["profileIconId"]
-    own_session = session is None
-    if own_session: session = aiohttp.ClientSession()
+    solo = flex = "Unranked"
+    best_tier = "UNRANKED"
+    for entry in league_entries:
+        if entry["queueType"] == "RANKED_SOLO_5x5":
+            solo = _format_queue_entry(entry)
+            best_tier = entry["tier"]
+        elif entry["queueType"] == "RANKED_FLEX_SR":
+            flex = _format_queue_entry(entry)
+            if best_tier == "UNRANKED":
+                best_tier = entry["tier"]
 
-    try:
-        ranked_solo = "Unranked"
-        ranked_flex = "Unranked"
-        best_tier = "UNRANKED"
+    count, averages, champions = _averages(player.puuid, matches)
+    top = champions.most_common(TOP_CHAMPIONS)
 
-        for entry in league_entries:
-            tier, rank, lp, wins, losses = entry["tier"], entry["rank"], entry["leaguePoints"], entry["wins"], entry["losses"]
-            wr = (wins / (wins + losses)) * 100 if (wins + losses) > 0 else 0
-            info = f"**{tier.title()} {rank}** ({lp} LP)\n{wins}W / {losses}L — {wr:.1f}% WR"
-
-            if entry["queueType"] == "RANKED_SOLO_5x5":
-                ranked_solo = info
-                best_tier = tier
-            elif entry["queueType"] == "RANKED_FLEX_SR":
-                ranked_flex = info
-                if best_tier == "UNRANKED": best_tier = tier
-
-        total_kills, total_deaths, total_assists = 0, 0, 0
-        total_cs, total_min, total_damage = 0, 0, 0
-        champions_count = {}
-
-        count = 0
-        for match in last_matches:
-            parts = match["info"]["participants"]
-            p = next((x for x in parts if x["puuid"] == puuid), None)
-            if not p: continue
-            count += 1
-            total_kills += p["kills"]
-            total_deaths += p["deaths"]
-            total_assists += p["assists"]
-            total_cs += p["totalMinionsKilled"] + p["neutralMinionsKilled"]
-            total_min += (match["info"].get("gameDuration", 0)) / 60
-            total_damage += p["totalDamageDealtToChampions"]
-            champ = p["championName"]
-            champions_count[champ] = champions_count.get(champ, 0) + 1
-
-        if count > 0:
-            avg_k, avg_d, avg_a = total_kills/count, total_deaths/count, total_assists/count
-            avg_kda = (total_kills + total_assists) / max(total_deaths, 1)
-            avg_cs_min = total_cs / total_min if total_min > 0 else 0
-            avg_dmg = total_damage / count
-            stats_val = (
-                f"⚔️ **KDA:** {avg_k:.1f} / {avg_d:.1f} / {avg_a:.1f} — (**{avg_kda:.2f}**)\n"
-                f"🌾 **CS/min:** {avg_cs_min:.1f}  •  💥 **Dégâts:** {int(avg_dmg):,}"
-            )
-        else:
-            stats_val = "Aucune partie récente trouvée."
-
-        top_champs = sorted(champions_count.items(), key=lambda x: x[1], reverse=True)[:3]
-        top_champs_str = ", ".join([f"**{c}** ({n})" for c, n in top_champs])
-
-        embed = discord.Embed(color=RANK_COLORS.get(best_tier, 0x34495E), description=f"### 🎖️ Level {level}")
-        version = await _get_latest_version(session)
-        embed.set_author(name=f"{riot_id}#{tag}", icon_url=DDRAGON_PROFILE_ICON.format(version=version, icon_id=profile_icon_id))
-
-        files = []
-        if best_tier != "UNRANKED":
-            url = CD_RANK_ICON.format(tier=best_tier.lower())
-            img = await _download_image(session, url)
-            if img:
-                bbox = img.getbbox()
-                if bbox: img = img.crop(bbox)
-                buf = io.BytesIO()
-                img.save(buf, format="PNG")
-                buf.seek(0)
-                files.append(discord.File(buf, filename="rank.png"))
-                embed.set_thumbnail(url="attachment://rank.png")
-
-        embed.add_field(name="🏆 Ranked Solo/Duo", value=ranked_solo, inline=True)
-        embed.add_field(name="⚔️ Ranked Flex", value=ranked_flex, inline=True)
-        embed.add_field(name=f"📊 Moyennes ({count} parties)", value=stats_val, inline=False)
-        if top_champs:
-            embed.add_field(name="👑 Champions favoris", value=top_champs_str, inline=False)
-
-        strip_buf = await _build_top_champs_strip(session, top_champs)
-        if strip_buf:
-            files.append(discord.File(strip_buf, filename="champs.png"))
-            embed.set_image(url="attachment://champs.png")
-
-        view = discord.ui.View()
-        view.add_item(discord.ui.Button(label="DPM.LOL", url=DPM_PROFILE_URL.format(riot_id=riot_id.replace(" ", ""), tag=tag), style=discord.ButtonStyle.link))
-        return embed, files, view
-    finally:
-        if own_session and session:
-            await session.close()
-
-class ProfileButton(
-    discord.ui.DynamicItem[discord.ui.Button],
-    template=r"profile:(?P<puuid>[A-Za-z0-9_-]+)",
-):
-    """Bouton persistant : survit aux redémarrages du bot (custom_id = puuid)."""
-
-    def __init__(self, puuid: str) -> None:
-        super().__init__(
-            discord.ui.Button(
-                label="Profil",
-                style=discord.ButtonStyle.secondary,
-                emoji="👤",
-                custom_id=f"profile:{puuid}",
-            )
+    embed = discord.Embed(
+        color=RANK_COLORS.get(best_tier, RANK_COLORS["UNRANKED"]),
+        description=f"### 🎖️ Level {summoner['summonerLevel']}",
+    )
+    version = await utils.get_ddragon_version()
+    embed.set_author(
+        name=player.display,
+        icon_url=DDRAGON_PROFILE_ICON.format(version=version, icon_id=summoner["profileIconId"]),
+    )
+    embed.add_field(name="🏆 Ranked Solo/Duo", value=solo, inline=True)
+    embed.add_field(name="⚔️ Ranked Flex", value=flex, inline=True)
+    embed.add_field(name=f"📊 Moyennes ({count} parties)", value=averages, inline=False)
+    if top:
+        embed.add_field(
+            name="👑 Champions favoris",
+            value=", ".join(f"**{c}** ({n})" for c, n in top),
+            inline=False,
         )
-        self.puuid = puuid
 
-    @classmethod
-    async def from_custom_id(
-        cls, interaction: discord.Interaction, item: discord.ui.Button, match: re.Match[str], /
-    ) -> "ProfileButton":
-        return cls(match["puuid"])
+    files = []
+    if best_tier != "UNRANKED":
+        emblem = await images.download_image(CD_RANK_ICON.format(tier=best_tier.lower()))
+        if emblem is not None:
+            bbox = emblem.getbbox()
+            if bbox:
+                emblem = emblem.crop(bbox)
+            buf = io.BytesIO()
+            emblem.save(buf, format="PNG")
+            buf.seek(0)
+            files.append(discord.File(buf, filename="rank.png"))
+            embed.set_thumbnail(url="attachment://rank.png")
 
-    async def callback(self, interaction: discord.Interaction) -> None:
-        bot = interaction.client
-        await interaction.response.defer(thinking=True)
-        puuid = self.puuid
-        try:
-            account, summoner, match_ids = await asyncio.gather(
-                bot.riot.get_account_by_puuid(puuid),  # type: ignore[attr-defined]
-                bot.riot.get_summoner_by_puuid(bot.platform, puuid),  # type: ignore[attr-defined]
-                bot.riot.get_match_ids(puuid, count=10),  # type: ignore[attr-defined]
-            )
-            league_entries, matches_results = await asyncio.gather(
-                bot.riot.get_league_entries_by_puuid(bot.platform, puuid),  # type: ignore[attr-defined]
-                asyncio.gather(
-                    *[bot.riot.get_match_detail(mid) for mid in match_ids],  # type: ignore[attr-defined]
-                    return_exceptions=True,
-                ),
-            )
-            valid_matches = [m for m in matches_results if not isinstance(m, Exception)]
-            embed, files, view = await build_profile_embed(
-                account.get("gameName", "?"), account.get("tagLine", "?"),
-                summoner, league_entries, valid_matches, puuid,
-                platform=bot.platform,  # type: ignore[attr-defined]
-            )
-            await interaction.followup.send(
-                content=f"🕵️‍♂️ **{interaction.user.mention}** est en train de stalker en cachette...",
-                embed=embed, files=files, view=view,
-            )
-        except Exception:
-            logger.exception("Erreur lors du bouton Profil")
-            await interaction.followup.send("❌ Impossible de charger le profil.")
+    strip = await images.build_champions_strip([c for c, _ in top])
+    if strip is not None:
+        files.append(discord.File(strip, filename="champs.png"))
+        embed.set_image(url="attachment://champs.png")
+
+    view = discord.ui.View()
+    view.add_item(
+        discord.ui.Button(
+            label="DPM.LOL", url=dpm_url(player.riot_id, player.tag), style=discord.ButtonStyle.link
+        )
+    )
+    return embed, files, view

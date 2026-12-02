@@ -1,133 +1,160 @@
+"""Génération d'images (bandeaux d'objets, champions, bannière de rang).
+
+Les icônes téléchargées sont gardées en cache mémoire et récupérées en parallèle.
+"""
+
 from __future__ import annotations
 
+import asyncio
 import io
 import logging
 import pathlib
-from typing import Any
-import aiohttp
+from collections import OrderedDict
+from typing import TYPE_CHECKING
+
 from PIL import Image, ImageDraw, ImageFont
 
+from . import utils
 from .utils import (
-    _get_latest_version, DDRAGON_ITEM_ICON, DDRAGON_SPELL_ICON,
-    DDRAGON_CHAMPION_ICON, ITEM_ICON_SIZE, ITEM_SPACING, _get_item_ids,
+    DDRAGON_CHAMPION_ICON,
+    DDRAGON_ITEM_ICON,
+    DDRAGON_SPELL_ICON,
     RANK_COLORS,
 )
+
+if TYPE_CHECKING:
+    from models import Participant
+    from ranks import Rank
 
 logger = logging.getLogger("botdiff.embeds.images")
 
 ASSETS_RANK_DIR = pathlib.Path(__file__).parent.parent / "assets" / "rank"
 
 SUMMONER_SPELL_DDRAGON = {
-    1: "SummonerBoost", 3: "SummonerExhaust", 4: "SummonerFlash",
-    6: "SummonerHaste", 7: "SummonerHeal", 11: "SummonerSmite",
-    12: "SummonerTeleport", 13: "SummonerMana", 14: "SummonerDot",
-    21: "SummonerBarrier", 30: "SummonerPoroRecall", 31: "SummonerPoroThrow",
+    1: "SummonerBoost",
+    3: "SummonerExhaust",
+    4: "SummonerFlash",
+    6: "SummonerHaste",
+    7: "SummonerHeal",
+    11: "SummonerSmite",
+    12: "SummonerTeleport",
+    13: "SummonerMana",
+    14: "SummonerDot",
+    21: "SummonerBarrier",
+    30: "SummonerPoroRecall",
+    31: "SummonerPoroThrow",
     32: "SummonerSnowball",
 }
 
+ITEM_ICON_SIZE = 48
 SPELL_ICON_SIZE = 32
+CHAMP_ICON_SIZE = 64
+ICON_SPACING = 4
 SEPARATOR_WIDTH = 8
+STRIP_BACKGROUND = (47, 49, 54, 255)
 
-async def _download_image(session: aiohttp.ClientSession, url: str) -> Image.Image | None:
+# ── Téléchargement avec cache ───────────────────────────────
+IMAGE_CACHE_SIZE = 512
+_image_cache: OrderedDict[str, Image.Image] = OrderedDict()
+
+
+async def download_image(url: str) -> Image.Image | None:
+    """Télécharge une image (RGBA). Les succès sont mis en cache (LRU)."""
+    cached = _image_cache.get(url)
+    if cached is not None:
+        _image_cache.move_to_end(url)
+        return cached
     try:
-        async with session.get(url) as resp:
-            if resp.status == 200:
-                data = await resp.read()
-                return Image.open(io.BytesIO(data)).convert("RGBA")
+        async with utils.get_session().get(url) as resp:
+            if resp.status != 200:
+                logger.warning("Image introuvable (%s) : %s", resp.status, url)
+                return None
+            data = await resp.read()
+        img = Image.open(io.BytesIO(data)).convert("RGBA")
     except Exception as exc:
         logger.warning("Impossible de télécharger l'image %s : %s", url, exc)
-    return None
+        return None
+    _image_cache[url] = img
+    if len(_image_cache) > IMAGE_CACHE_SIZE:
+        _image_cache.popitem(last=False)
+    return img
 
-async def _build_items_strip(session: aiohttp.ClientSession, item_ids: list[int]) -> io.BytesIO | None:
-    if not item_ids:
-        return None
-    version = await _get_latest_version(session)
-    images = []
-    for item_id in item_ids:
-        url = DDRAGON_ITEM_ICON.format(version=version, item_id=item_id)
-        img = await _download_image(session, url)
-        if img:
-            images.append(img.resize((ITEM_ICON_SIZE, ITEM_ICON_SIZE), Image.LANCZOS))
-    if not images:
-        return None
-    total_width = len(images) * ITEM_ICON_SIZE + (len(images) - 1) * ITEM_SPACING
-    strip = Image.new("RGBA", (total_width, ITEM_ICON_SIZE), (0, 0, 0, 0))
-    x = 0
-    for img in images:
-        strip.paste(img, (x, 0))
-        x += ITEM_ICON_SIZE + ITEM_SPACING
+
+async def download_icons(urls: list[str], size: int) -> list[Image.Image]:
+    """Télécharge plusieurs icônes en parallèle et les redimensionne (les échecs sont ignorés)."""
+    images = await asyncio.gather(*(download_image(u) for u in urls))
+    return [img.resize((size, size), Image.LANCZOS) for img in images if img is not None]
+
+
+def _to_png(img: Image.Image) -> io.BytesIO:
     buf = io.BytesIO()
-    strip.save(buf, format="PNG")
+    img.save(buf, format="PNG")
     buf.seek(0)
     return buf
 
-async def _build_game_strip(session: aiohttp.ClientSession, participant: dict[str, Any]) -> io.BytesIO | None:
-    s1, s2 = participant.get("summoner1Id", 0), participant.get("summoner2Id", 0)
-    item_ids = _get_item_ids(participant)
-    if not item_ids and s1 == 0 and s2 == 0:
+
+# ── Bandeaux ────────────────────────────────────────────────
+async def build_game_strip(participant: Participant) -> io.BytesIO | None:
+    """Sorts d'invocateur + objets d'un joueur sur une seule ligne."""
+    spell_names = [SUMMONER_SPELL_DDRAGON[s] for s in participant.spells if s in SUMMONER_SPELL_DDRAGON]
+    if not participant.items and not spell_names:
         return None
-    version = await _get_latest_version(session)
-    spell_images = []
-    for spell_id in (s1, s2):
-        spell_name = SUMMONER_SPELL_DDRAGON.get(spell_id)
-        if spell_name:
-            img = await _download_image(session, DDRAGON_SPELL_ICON.format(version=version, spell=spell_name))
-            if img: spell_images.append(img.resize((SPELL_ICON_SIZE, SPELL_ICON_SIZE), Image.LANCZOS))
-    item_images = []
-    for item_id in item_ids:
-        img = await _download_image(session, DDRAGON_ITEM_ICON.format(version=version, item_id=item_id))
-        if img: item_images.append(img.resize((ITEM_ICON_SIZE, ITEM_ICON_SIZE), Image.LANCZOS))
-    
-    fixed_spells_w = 2 * (SPELL_ICON_SIZE + ITEM_SPACING)
-    fixed_items_w = 7 * (ITEM_ICON_SIZE + ITEM_SPACING) - ITEM_SPACING
-    total_width = fixed_spells_w + SEPARATOR_WIDTH + fixed_items_w
-    strip = Image.new("RGBA", (total_width, ITEM_ICON_SIZE), (47, 49, 54, 255))
+    version = await utils.get_ddragon_version()
+    spell_images, item_images = await asyncio.gather(
+        download_icons(
+            [DDRAGON_SPELL_ICON.format(version=version, spell=n) for n in spell_names],
+            SPELL_ICON_SIZE,
+        ),
+        download_icons(
+            [DDRAGON_ITEM_ICON.format(version=version, item_id=i) for i in participant.items],
+            ITEM_ICON_SIZE,
+        ),
+    )
+
+    spells_width = 2 * (SPELL_ICON_SIZE + ICON_SPACING)
+    items_width = 7 * (ITEM_ICON_SIZE + ICON_SPACING) - ICON_SPACING
+    strip = Image.new(
+        "RGBA", (spells_width + SEPARATOR_WIDTH + items_width, ITEM_ICON_SIZE), STRIP_BACKGROUND
+    )
     x = 0
     spell_y = (ITEM_ICON_SIZE - SPELL_ICON_SIZE) // 2
     for img in spell_images:
         strip.paste(img, (x, spell_y))
-        x += SPELL_ICON_SIZE + ITEM_SPACING
-    x = fixed_spells_w + SEPARATOR_WIDTH
+        x += SPELL_ICON_SIZE + ICON_SPACING
+    x = spells_width + SEPARATOR_WIDTH
     for img in item_images:
         strip.paste(img, (x, 0))
-        x += ITEM_ICON_SIZE + ITEM_SPACING
-    buf = io.BytesIO()
-    strip.save(buf, format="PNG")
-    buf.seek(0)
-    return buf
+        x += ITEM_ICON_SIZE + ICON_SPACING
+    return _to_png(strip)
 
-async def _build_top_champs_strip(session: aiohttp.ClientSession, top_champs: list[tuple[str, int]]) -> io.BytesIO | None:
-    if not top_champs: return None
-    version = await _get_latest_version(session)
-    images = []
-    for champ_name, _ in top_champs:
-        img = await _download_image(session, DDRAGON_CHAMPION_ICON.format(version=version, champion=champ_name))
-        if img: images.append(img.resize((64, 64), Image.LANCZOS))
-    if not images: return None
+
+async def build_champions_strip(champions: list[str]) -> io.BytesIO | None:
+    """Icônes de champions côte à côte."""
+    if not champions:
+        return None
+    version = await utils.get_ddragon_version()
+    images = await download_icons(
+        [DDRAGON_CHAMPION_ICON.format(version=version, champion=c) for c in champions],
+        CHAMP_ICON_SIZE,
+    )
+    if not images:
+        return None
     spacing = 10
-    total_width = len(images) * 64 + (len(images) - 1) * spacing
-    strip = Image.new("RGBA", (total_width, 64), (0, 0, 0, 0))
-    x = 0
-    for img in images:
-        strip.paste(img, (x, 0))
-        x += 64 + spacing
-    buf = io.BytesIO()
-    strip.save(buf, format="PNG")
-    buf.seek(0)
-    return buf
+    width = len(images) * CHAMP_ICON_SIZE + (len(images) - 1) * spacing
+    strip = Image.new("RGBA", (width, CHAMP_ICON_SIZE), (0, 0, 0, 0))
+    for i, img in enumerate(images):
+        strip.paste(img, (i * (CHAMP_ICON_SIZE + spacing), 0))
+    return _to_png(strip)
 
 
-def build_rank_change_image(
-    old_tier: str,
-    new_tier: str,
-    old_rank: str,
-    new_rank: str,
-    is_promotion: bool,
-) -> io.BytesIO | None:
-    """Compose une image bannière pour un changement de tier (ex: Silver → Gold).
+# ── Bannière de changement de rang ──────────────────────────
+def build_rank_change_image(old: Rank, new: Rank, promoted: bool) -> io.BytesIO | None:
+    """Compose une bannière pour un changement de tier (ex : Silver → Gold).
 
-    Retourne un BytesIO PNG ou None si les assets sont introuvables.
+    Retourne un PNG, ou None si les emblèmes sont introuvables.
     """
+    old_tier, new_tier = old.tier, new.tier
+    is_promotion = promoted
     old_path = ASSETS_RANK_DIR / f"{old_tier.lower()}.png"
     new_path = ASSETS_RANK_DIR / f"{new_tier.lower()}.png"
 
@@ -182,10 +209,10 @@ def build_rank_change_image(
 
     if is_promotion:
         # Flèche horizontale →
-        lw = 5          # épaisseur trait
-        body_len = 36   # longueur du corps
-        head_w = 18     # demi-hauteur de la tête
-        head_len = 18   # longueur de la tête
+        lw = 5  # épaisseur trait
+        body_len = 36  # longueur du corps
+        head_w = 18  # demi-hauteur de la tête
+        head_len = 18  # longueur de la tête
 
         x0 = cx - (body_len + head_len) // 2
         x_mid = x0 + body_len
@@ -194,11 +221,14 @@ def build_rank_change_image(
         # Corps
         draw.rectangle([x0, cy - lw // 2, x_mid, cy + lw // 2], fill=arrow_color)
         # Tête (triangle)
-        draw.polygon([
-            (x_mid, cy - head_w),
-            (x1,    cy),
-            (x_mid, cy + head_w),
-        ], fill=arrow_color)
+        draw.polygon(
+            [
+                (x_mid, cy - head_w),
+                (x1, cy),
+                (x_mid, cy + head_w),
+            ],
+            fill=arrow_color,
+        )
     else:
         # Flèche vers le bas ↓
         lw = 5
@@ -213,11 +243,14 @@ def build_rank_change_image(
         # Corps
         draw.rectangle([cx - lw // 2, y0, cx + lw // 2, y_mid], fill=arrow_color)
         # Tête (triangle)
-        draw.polygon([
-            (cx - head_w, y_mid),
-            (cx,          y1),
-            (cx + head_w, y_mid),
-        ], fill=arrow_color)
+        draw.polygon(
+            [
+                (cx - head_w, y_mid),
+                (cx, y1),
+                (cx + head_w, y_mid),
+            ],
+            fill=arrow_color,
+        )
 
     # ── Labels sous les emblèmes ──────────────────────────────
     try:
@@ -226,8 +259,8 @@ def build_rank_change_image(
         font_label = ImageFont.load_default()
 
     label_y = PADDING_TOP + EMBLEM_SIZE + 8
-    old_label = f"{old_tier.title()} {old_rank}"
-    new_label = f"{new_tier.title()} {new_rank}"
+    old_label = old.label
+    new_label = new.label
 
     label_color = (220, 220, 220, 255)
 
@@ -235,18 +268,18 @@ def build_rank_change_image(
     tw_old = bbox_old[2] - bbox_old[0]
     draw.text(
         (old_x + (EMBLEM_SIZE - tw_old) // 2, label_y),
-        old_label, font=font_label, fill=label_color,
+        old_label,
+        font=font_label,
+        fill=label_color,
     )
 
     bbox_new = draw.textbbox((0, 0), new_label, font=font_label)
     tw_new = bbox_new[2] - bbox_new[0]
     draw.text(
         (new_x + (EMBLEM_SIZE - tw_new) // 2, label_y),
-        new_label, font=font_label, fill=label_color,
+        new_label,
+        font=font_label,
+        fill=label_color,
     )
 
-    buf = io.BytesIO()
-    bg.save(buf, format="PNG")
-    buf.seek(0)
-    return buf
-
+    return _to_png(bg)

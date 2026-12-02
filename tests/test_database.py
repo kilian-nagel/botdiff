@@ -32,7 +32,6 @@ def test_mises_a_jour_joueur(db: Database) -> None:
     assert player.last_match_id == "EUW1_1"
     assert player.streak == -3
     assert (player.solo_tier, player.solo_rank) == ("GOLD", "II")
-    assert db.get_last_match_id(PA, GUILD_ID) == "EUW1_1"
 
 
 def test_salon_d_alerte_upsert(db: Database) -> None:
@@ -56,8 +55,38 @@ def test_migration_ancienne_base(tmp_path) -> None:
 
     database = Database(path)
     (player,) = database.list_players(GUILD_ID)
+    assert player.last_match_id == "EUW1_1"
     assert player.streak == 0
     assert player.solo_tier is None
+    assert database.schema_version == 2
+    database.close()
+
+
+def test_migration_base_partiellement_migree(tmp_path) -> None:
+    """Ancienne base qui avait déjà streak mais pas solo_tier/solo_rank."""
+    path = tmp_path / "partial.db"
+    conn = sqlite3.connect(path)
+    conn.execute(
+        "CREATE TABLE tracked_players (riot_id TEXT NOT NULL, tag TEXT NOT NULL, puuid TEXT NOT NULL,"
+        " guild_id INTEGER NOT NULL, last_match_id TEXT, streak INTEGER DEFAULT 0,"
+        " PRIMARY KEY (puuid, guild_id))"
+    )
+    conn.execute("INSERT INTO tracked_players VALUES ('Alice', 'EUW', ?, ?, NULL, 4)", (PA, GUILD_ID))
+    conn.commit()
+    conn.close()
+
+    database = Database(path)
+    (player,) = database.list_players(GUILD_ID)
+    assert player.streak == 4
+    database.update_rank(PA, GUILD_ID, "GOLD", "I")
+    database.close()
+
+
+def test_reouverture_ne_rejoue_pas_les_migrations(tmp_path) -> None:
+    path = tmp_path / "db.db"
+    Database(path).close()
+    database = Database(path)
+    assert database.schema_version == 2
     database.close()
 
 

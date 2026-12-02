@@ -1,8 +1,4 @@
-"""
-main.py — Point d'entrée de BotDiff.
-
-Charge les variables d'environnement et lance le bot Discord.
-"""
+"""Point d'entrée de BotDiff : lit la configuration et lance le bot."""
 
 from __future__ import annotations
 
@@ -14,36 +10,39 @@ from dotenv import load_dotenv
 
 from bot import BotDiff
 from database import Database
-from riot_api import RiotAPI
+from riot_api import DEFAULT_RATE_LIMITS, RiotAPI, parse_rate_limits
 
 
 def main() -> None:
-    # ── Chargement de la configuration ──────────────────────
     load_dotenv()
 
     discord_token = os.getenv("DISCORD_TOKEN")
     riot_api_key = os.getenv("RIOT_API_KEY")
-    riot_region = os.getenv("RIOT_REGION", "europe")
-    riot_platform = os.getenv("RIOT_PLATFORM", "euw1")
-
     if not discord_token:
-        sys.exit("❌  Variable d'environnement DISCORD_TOKEN manquante.")
+        sys.exit("Variable d'environnement DISCORD_TOKEN manquante.")
     if not riot_api_key:
-        sys.exit("❌  Variable d'environnement RIOT_API_KEY manquante.")
+        sys.exit("Variable d'environnement RIOT_API_KEY manquante.")
 
-    # ── Logging ─────────────────────────────────────────────
+    rate_limits = DEFAULT_RATE_LIMITS
+    if spec := os.getenv("RIOT_RATE_LIMITS"):
+        try:
+            rate_limits = parse_rate_limits(spec)
+        except ValueError:
+            sys.exit(f"RIOT_RATE_LIMITS invalide : {spec!r} (format attendu : 20:1,100:120)")
+
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s  %(levelname)-8s  %(name)s  %(message)s",
         datefmt="%H:%M:%S",
     )
 
-    # ── Instanciation ──────────────────────────────────────
-    riot = RiotAPI(api_key=riot_api_key, region=riot_region)
-    db = Database()
-    bot = BotDiff(riot_api=riot, db=db, platform=riot_platform)
+    riot = RiotAPI(
+        api_key=riot_api_key,
+        region=os.getenv("RIOT_REGION", "europe"),
+        rate_limits=rate_limits,
+    )
+    bot = BotDiff(riot_api=riot, db=Database(), platform=os.getenv("RIOT_PLATFORM", "euw1"))
 
-    # ── Lancement ──────────────────────────────────────────
     logging.info("Démarrage de BotDiff…")
     bot.run(discord_token, log_handler=None)
 

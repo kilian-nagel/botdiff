@@ -1,0 +1,100 @@
+"""Structures de données typées construites à partir des réponses de l'API Riot."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+# Une partie de moins de 4 minutes est considérée comme un remake.
+REMAKE_MAX_DURATION = 240
+QUEUE_RANKED_SOLO = 420
+
+
+@dataclass(frozen=True)
+class PlayerRef:
+    """Un joueur identifié par son Riot ID et son PUUID."""
+
+    riot_id: str
+    tag: str
+    puuid: str
+
+    @property
+    def display(self) -> str:
+        return f"{self.riot_id}#{self.tag}"
+
+
+@dataclass(frozen=True)
+class Participant:
+    puuid: str
+    name: str
+    champion: str
+    team_id: int
+    win: bool
+    kills: int
+    deaths: int
+    assists: int
+    cs: int
+    damage: int
+    vision: int
+    items: tuple[int, ...]
+    spells: tuple[int, int]
+    early_surrender: bool
+
+    @property
+    def kda(self) -> float:
+        return (self.kills + self.assists) / max(self.deaths, 1)
+
+    @classmethod
+    def from_api(cls, p: dict[str, Any]) -> Participant:
+        return cls(
+            puuid=p["puuid"],
+            name=p.get("riotIdGameName") or p.get("summonerName") or "Inconnu",
+            champion=p.get("championName", "Inconnu"),
+            team_id=p.get("teamId", 0),
+            win=bool(p.get("win", False)),
+            kills=p.get("kills", 0),
+            deaths=p.get("deaths", 0),
+            assists=p.get("assists", 0),
+            cs=p.get("totalMinionsKilled", 0) + p.get("neutralMinionsKilled", 0),
+            damage=p.get("totalDamageDealtToChampions", 0),
+            vision=p.get("visionScore", 0),
+            items=tuple(p[f"item{i}"] for i in range(7) if p.get(f"item{i}")),
+            spells=(p.get("summoner1Id", 0), p.get("summoner2Id", 0)),
+            early_surrender=bool(p.get("gameEndedInEarlySurrender", False)),
+        )
+
+
+@dataclass(frozen=True)
+class Match:
+    match_id: str
+    queue_id: int
+    duration: int  # secondes
+    participants: tuple[Participant, ...]
+
+    @classmethod
+    def from_api(cls, data: dict[str, Any]) -> Match:
+        info = data["info"]
+        return cls(
+            match_id=data.get("metadata", {}).get("matchId", ""),
+            queue_id=info.get("queueId", 0),
+            duration=info.get("gameDuration", 0),
+            participants=tuple(Participant.from_api(p) for p in info.get("participants", [])),
+        )
+
+    def participant(self, puuid: str) -> Participant | None:
+        return next((p for p in self.participants if p.puuid == puuid), None)
+
+    def is_remake(self, participant: Participant) -> bool:
+        return participant.early_surrender or self.duration < REMAKE_MAX_DURATION
+
+    @property
+    def is_ranked_solo(self) -> bool:
+        return self.queue_id == QUEUE_RANKED_SOLO
+
+
+def match_sort_key(match_id: str) -> int:
+    """Clé de tri chronologique d'un match ID (format REGION_NUMERO)."""
+    try:
+        return int(match_id.rsplit("_", 1)[1])
+    except (IndexError, ValueError):
+        return 0

@@ -2,95 +2,163 @@
 
 from __future__ import annotations
 
-import bot as botmod
+import discord
 
-from .conftest import GUILD_ID, PA, PB, FakeInteraction, button_labels, embeds_of, files_of
+from cogs.commands import CommandsCog
+from riot_api import RiotAPIError
+
+from .conftest import GUILD_ID, PA, PB, FakeInteraction, button_labels, embeds_of, files_of, invoke
 
 
-async def test_add(bot, db) -> None:
+async def test_add(bot, cmds, db) -> None:
     it = FakeInteraction(bot)
-    await botmod.add.callback(it, "Alice", "EUW")
+    await invoke(cmds, cmds.add, it, "Alice", "EUW")
     assert it.deferred
-    assert "maintenant surveillé" in it.sent[0]["content"]
+    assert it.sent[0]["content"] == "✅ **Alice#EUW** est maintenant surveillé !"
     assert [p.puuid for p in db.list_players(GUILD_ID)] == [PA]
 
 
-async def test_add_doublon(bot) -> None:
-    await botmod.add.callback(FakeInteraction(bot), "Alice", "EUW")
+async def test_add_doublon(bot, cmds) -> None:
+    await invoke(cmds, cmds.add, FakeInteraction(bot), "Alice", "EUW")
     it = FakeInteraction(bot)
-    await botmod.add.callback(it, "Alice", "EUW")
+    await invoke(cmds, cmds.add, it, "Alice", "EUW")
     assert "déjà dans la liste" in it.sent[0]["content"]
 
 
-async def test_add_joueur_inconnu(bot, db) -> None:
+async def test_add_joueur_inconnu_message_lisible(bot, cmds, db) -> None:
     it = FakeInteraction(bot)
-    await botmod.add.callback(it, "Inconnu", "EUW")
-    assert "Impossible de résoudre" in it.sent[0]["content"]
+    await invoke(cmds, cmds.add, it, "Inconnu", "EUW")
+    assert it.sent[0]["content"] == "❌ Joueur ou partie introuvable. Vérifie le pseudo et le tag."
     assert db.list_players(GUILD_ID) == []
 
 
-async def test_remove(tracked_bot, db) -> None:
+async def test_cle_api_expiree(bot, cmds, riot, monkeypatch) -> None:
+    async def forbidden(*_args):
+        raise RiotAPIError(403, '{"status": {"message": "Forbidden"}}')
+
+    monkeypatch.setattr(riot, "get_puuid", forbidden)
+    it = FakeInteraction(bot)
+    await invoke(cmds, cmds.profile, it, "Alice", "EUW")
+    assert it.sent[0]["content"] == "❌ La clé API Riot est invalide ou a expiré."
+
+
+async def test_erreur_interne_sans_detail_technique(bot, cmds, riot, monkeypatch) -> None:
+    async def crash(*_args):
+        raise KeyError("summonerLevel")
+
+    monkeypatch.setattr(riot, "get_summoner_by_puuid", crash)
+    it = FakeInteraction(bot)
+    await invoke(cmds, cmds.profile, it, "Alice", "EUW")
+    assert it.sent[0]["content"] == "❌ Une erreur interne est survenue."
+
+
+async def test_erreur_avant_defer_est_ephemere(bot, cmds, db, monkeypatch) -> None:
+    def crash(*_args):
+        raise RuntimeError("db verrouillée")
+
+    monkeypatch.setattr(db, "remove_player", crash)
+    it = FakeInteraction(bot)
+    await invoke(cmds, cmds.remove, it, "Alice", "EUW")
+    assert it.sent[0]["ephemeral"] is True
+
+
+async def test_remove(tracked_bot, cmds, db) -> None:
     it = FakeInteraction(tracked_bot)
-    await botmod.remove.callback(it, "bob", "euw")
+    await invoke(cmds, cmds.remove, it, "bob", "euw")
     assert "retiré" in it.sent[0]["content"]
     assert [p.puuid for p in db.list_players(GUILD_ID)] == [PA]
 
     it = FakeInteraction(tracked_bot)
-    await botmod.remove.callback(it, "Bob", "EUW")
+    await invoke(cmds, cmds.remove, it, "Bob", "EUW")
     assert "n'est pas dans la liste" in it.sent[0]["content"]
 
 
-async def test_list_vide(bot) -> None:
+async def test_autocompletion_remove(tracked_bot, cmds, db) -> None:
+    db.add_player("Alice", "KR1", "puuid-A2", GUILD_ID)
+    db.add_player("Charlie", "EUW", "puuid-C", GUILD_ID + 1)  # autre serveur
+
+    choices = await cmds._riot_id_autocomplete(FakeInteraction(tracked_bot), "")
+    assert [c.value for c in choices] == ["Alice", "Bob"]
+    choices = await cmds._riot_id_autocomplete(FakeInteraction(tracked_bot), "bo")
+    assert [c.value for c in choices] == ["Bob"]
+
+    choices = await cmds._tag_autocomplete(FakeInteraction(tracked_bot, riot_id="alice"), "")
+    assert [c.value for c in choices] == ["EUW", "KR1"]
+    choices = await cmds._tag_autocomplete(FakeInteraction(tracked_bot, riot_id="Bob"), "")
+    assert [c.value for c in choices] == ["EUW"]
+
+
+async def test_list_vide(bot, cmds) -> None:
     it = FakeInteraction(bot)
-    await botmod.list_players.callback(it)
-    assert "Aucun joueur" in it.sent[0]["content"]
+    await invoke(cmds, cmds.list_players, it)
+    assert (
+        it.sent[0]["content"] == "📋 Aucun joueur surveillé pour le moment.\nUtilise `/add` pour en ajouter."
+    )
 
 
-async def test_list(tracked_bot) -> None:
+async def test_list(tracked_bot, cmds) -> None:
     it = FakeInteraction(tracked_bot)
-    await botmod.list_players.callback(it)
+    await invoke(cmds, cmds.list_players, it)
     embed = it.sent[0]["embed"]
     assert embed.description == "• **Alice#EUW**\n• **Bob#EUW**"
     assert embed.footer.text == "2 joueur(s)"
 
 
-async def test_setup_channel(bot, db) -> None:
+async def test_setup_channel(bot, cmds, db) -> None:
     it = FakeInteraction(bot)
-    await botmod.setup_channel.callback(it)
+    await invoke(cmds, cmds.setup_channel, it)
     assert db.get_channel(GUILD_ID) == it.channel_id
 
 
-async def test_history(bot, riot) -> None:
+async def test_history(bot, cmds, riot) -> None:
     riot.match_ids[PA] = ["EUW1_200", "EUW1_100"]
     it = FakeInteraction(bot)
-    await botmod.history.callback(it, "Alice", "EUW")
+    await invoke(cmds, cmds.history, it, "Alice", "EUW")
     msg = it.sent[0]
-    # Bannière + une carte par partie.
-    assert len(embeds_of(msg)) == 3
-    assert "game_0.png" in files_of(msg)
+    assert len(embeds_of(msg)) == 3  # bannière + une carte par partie
+    assert "dégâts" not in embeds_of(msg)[1].description
+    assert files_of(msg) == ["history_banner.png", "game_0.png", "game_1.png"]
+    assert button_labels(msg["view"]) == ["DPM.LOL — Alice"]
 
 
-async def test_history_sans_partie(bot, riot) -> None:
+async def test_history_sans_partie(bot, cmds, riot) -> None:
     riot.match_ids[PA] = []
     it = FakeInteraction(bot)
-    await botmod.history.callback(it, "Alice", "EUW")
-    assert "Aucune partie" in it.sent[0]["content"]
+    await invoke(cmds, cmds.history, it, "Alice", "EUW")
+    assert it.sent[0]["content"] == "❌ Aucune partie récente trouvée pour **Alice#EUW**."
 
 
-async def test_profile(bot, riot) -> None:
+async def test_profile(bot, cmds, riot) -> None:
     riot.match_ids[PB] = ["EUW1_301", "EUW1_200"]
     it = FakeInteraction(bot)
-    await botmod.profile.callback(it, "Bob", "EUW")
-    embed = it.sent[0]["embed"]
+    await invoke(cmds, cmds.profile, it, "Bob", "EUW")
+    embed = embeds_of(it.sent[0])[0]
     assert embed.author.name == "Bob#EUW"
-    assert [f.name for f in embed.fields][:3] == ["🏆 Ranked Solo/Duo", "⚔️ Ranked Flex", "📊 Moyennes (2 parties)"]
+    assert [f.name for f in embed.fields] == [
+        "🏆 Ranked Solo/Duo",
+        "⚔️ Ranked Flex",
+        "📊 Moyennes (2 parties)",
+        "👑 Champions favoris",
+    ]
+    assert embed.fields[0].value == "**Silver II** (50 LP)\n10W / 8L — 55.6% WR"
+    assert embed.fields[3].value == "**Lux** (2)"
     assert files_of(it.sent[0]) == ["rank.png", "champs.png"]
 
 
-async def test_test_alert(bot, riot) -> None:
+async def test_test_alert(bot, cmds, riot) -> None:
     riot.match_ids[PA] = ["EUW1_200"]
     it = FakeInteraction(bot)
-    await botmod.test_alert.callback(it, "Alice", "EUW")
+    await invoke(cmds, cmds.test_alert, it, "Alice", "EUW")
     msg = it.sent[0]
-    assert "Alice#EUW" in msg["content"]
+    assert msg["content"] == "🎮 **Alice#EUW** vient de terminer une partie !"
     assert button_labels(msg["view"]) == ["Profil", "Détails", "DPM.LOL"]
+
+
+def test_permissions() -> None:
+    admin = discord.Permissions(manage_guild=True)
+    commands = {c.name: c for c in CommandsCog.__cog_app_commands__}
+    assert commands["setup_channel"].default_permissions == admin
+    assert commands["test_alert"].default_permissions == admin
+    for name in ("add", "remove", "list", "history", "profile"):
+        assert commands[name].default_permissions is None, name
+    assert all(c.guild_only for c in commands.values())

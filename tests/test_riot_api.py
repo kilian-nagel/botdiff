@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from typing import Any
 
 import aiohttp
@@ -10,7 +11,7 @@ import pytest
 from aiohttp import web
 
 import riot_api
-from riot_api import RiotAPI, RiotAPIError
+from riot_api import RateLimiter, RiotAPI, RiotAPIError, parse_rate_limits
 
 
 @pytest.fixture
@@ -106,9 +107,7 @@ async def test_get_puuid_encode_le_riot_id(server, client, monkeypatch) -> None:
         server["base"] + "/riot/account/v1/accounts/by-riot-id/{game_name}/{tag_line}",
     )
     assert await client.get_puuid("Héro/Test ?", "EU W") == "PUUID-123"
-    assert server["paths"][-1] == (
-        "/riot/account/v1/accounts/by-riot-id/H%C3%A9ro%2FTest%20%3F/EU%20W"
-    )
+    assert server["paths"][-1] == ("/riot/account/v1/accounts/by-riot-id/H%C3%A9ro%2FTest%20%3F/EU%20W")
 
 
 async def test_get_account_by_puuid(server, client, monkeypatch) -> None:
@@ -118,3 +117,71 @@ async def test_get_account_by_puuid(server, client, monkeypatch) -> None:
         server["base"] + "/riot/account/v1/accounts/by-puuid/{puuid}",
     )
     assert await client.get_account_by_puuid("P") == {"gameName": "Alice", "tagLine": "EUW"}
+
+
+async def test_get_recent_matches_ignore_les_matchs_en_erreur(server, client, monkeypatch) -> None:
+    async def ids(puuid, count=5, **_):
+        return ["EUW1_1", "EUW1_2", "EUW1_3"][:count]
+
+    async def detail(match_id):
+        if match_id == "EUW1_2":
+            raise RiotAPIError(500, "boom")
+        return {
+            "metadata": {"matchId": match_id},
+            "info": {"queueId": 420, "gameDuration": 1800, "participants": []},
+        }
+
+    monkeypatch.setattr(client, "get_match_ids", ids)
+    monkeypatch.setattr(client, "get_match_detail", detail)
+    matches = await client.get_recent_matches("P", 3)
+    assert [m.match_id for m in matches] == ["EUW1_1", "EUW1_3"]
+
+
+# ── Limiteur de débit ───────────────────────────────────────
+def test_parse_rate_limits() -> None:
+    assert parse_rate_limits("20:1, 100:120") == [(20, 1.0), (100, 120.0)]
+    with pytest.raises(ValueError):
+        parse_rate_limits("20")
+
+
+async def test_limiteur_attend_quand_la_limite_est_atteinte() -> None:
+    limiter = RateLimiter([(3, 0.3)])
+    start = time.monotonic()
+    for _ in range(3):
+        await limiter.acquire()
+    assert time.monotonic() - start < 0.1  # les 3 premiers passent tout de suite
+    await limiter.acquire()  # le 4e attend que le 1er sorte de la fenêtre
+    assert time.monotonic() - start >= 0.29
+
+
+async def test_limiteur_plusieurs_fenetres() -> None:
+    limiter = RateLimiter([(10, 0.05), (4, 0.3)])
+    start = time.monotonic()
+    for _ in range(5):
+        await limiter.acquire()
+    # La fenêtre la plus stricte (4 / 0.3 s) impose l'attente.
+    assert time.monotonic() - start >= 0.29
+
+
+async def test_limiteur_appels_concurrents() -> None:
+    limiter = RateLimiter([(2, 0.2)])
+    start = time.monotonic()
+    stamps = []
+
+    async def call() -> None:
+        await limiter.acquire()
+        stamps.append(time.monotonic() - start)
+
+    await asyncio.gather(*(call() for _ in range(5)))
+    stamps.sort()
+    # 2 tout de suite, 2 après ~0.2 s, 1 après ~0.4 s.
+    assert stamps[1] < 0.1 and stamps[2] >= 0.19 and stamps[4] >= 0.39
+
+
+async def test_le_client_passe_par_le_limiteur(server, monkeypatch) -> None:
+    c = RiotAPI("KEY", rate_limits=[(2, 0.3)])
+    start = time.monotonic()
+    for _ in range(3):
+        await c._request(server["base"] + "/ok")
+    await c.close()
+    assert time.monotonic() - start >= 0.29

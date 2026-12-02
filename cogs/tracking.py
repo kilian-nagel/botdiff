@@ -1,0 +1,238 @@
+"""Boucle de suivi : détecte les parties terminées et poste les alertes."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections import defaultdict
+from collections.abc import Awaitable, Callable
+from itertools import takewhile
+from typing import TYPE_CHECKING, Any
+
+import discord
+from discord.ext import commands, tasks
+
+from database import TrackedPlayer
+from embeds.match import build_match_embed
+from models import Match, match_sort_key
+from ranks import Rank, RankChange, detect_rank_change, find_solo_queue
+from riot_api import RiotAPIError
+
+if TYPE_CHECKING:
+    from bot import BotDiff
+
+logger = logging.getLogger("botdiff.tracking")
+
+CHECK_INTERVAL_MINUTES = 2
+RECENT_MATCH_COUNT = 5
+RESTART_DELAY_SECONDS = 30
+RANK_BANNER_COLOR = 0xFFD700
+
+
+class CycleCache:
+    """Mémorise les réponses Riot pendant un cycle.
+
+    Un joueur suivi sur plusieurs serveurs, ou un match partagé entre plusieurs
+    serveurs, n'est demandé qu'une seule fois. Les erreurs sont aussi mémorisées.
+    """
+
+    def __init__(self, bot: BotDiff) -> None:
+        self.bot = bot
+        self._results: dict[tuple[str, str], asyncio.Future[Any]] = {}
+
+    async def _get(self, key: tuple[str, str], fetch: Callable[[], Awaitable[Any]]) -> Any:
+        if key not in self._results:
+            self._results[key] = asyncio.ensure_future(fetch())
+        return await asyncio.shield(self._results[key])
+
+    async def match_ids(self, puuid: str) -> list[str]:
+        return await self._get(
+            ("ids", puuid), lambda: self.bot.riot.get_match_ids(puuid, count=RECENT_MATCH_COUNT)
+        )
+
+    async def match(self, match_id: str) -> Match:
+        return await self._get(("match", match_id), lambda: self.bot.riot.get_match(match_id))
+
+    async def solo_rank(self, puuid: str) -> Rank | None:
+        async def fetch() -> Rank | None:
+            entries = await self.bot.riot.get_league_entries_by_puuid(self.bot.platform, puuid)
+            solo = find_solo_queue(entries)
+            return Rank(solo.get("tier", ""), solo.get("rank", "")) if solo else None
+
+        return await self._get(("rank", puuid), fetch)
+
+    async def prefetch_match_ids(self, puuids: set[str]) -> None:
+        await asyncio.gather(*(self.match_ids(p) for p in puuids), return_exceptions=True)
+
+
+class TrackingCog(commands.Cog):
+    def __init__(self, bot: BotDiff) -> None:
+        self.bot = bot
+
+    async def cog_load(self) -> None:
+        self.check_matches.start()
+
+    async def cog_unload(self) -> None:
+        self.check_matches.cancel()
+
+    # ── Boucle ──────────────────────────────────────────────
+    @tasks.loop(minutes=CHECK_INTERVAL_MINUTES)
+    async def check_matches(self) -> None:
+        await self.run_cycle()
+
+    @check_matches.before_loop
+    async def _before(self) -> None:
+        await self.bot.wait_until_ready()
+
+    @check_matches.error
+    async def _on_loop_error(self, exc: BaseException) -> None:
+        logger.exception("La boucle de suivi a planté, redémarrage.", exc_info=exc)
+        await asyncio.sleep(RESTART_DELAY_SECONDS)
+        self.check_matches.restart()
+
+    async def run_cycle(self) -> None:
+        players = self.bot.db.get_all_players()
+        if not players:
+            return
+
+        by_guild: dict[int, list[TrackedPlayer]] = defaultdict(list)
+        for player in players:
+            by_guild[player.guild_id].append(player)
+
+        cache = CycleCache(self.bot)
+        channels = {gid: self._alert_channel(gid) for gid in by_guild}
+        active = {p.puuid for p in players if channels[p.guild_id] is not None}
+        await cache.prefetch_match_ids(active)
+
+        for guild_id, guild_players in by_guild.items():
+            channel = channels[guild_id]
+            if channel is None:
+                continue
+            try:
+                await self._process_guild(guild_id, guild_players, channel, cache)
+            except Exception:
+                logger.exception("Erreur inattendue pour le serveur %s", guild_id)
+
+    def _alert_channel(self, guild_id: int) -> Any:
+        channel_id = self.bot.db.get_channel(guild_id)
+        return self.bot.get_channel(channel_id) if channel_id is not None else None
+
+    async def _process_guild(
+        self, guild_id: int, players: list[TrackedPlayer], channel: Any, cache: CycleCache
+    ) -> None:
+        # 1. Nouveaux matchs de chaque joueur (un même match peut concerner plusieurs joueurs).
+        new_matches: dict[str, list[TrackedPlayer]] = defaultdict(list)
+        for player in players:
+            try:
+                for match_id in await self._new_match_ids(player, cache):
+                    new_matches[match_id].append(player)
+            except RiotAPIError as exc:
+                logger.error("Erreur API pour %s : %s", player.ref.display, exc)
+            except Exception:
+                logger.exception("Erreur inattendue pour %s", player.ref.display)
+
+        # 2. Une alerte par match, dans l'ordre chronologique.
+        played_ranked: dict[str, TrackedPlayer] = {}
+        for match_id in sorted(new_matches, key=match_sort_key):
+            match_players = new_matches[match_id]
+            try:
+                match = await cache.match(match_id)
+                await self._send_match_alert(match, match_players, channel)
+            except RiotAPIError as exc:
+                logger.error("Impossible de récupérer le match %s : %s", match_id, exc)
+                continue
+            except Exception:
+                logger.exception("Erreur inattendue pour le match %s", match_id)
+                continue
+            if match.is_ranked_solo:
+                played_ranked.update({p.puuid: p for p in match_players})
+
+        # 3. Le rang Solo/Duo ne peut changer qu'après une partie classée Solo/Duo.
+        for player in played_ranked.values():
+            try:
+                await self._check_rank(player, channel, cache)
+            except RiotAPIError as exc:
+                logger.error("Erreur récupération rang pour %s : %s", player.ref.display, exc)
+            except Exception:
+                logger.exception("Erreur inattendue (rang) pour %s", player.ref.display)
+
+    async def _new_match_ids(self, player: TrackedPlayer, cache: CycleCache) -> list[str]:
+        """Matchs plus récents que le dernier traité. Met à jour le dernier match en base."""
+        match_ids = await cache.match_ids(player.puuid)
+        if not match_ids:
+            return []
+
+        db = self.bot.db
+        if player.last_match_id is None:
+            # Premier passage : on enregistre l'état actuel sans alerter.
+            db.update_last_match_id(player.puuid, player.guild_id, match_ids[0])
+            try:
+                rank = await cache.solo_rank(player.puuid)
+            except RiotAPIError:
+                rank = None
+            if rank is not None:
+                db.update_rank(player.puuid, player.guild_id, rank.tier, rank.division)
+            return []
+
+        new = list(takewhile(lambda mid: mid != player.last_match_id, match_ids))
+        if new:
+            db.update_last_match_id(player.puuid, player.guild_id, match_ids[0])
+            player.last_match_id = match_ids[0]
+        return new
+
+    async def _send_match_alert(self, match: Match, players: list[TrackedPlayer], channel: Any) -> None:
+        for player in players:
+            participant = match.participant(player.puuid)
+            if participant is None or match.is_remake(participant):
+                continue
+            if participant.win:
+                player.streak = player.streak + 1 if player.streak > 0 else 1
+            else:
+                player.streak = player.streak - 1 if player.streak < 0 else -1
+            self.bot.db.update_streak(player.puuid, player.guild_id, player.streak)
+
+        refs = [p.ref for p in players]
+        embeds, files, view = await build_match_embed(
+            match, refs, streaks={p.puuid: p.streak for p in players}
+        )
+        names = ", ".join(f"**{r.display}**" for r in refs)
+        try:
+            await channel.send(
+                content=f"🎮 {names} vient de terminer une partie !",
+                embeds=embeds,
+                files=files,
+                view=view,
+            )
+            logger.info("Alerte envoyée pour le match %s (serveur %s).", match.match_id, players[0].guild_id)
+        except discord.HTTPException as exc:
+            logger.error("Impossible d'envoyer l'alerte du match %s : %s", match.match_id, exc)
+
+    async def _check_rank(self, player: TrackedPlayer, channel: Any, cache: CycleCache) -> None:
+        new = await cache.solo_rank(player.puuid)
+        if new is None:
+            return
+        old = Rank(player.solo_tier, player.solo_rank) if player.solo_tier and player.solo_rank else None
+
+        change = detect_rank_change(player.ref, old, new)
+        if change is not None:
+            await self._send_rank_change(change, channel)
+
+        if old != new:
+            self.bot.db.update_rank(player.puuid, player.guild_id, new.tier, new.division)
+            player.solo_tier, player.solo_rank = new.tier, new.division
+
+    async def _send_rank_change(self, change: RankChange, channel: Any) -> None:
+        banner = change.banner()
+        try:
+            if banner is None:
+                await channel.send(change.message())
+            else:
+                embed = discord.Embed(description=change.message(), color=RANK_BANNER_COLOR)
+                embed.set_image(url="attachment://rank_change.png")
+                await channel.send(embed=embed, file=discord.File(banner, filename="rank_change.png"))
+        except discord.HTTPException as exc:
+            logger.error("Impossible d'envoyer le changement de rang : %s", exc)
+
+
+async def setup(bot: BotDiff) -> None:
+    await bot.add_cog(TrackingCog(bot))

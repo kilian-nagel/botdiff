@@ -1,9 +1,14 @@
-from .profile import build_profile_embed, ProfileButton
-from .match import build_match_embed, MatchDetailsView
-from .history import build_history_embed, HistoryButton
+from .history import build_history_embed
+from .match import build_match_embed, build_team_details_embed
+from .profile import build_profile_embed
+from .views import MatchDetailsButton, MatchDetailsView, ProfileButton
 
 __all__ = [
-    "build_profile_embed", "ProfileButton",
-    "build_match_embed", "MatchDetailsView",
-    "build_history_embed", "HistoryButton"
+    "build_history_embed",
+    "build_match_embed",
+    "build_team_details_embed",
+    "build_profile_embed",
+    "MatchDetailsButton",
+    "MatchDetailsView",
+    "ProfileButton",
 ]
