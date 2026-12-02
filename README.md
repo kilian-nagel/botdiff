@@ -1,103 +1,87 @@
-# 🎮 BotDiff — Discord League of Legends Match Tracker
+# BotDiff
 
-Bot Discord qui surveille les comptes League of Legends d'une liste de joueurs et envoie automatiquement un **embed riche** avec leurs statistiques dès qu'ils terminent une partie.
+Bot Discord qui suit des comptes League of Legends et poste un message dans un salon à la fin de chaque partie : champion, KDA, CS, dégâts, objets. Il signale aussi les montées et descentes de rang en Solo/Duo et les séries de victoires ou de défaites.
 
----
+## Installation
 
-## 🚀 Installation (Recommandée avec Docker)
+Il faut :
 
-### 1. Pré-requis
-
-- **Docker** et **Docker Compose** installés sur votre machine.
-- Un **bot Discord** créé sur le [Portail Développeur Discord](https://discord.com/developers/applications)
-  - Permissions requises : `Send Messages`, `Embed Links`, `Use Application Commands`
-  - Scopes OAuth2 : `bot`, `applications.commands`
-- Une **clé API Riot Games** depuis le [Portail Développeur Riot](https://developer.riotgames.com/)
-
-### 2. Configuration
-
-1. Cloner le projet :
-
-   ```bash
-   git clone git@github.com:obitw/botdiff.git
-   cd botdiff
-   ```
-
-2. Configurer les variables d'environnement :
-   ```bash
-   cp .env.example .env
-   ```
-   Remplissez les champs nécessaires dans le fichier `.env` (Token Discord, Clé Riot, etc.).
-
-### 3. Lancement
-
-Lancez le bot en un clic avec Docker Compose :
+- Docker et Docker Compose
+- un bot Discord ([portail développeur](https://discord.com/developers/applications)), avec les scopes `bot` et `applications.commands` et les permissions `Send Messages`, `Embed Links`, `Use Application Commands`
+- une clé API Riot ([portail développeur Riot](https://developer.riotgames.com/))
 
 ```bash
+git clone git@github.com:obitw/botdiff.git
+cd botdiff
+cp .env.example .env   # puis renseigner DISCORD_TOKEN et RIOT_API_KEY
 docker compose up -d
 ```
 
-Le bot est maintenant opérationnel et prêt à tracker vos parties !
+Variables du `.env` :
 
----
+| Variable           | Défaut      | Rôle                                                         |
+| ------------------ | ----------- | ------------------------------------------------------------ |
+| `DISCORD_TOKEN`    |             | Token du bot Discord                                         |
+| `RIOT_API_KEY`     |             | Clé API Riot                                                 |
+| `RIOT_REGION`      | `europe`    | Routage Account-V1 / Match-V5 (`europe`, `americas`, `asia`) |
+| `RIOT_PLATFORM`    | `euw1`      | Serveur de jeu (`euw1`, `na1`, `kr`…)                        |
+| `BOTDIFF_DATA_DIR` | `/app/data` | Dossier de la base SQLite                                    |
 
-## 🛠️ Gestion via Docker
+## Utilisation avec Docker
 
-- **Voir les logs** : `docker compose logs -f`
-- **Arrêter le bot** : `docker compose stop`
-- **Redémarrer le bot** : `docker compose restart`
-- **Mettre à jour** :
-  ```bash
-  git pull
-  docker compose up -d --build
-  ```
-
----
-
-## 🤖 Commandes Slash
-
-| Commande                      | Description                                                          |
-| ----------------------------- | -------------------------------------------------------------------- |
-| `/add <riot_id> <tag>`        | Ajoute un joueur à la surveillance (résout le PUUID automatiquement) |
-| `/remove <riot_id> <tag>`     | Retire un joueur de la surveillance                                  |
-| `/list`                       | Affiche la liste des joueurs surveillés sur le serveur               |
-| `/setup_channel`              | Définit le salon actuel comme destination des alertes                |
-| `/profile <riot_id> <tag>`    | Affiche le profil complet (rangs, stats moyennes, favoris)           |
-| `/history <riot_id> <tag>`    | Affiche les 5 dernières parties d'un joueur                          |
-| `/test_alert <riot_id> <tag>` | Simule une notification pour la dernière partie d'un joueur          |
-
----
-
-## ⚙️ Fonctionnement
-
-1. La commande `/setup_channel` définit où le bot envoie les alertes.
-2. `/add` ajoute des joueurs à surveiller.
-3. Toutes les **2 minutes**, le bot vérifie l'historique récent de chaque joueur via l'API Match-V5.
-4. Si un nouveau match est détecté, un **embed riche** est envoyé avec les statistiques détaillées.
-5. **Déduplication premade** : si plusieurs joueurs traqués étaient dans la même partie, un **seul** embed est envoyé regroupant leurs stats.
-
----
-
-## 📁 Structure du projet
-
-```
-botdiff/
-├── bot.py            # Bot Discord, commandes slash, boucle de tracking
-├── riot_api.py       # Client async API Riot (Account-V1, Match-V5)
-├── database.py       # Persistance SQLite (joueurs, config)
-├── embeds.py         # Construction des embeds Discord
-├── main.py           # Point d'entrée
-├── Dockerfile        # Image Docker du bot
-├── docker-compose.yml # Orchestration Docker
-├── requirements.txt  # Dépendances Python
-├── .env.example      # Template des variables d'environnement
-└── README.md         # Documentation
+```bash
+docker compose logs -f                     # logs
+docker compose restart                     # redémarrer
+git pull && docker compose up -d --build   # mettre à jour
 ```
 
----
+La base SQLite est stockée dans le volume `botdiff_data`.
 
-## ⚠️ Notes
+## Commandes
 
-- La **clé API de développement Riot** expire toutes les 24h. Pour un usage permanent, demandez une clé de production.
-- Le bot gère automatiquement les erreurs **429 (Rate Limit)** en respectant le header `Retry-After`.
-- La base de données SQLite (`botdiff.db`) est stockée dans un volume Docker par défaut (`botdiff_data`) pour assurer la persistance.
+| Commande                      | Description                                                    |
+| ----------------------------- | -------------------------------------------------------------- |
+| `/setup_channel`              | Utilise le salon courant pour les alertes                      |
+| `/add <riot_id> <tag>`        | Ajoute un joueur à suivre                                      |
+| `/remove <riot_id> <tag>`     | Retire un joueur                                               |
+| `/list`                       | Liste les joueurs suivis sur le serveur                        |
+| `/profile <riot_id> <tag>`    | Rangs, moyennes sur les 10 dernières parties, champions joués  |
+| `/history <riot_id> <tag>`    | 5 dernières parties                                            |
+| `/test_alert <riot_id> <tag>` | Envoie l'alerte de la dernière partie, pour tester le rendu    |
+
+## Fonctionnement
+
+Toutes les 2 minutes, le bot récupère les derniers matchs de chaque joueur suivi (Match-V5) et les compare au dernier match déjà traité. Au premier passage, il enregistre seulement l'état actuel, sans envoyer d'alerte.
+
+Si plusieurs joueurs suivis étaient dans la même partie, un seul message est envoyé. Les boutons des messages (Profil, Détails) continuent de fonctionner après un redémarrage du bot.
+
+Les erreurs 429 de l'API Riot sont gérées en respectant le header `Retry-After`. Une erreur sur un joueur n'empêche pas le traitement des autres.
+
+La clé API de développement Riot expire toutes les 24 h. Pour un usage permanent, il faut demander une clé personnelle ou de production.
+
+## Structure
+
+```
+bot.py        bot Discord, commandes slash, boucle de suivi
+riot_api.py   client asynchrone de l'API Riot
+database.py   stockage SQLite (joueurs suivis, salon d'alerte)
+embeds/       messages, images et boutons Discord
+main.py       point d'entrée
+tests/        tests pytest
+```
+
+## Développement
+
+Lancer le bot sans Docker :
+
+```bash
+pip install -r requirements.txt
+BOTDIFF_DATA_DIR=./data python main.py
+```
+
+Tests (hors ligne, l'API Riot, Discord et Data Dragon sont simulés) :
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
