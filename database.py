@@ -8,12 +8,13 @@ Tables :
 
 from __future__ import annotations
 
+import os
 import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
-DATA_DIR = Path("/app/data")
-DATA_DIR.mkdir(parents=True, exist_ok=True)
+# Dossier des données (volume Docker par défaut, surchargeable pour le dev/les tests).
+DATA_DIR = Path(os.getenv("BOTDIFF_DATA_DIR", "/app/data"))
 DB_PATH = DATA_DIR / "botdiff.db"
 
 
@@ -34,7 +35,9 @@ class TrackedPlayer:
 class Database:
     """Interface synchrone vers la base SQLite (suffisant pour du léger)."""
 
-    def __init__(self, path: Path = DB_PATH) -> None:
+    def __init__(self, path: Path | str = DB_PATH) -> None:
+        if str(path) != ":memory:":
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(str(path))
         self.conn.row_factory = sqlite3.Row
         self._create_tables()
