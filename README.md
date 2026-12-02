@@ -25,6 +25,7 @@ Variables du `.env` :
 | `RIOT_API_KEY`     |             | Clé API Riot                                                 |
 | `RIOT_REGION`      | `europe`    | Routage Account-V1 / Match-V5 (`europe`, `americas`, `asia`) |
 | `RIOT_PLATFORM`    | `euw1`      | Serveur de jeu (`euw1`, `na1`, `kr`…)                        |
+| `RIOT_RATE_LIMITS` | `20:1,100:120` | Limites de débit de la clé (`requêtes:secondes`)         |
 | `BOTDIFF_DATA_DIR` | `/app/data` | Dossier de la base SQLite                                    |
 
 ## Utilisation avec Docker
@@ -35,7 +36,7 @@ docker compose restart                     # redémarrer
 git pull && docker compose up -d --build   # mettre à jour
 ```
 
-La base SQLite est stockée dans le volume `botdiff_data`.
+La base SQLite est stockée dans le volume `botdiff_data`. Le bot tourne sous un utilisateur sans droits root.
 
 ## Commandes
 
@@ -49,25 +50,32 @@ La base SQLite est stockée dans le volume `botdiff_data`.
 | `/history <riot_id> <tag>`    | 5 dernières parties                                            |
 | `/test_alert <riot_id> <tag>` | Envoie l'alerte de la dernière partie, pour tester le rendu    |
 
+`/setup_channel` et `/test_alert` sont réservées par défaut aux membres qui ont la permission « Gérer le serveur ». Les permissions de chaque commande se changent dans Paramètres du serveur > Intégrations.
+
 ## Fonctionnement
 
-Toutes les 2 minutes, le bot récupère les derniers matchs de chaque joueur suivi (Match-V5) et les compare au dernier match déjà traité. Au premier passage, il enregistre seulement l'état actuel, sans envoyer d'alerte.
+Toutes les 2 minutes, le bot récupère les derniers matchs de chaque joueur suivi (Match-V5) et les compare au dernier match déjà traité. Au premier passage, il enregistre seulement l'état actuel, sans envoyer d'alerte. Le rang Solo/Duo n'est vérifié qu'après une partie classée Solo/Duo.
 
 Si plusieurs joueurs suivis étaient dans la même partie, un seul message est envoyé. Les boutons des messages (Profil, Détails) continuent de fonctionner après un redémarrage du bot.
 
-Les erreurs 429 de l'API Riot sont gérées en respectant le header `Retry-After`. Une erreur sur un joueur n'empêche pas le traitement des autres.
+Les requêtes vers l'API Riot respectent les limites de débit de la clé (`RIOT_RATE_LIMITS`). Un joueur suivi sur plusieurs serveurs n'est interrogé qu'une fois par cycle. Si Riot renvoie quand même une erreur 429, le bot attend le délai du header `Retry-After`. Une erreur sur un joueur n'empêche pas le traitement des autres.
 
 La clé API de développement Riot expire toutes les 24 h. Pour un usage permanent, il faut demander une clé personnelle ou de production.
 
 ## Structure
 
 ```
-bot.py        bot Discord, commandes slash, boucle de suivi
-riot_api.py   client asynchrone de l'API Riot
-database.py   stockage SQLite (joueurs suivis, salon d'alerte)
-embeds/       messages, images et boutons Discord
-main.py       point d'entrée
-tests/        tests pytest
+main.py             point d'entrée (lecture de la configuration)
+bot.py              classe du bot : chargement des cogs, boutons persistants
+cogs/tracking.py    boucle de suivi des parties
+cogs/commands.py    commandes slash
+services.py         chargement profil / historique, messages d'erreur
+riot_api.py         client de l'API Riot, limiteur de débit
+models.py           données d'un match (Match, Participant, PlayerRef)
+ranks.py            comparaison des rangs, messages de montée / descente
+database.py         stockage SQLite et migrations
+embeds/             rendu Discord : cartes de partie, profil, images, boutons
+tests/              tests pytest
 ```
 
 ## Développement
@@ -79,9 +87,10 @@ pip install -r requirements.txt
 BOTDIFF_DATA_DIR=./data python main.py
 ```
 
-Tests (hors ligne, l'API Riot, Discord et Data Dragon sont simulés) :
+Tests (hors ligne, l'API Riot, Discord et Data Dragon sont simulés) et lint :
 
 ```bash
 pip install -r requirements-dev.txt
 pytest
+ruff check . && ruff format --check .
 ```
