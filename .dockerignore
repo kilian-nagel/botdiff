@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+.git/
+.gitignore
+__pycache__/
+*.pyc
+data/
+*.db
+.claude/
+tests/
+pytest.ini
+requirements-dev.txt
+.pytest_cache/

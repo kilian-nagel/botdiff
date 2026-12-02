@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import asyncio
 import io
 import logging
+import re
 from typing import Any
 import aiohttp
 import discord
@@ -110,30 +112,56 @@ async def build_profile_embed(
         if own_session and session:
             await session.close()
 
-class ProfileButton(discord.ui.Button):
-    def __init__(self, tp: dict[str, Any], platform: str):
-        super().__init__(label="Profil", style=discord.ButtonStyle.secondary, emoji="👤")
-        self.tp = tp
-        self.platform = platform
+class ProfileButton(
+    discord.ui.DynamicItem[discord.ui.Button],
+    template=r"profile:(?P<puuid>[A-Za-z0-9_-]+)",
+):
+    """Bouton persistant : survit aux redémarrages du bot (custom_id = puuid)."""
 
-    async def callback(self, interaction: discord.Interaction):
-        from bot import BotDiff
-        import asyncio
-        bot: BotDiff = interaction.client
+    def __init__(self, puuid: str) -> None:
+        super().__init__(
+            discord.ui.Button(
+                label="Profil",
+                style=discord.ButtonStyle.secondary,
+                emoji="👤",
+                custom_id=f"profile:{puuid}",
+            )
+        )
+        self.puuid = puuid
+
+    @classmethod
+    async def from_custom_id(
+        cls, interaction: discord.Interaction, item: discord.ui.Button, match: re.Match[str], /
+    ) -> "ProfileButton":
+        return cls(match["puuid"])
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        bot = interaction.client
         await interaction.response.defer(thinking=True)
-        riot_id, tag, puuid = self.tp["riot_id"], self.tp["tag"], self.tp["puuid"]
+        puuid = self.puuid
         try:
-            summoner, match_ids = await asyncio.gather(
-                bot.riot.get_summoner_by_puuid(bot.platform, puuid),
-                bot.riot.get_match_ids(puuid, count=10)
+            account, summoner, match_ids = await asyncio.gather(
+                bot.riot.get_account_by_puuid(puuid),  # type: ignore[attr-defined]
+                bot.riot.get_summoner_by_puuid(bot.platform, puuid),  # type: ignore[attr-defined]
+                bot.riot.get_match_ids(puuid, count=10),  # type: ignore[attr-defined]
             )
             league_entries, matches_results = await asyncio.gather(
-                bot.riot.get_league_entries_by_puuid(bot.platform, puuid),
-                asyncio.gather(*[bot.riot.get_match_detail(mid) for mid in match_ids], return_exceptions=True)
+                bot.riot.get_league_entries_by_puuid(bot.platform, puuid),  # type: ignore[attr-defined]
+                asyncio.gather(
+                    *[bot.riot.get_match_detail(mid) for mid in match_ids],  # type: ignore[attr-defined]
+                    return_exceptions=True,
+                ),
             )
             valid_matches = [m for m in matches_results if not isinstance(m, Exception)]
-            embed, files, view = await build_profile_embed(riot_id, tag, summoner, league_entries, valid_matches, puuid, platform=bot.platform)
-            await interaction.followup.send(content=f"🕵️‍♂️ **{interaction.user.mention}** est en train de stalker en cachette...", embed=embed, files=files, view=view)
-        except Exception as exc:
-            logger.exception("Erreur lors du bouton /profile")
-            await interaction.followup.send(f"❌ Impossible de charger le profil : `{exc}`")
+            embed, files, view = await build_profile_embed(
+                account.get("gameName", "?"), account.get("tagLine", "?"),
+                summoner, league_entries, valid_matches, puuid,
+                platform=bot.platform,  # type: ignore[attr-defined]
+            )
+            await interaction.followup.send(
+                content=f"🕵️‍♂️ **{interaction.user.mention}** est en train de stalker en cachette...",
+                embed=embed, files=files, view=view,
+            )
+        except Exception:
+            logger.exception("Erreur lors du bouton Profil")
+            await interaction.followup.send("❌ Impossible de charger le profil.")

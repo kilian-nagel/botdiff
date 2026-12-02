@@ -20,6 +20,8 @@ from discord.ext import commands, tasks
 
 from database import Database, TrackedPlayer
 from embeds import build_history_embed, build_match_embed, build_profile_embed
+from embeds.match import MatchDetailsButton
+from embeds.profile import ProfileButton
 from embeds.images import build_rank_change_image
 from riot_api import RiotAPI, RiotAPIError
 
@@ -74,6 +76,9 @@ class BotDiff(commands.Bot):
         self.tree.add_command(profile)
         self.tree.add_command(test_alert)
 
+        # Boutons persistants (fonctionnent encore après un redémarrage).
+        self.add_dynamic_items(ProfileButton, MatchDetailsButton)
+
         await self.tree.sync()
         logger.info("Commandes slash synchronisées.")
 
@@ -121,255 +126,27 @@ class BotDiff(commands.Bot):
 
             for player in players:
                 try:
-                    match_ids = await self.riot.get_match_ids(player.puuid, count=5)
-                except RiotAPIError as exc:
-                    logger.error(
-                        "Erreur API pour %s#%s : %s", player.riot_id, player.tag, exc
+                    await self._collect_player_matches(
+                        player, guild_id, new_matches_map, pending_rank_messages
                     )
-                    continue
-
-                if not match_ids:
-                    continue
-
-                last_known = player.last_match_id
-
-                # Initialisation : on enregistre le dernier match sans alerter.
-                if last_known is None:
-                    self.db.update_last_match_id(player.puuid, guild_id, match_ids[0])
-                    # Initialiser le rang
-                    try:
-                        league_entries = await self.riot.get_league_entries_by_puuid(
-                            self.platform, player.puuid
-                        )
-                        solo_q = next(
-                            (
-                                q
-                                for q in league_entries
-                                if q.get("queueType") == "RANKED_SOLO_5x5"
-                            ),
-                            None,
-                        )
-                        if solo_q:
-                            self.db.update_rank(
-                                player.puuid,
-                                guild_id,
-                                solo_q.get("tier", ""),
-                                solo_q.get("rank", ""),
-                            )
-                    except RiotAPIError:
-                        pass
-                    continue
-
-                new_matches_found = False
-                # Identifie les matchs plus récents que le dernier connu.
-                for mid in match_ids:
-                    if mid == last_known:
-                        break
-                    new_matches_found = True
-                    new_matches_map[mid].append(
-                        {
-                            "riot_id": player.riot_id,
-                            "tag": player.tag,
-                            "puuid": player.puuid,
-                        }
+                except Exception:
+                    logger.exception(
+                        "Erreur inattendue pour %s#%s", player.riot_id, player.tag
                     )
-
-                if new_matches_found:
-                    # Met à jour le dernier match traité.
-                    self.db.update_last_match_id(player.puuid, guild_id, match_ids[0])
-
-                    # Vérifie les changements de rang
-                    try:
-                        league_entries = await self.riot.get_league_entries_by_puuid(
-                            self.platform, player.puuid
-                        )
-                        solo_q = next(
-                            (
-                                q
-                                for q in league_entries
-                                if q.get("queueType") == "RANKED_SOLO_5x5"
-                            ),
-                            None,
-                        )
-                        if solo_q:
-                            current_tier = solo_q.get("tier", "")
-                            current_rank = solo_q.get("rank", "")
-
-                            # Si on avait un rang stocké
-                            if player.solo_tier and player.solo_rank:
-                                old_val = get_rank_value(
-                                    player.solo_tier, player.solo_rank
-                                )
-                                new_val = get_rank_value(current_tier, current_rank)
-                                tier_changed = player.solo_tier.upper() != current_tier.upper()
-
-                                if new_val > old_val:
-                                    # Rank UP
-                                    if tier_changed:
-                                        # Changement de tier → embed visuel avec les images de rang
-                                        img_buf = build_rank_change_image(
-                                            player.solo_tier, current_tier,
-                                            player.solo_rank, current_rank,
-                                            is_promotion=True,
-                                        )
-                                        rank_file = (
-                                            discord.File(img_buf, filename="rank_change.png")
-                                            if img_buf else None
-                                        )
-                                        msg = (
-                                            f"🏆 **{player.riot_id}#{player.tag}** vient de "
-                                            f"**MONTER de division** ! "
-                                            f"{player.solo_tier.title()} {player.solo_rank} "
-                                            f"➔ **{current_tier.title()} {current_rank}** 🎉"
-                                        )
-                                        pending_rank_messages.append(
-                                            (msg, "rank_change.png" if rank_file else None, rank_file)
-                                        )
-                                    else:
-                                        # Même tier, subdivision → message texte léger
-                                        msg = (
-                                            f"📈 **{player.riot_id}#{player.tag}** a rank up ! "
-                                            f"({player.solo_tier.title()} {player.solo_rank} "
-                                            f"➔ **{current_tier.title()} {current_rank}**)"
-                                        )
-                                        pending_rank_messages.append((msg, None, None))
-                                elif new_val < old_val:
-                                    # Rank DOWN
-                                    if tier_changed:
-                                        # Changement de tier → embed visuel avec les images de rang
-                                        img_buf = build_rank_change_image(
-                                            player.solo_tier, current_tier,
-                                            player.solo_rank, current_rank,
-                                            is_promotion=False,
-                                        )
-                                        rank_file = (
-                                            discord.File(img_buf, filename="rank_change.png")
-                                            if img_buf else None
-                                        )
-                                        msg = (
-                                            f"💀 **{player.riot_id}#{player.tag}** vient de "
-                                            f"**DESCENDRE de division**... "
-                                            f"Decidement, LoL c'est pas fait pour tout le monde "
-                                            f"🥶 Bienvenu en **{current_tier.title()} {current_rank}** !"
-                                        )
-                                        pending_rank_messages.append(
-                                            (msg, "rank_change.png" if rank_file else None, rank_file)
-                                        )
-                                    else:
-                                        # Même tier → message texte troll
-                                        msg = (
-                                            f"📉 **{player.riot_id}#{player.tag}** a rank down !\n"
-                                            f"Decidement, LoL c'est pas fait pour tout le monde "
-                                            f"🥶... Bienvenu en **{current_tier.title()} {current_rank}** !"
-                                        )
-                                        pending_rank_messages.append((msg, None, None))
-
-                            # Met à jour la DB si le rang a changé ou si c'est la première fois
-                            if (
-                                not player.solo_tier
-                                or player.solo_tier != current_tier
-                                or player.solo_rank != current_rank
-                            ):
-                                self.db.update_rank(
-                                    player.puuid, guild_id, current_tier, current_rank
-                                )
-                                player.solo_tier = current_tier
-                                player.solo_rank = current_rank
-                    except RiotAPIError as exc:
-                        logger.error(
-                            "Erreur récupération rank pour %s : %s", player.riot_id, exc
-                        )
-                    continue
-
-                # Identifie les matchs plus récents que le dernier connu.
-                for mid in match_ids:
-                    if mid == last_known:
-                        break
-                    new_matches_map[mid].append(
-                        {
-                            "riot_id": player.riot_id,
-                            "tag": player.tag,
-                            "puuid": player.puuid,
-                        }
-                    )
-
-                # Met à jour le dernier match traité.
-                self.db.update_last_match_id(player.puuid, guild_id, match_ids[0])
 
             # Envoie un embed par match unique (déduplication premade).
-            # Tri chrologique par match_id si le format est Region_Timestamp/ID
+            # Tri chronologique par match_id (format Region_ID).
             ordered_matches = sorted(
                 new_matches_map.items(),
                 key=lambda x: int(x[0].split("_")[1]) if "_" in x[0] else 0,
             )
             for match_id, tracked_in_match in ordered_matches:
                 try:
-                    match_data = await self.riot.get_match_detail(match_id)
-                except RiotAPIError as exc:
-                    logger.error(
-                        "Impossible de récupérer le match %s : %s", match_id, exc
+                    await self._send_match_alert(
+                        match_id, tracked_in_match, players, guild_id, channel
                     )
-                    continue
-
-                # Mise à jour du streak pour chaque joueur surveillé dans ce match
-                for p_dict in tracked_in_match:
-                    player_obj = next(
-                        (p for p in players if p.puuid == p_dict["puuid"]), None
-                    )
-                    if player_obj:
-                        participant = next(
-                            (
-                                x
-                                for x in match_data["info"]["participants"]
-                                if x["puuid"] == player_obj.puuid
-                            ),
-                            None,
-                        )
-                        if participant:
-                            is_remake = (
-                                participant.get("gameEndedInEarlySurrender", False)
-                                or match_data["info"].get("gameDuration", 0) < 240
-                            )
-                            if not is_remake:
-                                won = participant["win"]
-                                if won:
-                                    player_obj.streak = (
-                                        1
-                                        if player_obj.streak < 0
-                                        else player_obj.streak + 1
-                                    )
-                                else:
-                                    player_obj.streak = (
-                                        -1
-                                        if player_obj.streak > 0
-                                        else player_obj.streak - 1
-                                    )
-                                self.db.update_streak(
-                                    player_obj.puuid, guild_id, player_obj.streak
-                                )
-                        p_dict["streak"] = player_obj.streak
-
-                embeds, files, view = await build_match_embed(
-                    match_data, tracked_in_match, platform=self.platform
-                )
-
-                # Message de notification.
-                names = ", ".join(
-                    f"**{p['riot_id']}#{p['tag']}**" for p in tracked_in_match
-                )
-                content = f"🎮 {names} vient de terminer une partie !"
-
-                try:
-                    await channel.send(
-                        content=content, embeds=embeds, files=files, view=view
-                    )  # type: ignore[union-attr]
-                    logger.info(
-                        "Alerte envoyée pour le match %s dans le guild %s.",
-                        match_id,
-                        guild_id,
-                    )
-                except discord.HTTPException as exc:
-                    logger.error("Impossible d'envoyer le message : %s", exc)
+                except Exception:
+                    logger.exception("Erreur inattendue pour le match %s", match_id)
 
             for msg, img_filename, rank_file in pending_rank_messages:
                 try:
@@ -382,6 +159,259 @@ class BotDiff(commands.Bot):
                         await channel.send(msg)  # type: ignore[union-attr]
                 except discord.HTTPException as exc:
                     logger.error("Impossible d'envoyer le message de rank : %s", exc)
+
+    async def _collect_player_matches(
+        self,
+        player: TrackedPlayer,
+        guild_id: int,
+        new_matches_map: dict[str, list[dict[str, Any]]],
+        pending_rank_messages: list[tuple[str, str | None, discord.File | None]],
+    ) -> None:
+        """Détecte les nouveaux matchs d'un joueur et les changements de rang."""
+        try:
+            match_ids = await self.riot.get_match_ids(player.puuid, count=5)
+        except RiotAPIError as exc:
+            logger.error(
+                "Erreur API pour %s#%s : %s", player.riot_id, player.tag, exc
+            )
+            return
+
+        if not match_ids:
+            return
+
+        last_known = player.last_match_id
+
+        # Initialisation : on enregistre le dernier match sans alerter.
+        if last_known is None:
+            self.db.update_last_match_id(player.puuid, guild_id, match_ids[0])
+            # Initialiser le rang
+            try:
+                league_entries = await self.riot.get_league_entries_by_puuid(
+                    self.platform, player.puuid
+                )
+                solo_q = next(
+                    (
+                        q
+                        for q in league_entries
+                        if q.get("queueType") == "RANKED_SOLO_5x5"
+                    ),
+                    None,
+                )
+                if solo_q:
+                    self.db.update_rank(
+                        player.puuid,
+                        guild_id,
+                        solo_q.get("tier", ""),
+                        solo_q.get("rank", ""),
+                    )
+            except RiotAPIError:
+                pass
+            return
+
+        new_matches_found = False
+        # Identifie les matchs plus récents que le dernier connu.
+        for mid in match_ids:
+            if mid == last_known:
+                break
+            new_matches_found = True
+            new_matches_map[mid].append(
+                {
+                    "riot_id": player.riot_id,
+                    "tag": player.tag,
+                    "puuid": player.puuid,
+                }
+            )
+
+        if new_matches_found:
+            # Met à jour le dernier match traité.
+            self.db.update_last_match_id(player.puuid, guild_id, match_ids[0])
+
+            # Vérifie les changements de rang
+            try:
+                league_entries = await self.riot.get_league_entries_by_puuid(
+                    self.platform, player.puuid
+                )
+                solo_q = next(
+                    (
+                        q
+                        for q in league_entries
+                        if q.get("queueType") == "RANKED_SOLO_5x5"
+                    ),
+                    None,
+                )
+                if solo_q:
+                    current_tier = solo_q.get("tier", "")
+                    current_rank = solo_q.get("rank", "")
+
+                    # Si on avait un rang stocké
+                    if player.solo_tier and player.solo_rank:
+                        old_val = get_rank_value(
+                            player.solo_tier, player.solo_rank
+                        )
+                        new_val = get_rank_value(current_tier, current_rank)
+                        tier_changed = player.solo_tier.upper() != current_tier.upper()
+
+                        if new_val > old_val:
+                            # Rank UP
+                            if tier_changed:
+                                # Changement de tier → embed visuel avec les images de rang
+                                img_buf = build_rank_change_image(
+                                    player.solo_tier, current_tier,
+                                    player.solo_rank, current_rank,
+                                    is_promotion=True,
+                                )
+                                rank_file = (
+                                    discord.File(img_buf, filename="rank_change.png")
+                                    if img_buf else None
+                                )
+                                msg = (
+                                    f"🏆 **{player.riot_id}#{player.tag}** vient de "
+                                    f"**MONTER de division** ! "
+                                    f"{player.solo_tier.title()} {player.solo_rank} "
+                                    f"➔ **{current_tier.title()} {current_rank}** 🎉"
+                                )
+                                pending_rank_messages.append(
+                                    (msg, "rank_change.png" if rank_file else None, rank_file)
+                                )
+                            else:
+                                # Même tier, subdivision → message texte léger
+                                msg = (
+                                    f"📈 **{player.riot_id}#{player.tag}** a rank up ! "
+                                    f"({player.solo_tier.title()} {player.solo_rank} "
+                                    f"➔ **{current_tier.title()} {current_rank}**)"
+                                )
+                                pending_rank_messages.append((msg, None, None))
+                        elif new_val < old_val:
+                            # Rank DOWN
+                            if tier_changed:
+                                # Changement de tier → embed visuel avec les images de rang
+                                img_buf = build_rank_change_image(
+                                    player.solo_tier, current_tier,
+                                    player.solo_rank, current_rank,
+                                    is_promotion=False,
+                                )
+                                rank_file = (
+                                    discord.File(img_buf, filename="rank_change.png")
+                                    if img_buf else None
+                                )
+                                msg = (
+                                    f"💀 **{player.riot_id}#{player.tag}** vient de "
+                                    f"**DESCENDRE de division**... "
+                                    f"Decidement, LoL c'est pas fait pour tout le monde "
+                                    f"🥶 Bienvenu en **{current_tier.title()} {current_rank}** !"
+                                )
+                                pending_rank_messages.append(
+                                    (msg, "rank_change.png" if rank_file else None, rank_file)
+                                )
+                            else:
+                                # Même tier → message texte troll
+                                msg = (
+                                    f"📉 **{player.riot_id}#{player.tag}** a rank down !\n"
+                                    f"Decidement, LoL c'est pas fait pour tout le monde "
+                                    f"🥶... Bienvenu en **{current_tier.title()} {current_rank}** !"
+                                )
+                                pending_rank_messages.append((msg, None, None))
+
+                    # Met à jour la DB si le rang a changé ou si c'est la première fois
+                    if (
+                        not player.solo_tier
+                        or player.solo_tier != current_tier
+                        or player.solo_rank != current_rank
+                    ):
+                        self.db.update_rank(
+                            player.puuid, guild_id, current_tier, current_rank
+                        )
+                        player.solo_tier = current_tier
+                        player.solo_rank = current_rank
+            except RiotAPIError as exc:
+                logger.error(
+                    "Erreur récupération rank pour %s : %s", player.riot_id, exc
+                )
+            return
+
+    async def _send_match_alert(
+        self,
+        match_id: str,
+        tracked_in_match: list[dict[str, Any]],
+        players: list[TrackedPlayer],
+        guild_id: int,
+        channel: Any,
+    ) -> None:
+        """Met à jour les streaks et envoie l'alerte de fin de partie d'un match."""
+        try:
+            match_data = await self.riot.get_match_detail(match_id)
+        except RiotAPIError as exc:
+            logger.error(
+                "Impossible de récupérer le match %s : %s", match_id, exc
+            )
+            return
+
+        # Mise à jour du streak pour chaque joueur surveillé dans ce match
+        for p_dict in tracked_in_match:
+            player_obj = next(
+                (p for p in players if p.puuid == p_dict["puuid"]), None
+            )
+            if player_obj:
+                participant = next(
+                    (
+                        x
+                        for x in match_data["info"]["participants"]
+                        if x["puuid"] == player_obj.puuid
+                    ),
+                    None,
+                )
+                if participant:
+                    is_remake = (
+                        participant.get("gameEndedInEarlySurrender", False)
+                        or match_data["info"].get("gameDuration", 0) < 240
+                    )
+                    if not is_remake:
+                        won = participant["win"]
+                        if won:
+                            player_obj.streak = (
+                                1
+                                if player_obj.streak < 0
+                                else player_obj.streak + 1
+                            )
+                        else:
+                            player_obj.streak = (
+                                -1
+                                if player_obj.streak > 0
+                                else player_obj.streak - 1
+                            )
+                        self.db.update_streak(
+                            player_obj.puuid, guild_id, player_obj.streak
+                        )
+                p_dict["streak"] = player_obj.streak
+
+        embeds, files, view = await build_match_embed(
+            match_data, tracked_in_match, platform=self.platform
+        )
+
+        # Message de notification.
+        names = ", ".join(
+            f"**{p['riot_id']}#{p['tag']}**" for p in tracked_in_match
+        )
+        content = f"🎮 {names} vient de terminer une partie !"
+
+        try:
+            await channel.send(
+                content=content, embeds=embeds, files=files, view=view
+            )  # type: ignore[union-attr]
+            logger.info(
+                "Alerte envoyée pour le match %s dans le guild %s.",
+                match_id,
+                guild_id,
+            )
+        except discord.HTTPException as exc:
+            logger.error("Impossible d'envoyer le message : %s", exc)
+
+    @check_matches_loop.error
+    async def check_matches_loop_error(self, exc: BaseException) -> None:
+        """Filet de sécurité : relance la boucle si une erreur imprévue l'arrête."""
+        logger.exception("La boucle de tracking a planté, redémarrage.", exc_info=exc)
+        await asyncio.sleep(30)
+        self.check_matches_loop.restart()
 
     @check_matches_loop.before_loop
     async def before_check(self) -> None:

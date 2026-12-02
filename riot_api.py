@@ -15,18 +15,23 @@ from __future__ import annotations
 import asyncio
 import logging
 from typing import Any
+from urllib.parse import quote
 
 import aiohttp
 
 logger = logging.getLogger("botdiff.riot_api")
 
 # ── URLs de base ────────────────────────────────────────────
+ACCOUNT_V1_PUUID_URL = "https://{region}.api.riotgames.com/riot/account/v1/accounts/by-puuid/{puuid}"
 ACCOUNT_V1_URL = "https://{region}.api.riotgames.com/riot/account/v1/accounts/by-riot-id/{game_name}/{tag_line}"
 SUMMONER_V4_URL = "https://{platform}.api.riotgames.com/lol/summoner/v4/summoners/by-puuid/{puuid}"
 LEAGUE_V4_URL = "https://{platform}.api.riotgames.com/lol/league/v4/entries/by-summoner/{summoner_id}"
 LEAGUE_V4_PUUID_URL = "https://{platform}.api.riotgames.com/lol/league/v4/entries/by-puuid/{puuid}"
 MATCH_V5_IDS_URL = "https://{region}.api.riotgames.com/lol/match/v5/matches/by-puuid/{puuid}/ids"
 MATCH_V5_DETAIL_URL = "https://{region}.api.riotgames.com/lol/match/v5/matches/{match_id}"
+
+
+_RETRY = object()  # sentinelle interne : la requête doit être retentée
 
 
 class RiotAPIError(Exception):
@@ -42,6 +47,8 @@ class RiotAPI:
 
     # Nombre max de tentatives en cas de 429.
     MAX_RETRIES = 3
+    # Timeout global d'une requête HTTP (secondes).
+    TIMEOUT = aiohttp.ClientTimeout(total=15)
 
     def __init__(
         self,
@@ -56,7 +63,7 @@ class RiotAPI:
     # ── Gestion de la session ───────────────────────────────
     async def _get_session(self) -> aiohttp.ClientSession:
         if self._session is None or self._session.closed:
-            self._session = aiohttp.ClientSession()
+            self._session = aiohttp.ClientSession(timeout=self.TIMEOUT)
         return self._session
 
     async def close(self) -> None:
@@ -71,27 +78,44 @@ class RiotAPI:
         headers = {"X-Riot-Token": self.api_key}
 
         for attempt in range(1, self.MAX_RETRIES + 1):
-            async with session.get(url, headers=headers, params=params) as resp:
-                if resp.status == 200:
-                    return await resp.json()
-
-                if resp.status == 429:
-                    retry_after = int(resp.headers.get("Retry-After", 5))
-                    logger.warning(
-                        "Rate-limité par Riot (429). Pause de %ds (tentative %d/%d)",
-                        retry_after,
-                        attempt,
-                        self.MAX_RETRIES,
-                    )
-                    await asyncio.sleep(retry_after)
-                    continue
-
-                # Erreur non-429 → on lève immédiatement.
-                body = await resp.text()
-                raise RiotAPIError(resp.status, body)
+            try:
+                result = await self._do_get(session, url, headers, params, attempt)
+            except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
+                # Erreur réseau → convertie en RiotAPIError pour être gérée par l'appelant.
+                raise RiotAPIError(0, f"Erreur réseau : {exc!r}") from exc
+            if result is not _RETRY:
+                return result
 
         # Toutes les tentatives épuisées.
         raise RiotAPIError(429, "Rate-limit toujours actif après plusieurs tentatives.")
+
+    async def _do_get(
+        self,
+        session: aiohttp.ClientSession,
+        url: str,
+        headers: dict[str, str],
+        params: dict[str, Any] | None,
+        attempt: int,
+    ) -> Any:
+        """Un seul GET. Renvoie le JSON, ou _RETRY après un 429."""
+        async with session.get(url, headers=headers, params=params) as resp:
+            if resp.status == 200:
+                return await resp.json()
+
+            if resp.status == 429:
+                retry_after = int(resp.headers.get("Retry-After", 5))
+                logger.warning(
+                    "Rate-limité par Riot (429). Pause de %ds (tentative %d/%d)",
+                    retry_after,
+                    attempt,
+                    self.MAX_RETRIES,
+                )
+                await asyncio.sleep(retry_after)
+                return _RETRY
+
+            # Erreur non-429 → on lève immédiatement.
+            body = await resp.text()
+            raise RiotAPIError(resp.status, body)
 
     # ── Méthodes publiques ──────────────────────────────────
 
@@ -99,11 +123,16 @@ class RiotAPI:
         """Résout un Riot ID (nom#tag) en PUUID via Account-V1."""
         url = ACCOUNT_V1_URL.format(
             region=self.region,
-            game_name=game_name,
-            tag_line=tag_line,
+            game_name=quote(game_name, safe=""),
+            tag_line=quote(tag_line, safe=""),
         )
         data = await self._request(url)
         return data["puuid"]
+
+    async def get_account_by_puuid(self, puuid: str) -> dict[str, Any]:
+        """Récupère le Riot ID actuel (gameName, tagLine) d'un PUUID via Account-V1."""
+        url = ACCOUNT_V1_PUUID_URL.format(region=self.region, puuid=puuid)
+        return await self._request(url)
 
     async def get_match_ids(
         self,

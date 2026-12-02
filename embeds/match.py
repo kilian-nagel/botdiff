@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any
 import aiohttp
 import discord
@@ -103,6 +104,53 @@ async def build_match_embed(
             await session.close()
 
 
+class MatchDetailsButton(
+    discord.ui.DynamicItem[discord.ui.Button],
+    template=r"details:(?P<match_id>[A-Za-z0-9]+_\d+)",
+):
+    """Bouton persistant : survit aux redémarrages du bot (custom_id = match_id)."""
+
+    def __init__(self, match_id: str) -> None:
+        super().__init__(
+            discord.ui.Button(
+                label="Détails",
+                style=discord.ButtonStyle.secondary,
+                emoji="📊",
+                custom_id=f"details:{match_id}",
+            )
+        )
+        self.match_id = match_id
+
+    @classmethod
+    async def from_custom_id(
+        cls, interaction: discord.Interaction, item: discord.ui.Button, match: re.Match[str], /
+    ) -> "MatchDetailsButton":
+        return cls(match["match_id"])
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        bot = interaction.client
+        try:
+            match_data = await bot.riot.get_match_detail(self.match_id)  # type: ignore[attr-defined]
+        except Exception:
+            logger.exception("Impossible de charger le match %s", self.match_id)
+            await interaction.response.send_message(
+                "❌ Impossible de charger les détails de ce match.", ephemeral=True
+            )
+            return
+
+        tracked_puuids: set[str] = set()
+        if interaction.guild_id is not None:
+            tracked_puuids = {
+                p.puuid for p in bot.db.list_players(interaction.guild_id)  # type: ignore[attr-defined]
+            }
+
+        embed = build_team_details_embed(match_data, tracked_puuids)
+        await interaction.response.send_message(
+            content=f"🤓 **{interaction.user.mention}** sort la calculatrice pour juger qui a fait le moins de dégâts...",
+            embed=embed,
+        )
+
+
 class MatchDetailsView(discord.ui.View):
     def __init__(
         self,
@@ -111,16 +159,11 @@ class MatchDetailsView(discord.ui.View):
         platform: str = "euw1",
     ):
         super().__init__(timeout=None)
-        self.match_data = match_data
-        self.tracked_players = tracked_players
-        self.platform = platform
-
-        details_button = self.children[0]
-        self.clear_items()
-
         for tp in tracked_players:
-            self.add_item(ProfileButton(tp, platform))
-        self.add_item(details_button)
+            self.add_item(ProfileButton(tp["puuid"]))
+        match_id = match_data.get("metadata", {}).get("matchId")
+        if match_id:
+            self.add_item(MatchDetailsButton(match_id))
         for tp in tracked_players:
             self.add_item(
                 discord.ui.Button(
@@ -132,57 +175,51 @@ class MatchDetailsView(discord.ui.View):
                 )
             )
 
-    @discord.ui.button(label="Détails", style=discord.ButtonStyle.secondary, emoji="📊")
-    async def show_details(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ):
-        info = self.match_data["info"]
-        participants = info.get("participants", [])
-        max_damage = max(
-            (p.get("totalDamageDealtToChampions", 0) for p in participants), default=0
+
+def build_team_details_embed(
+    match_data: dict[str, Any], tracked_puuids: set[str]
+) -> discord.Embed:
+    info = match_data["info"]
+    participants = info.get("participants", [])
+    max_damage = max(
+        (p.get("totalDamageDealtToChampions", 0) for p in participants), default=0
+    )
+
+    team_data: dict[int, dict[str, Any]] = {}
+    for p in participants:
+        tid = p.get("teamId", 0)
+        if tid not in team_data:
+            team_data[tid] = {"win": p.get("win", False), "players": []}
+        team_data[tid]["players"].append(
+            {
+                "champion": p.get("championName", "Inconnu"),
+                "kills": p.get("kills", 0),
+                "deaths": p.get("deaths", 0),
+                "assists": p.get("assists", 0),
+                "damage": p.get("totalDamageDealtToChampions", 0),
+                "puuid": p.get("puuid"),
+            }
         )
 
-        team_data = {}
-        for p in participants:
-            tid = p.get("teamId", 0)
-            if tid not in team_data:
-                team_data[tid] = {"win": p.get("win", False), "players": []}
-            p_name = p.get("riotIdGameName") or p.get("summonerName", "Inconnu")
-            team_data[tid]["players"].append(
-                {
-                    "name": p_name[:15] + "…" if len(p_name) > 15 else p_name,
-                    "champion": p.get("championName", "Inconnu"),
-                    "kills": p.get("kills", 0),
-                    "deaths": p.get("deaths", 0),
-                    "assists": p.get("assists", 0),
-                    "damage": p.get("totalDamageDealtToChampions", 0),
-                    "puuid": p.get("puuid"),
-                }
-            )
+    embed = discord.Embed(title="📊 Détails des Équipes", color=0x34495E)
+    all_lines = ["◽ `CHAMP   ` `   KDA   ` `  DMG  `"]
 
-        tracked_puuids = {tp["puuid"] for tp in self.tracked_players}
-        embed = discord.Embed(title="📊 Détails des Équipes", color=0x34495E)
-        all_lines = ["◽ `CHAMP   ` `   KDA   ` `  DMG  `"]
+    for idx, tid in enumerate(sorted(team_data.keys())):
+        if idx > 0:
+            all_lines.append("")
+        conf = TEAM_CONFIG.get(tid, TEAM_CONFIG[0])
+        for p in team_data[tid]["players"]:
+            r = p["damage"] / max_damage if max_damage > 0 else 0
+            filled = round(r * 4)
+            bar = conf["bar"] * filled + "⬛" * (4 - filled)
+            c_txt = f"`{p['champion'][:8]:<8}`"
+            kda = f"{p['kills']}/{p['deaths']}/{p['assists']}"
+            k_txt = f"`{kda:^9}`"
+            dmg = p["damage"]
+            d_txt = f"`{f'{dmg / 1000.0:.1f}k'.replace('.0k', 'k') if dmg >= 1000 else str(dmg):>5}`"
+            if p["puuid"] in tracked_puuids:
+                c_txt, k_txt, d_txt = f"**{c_txt}**", f"**{k_txt}**", f"**{d_txt}**"
+            all_lines.append(f"{conf['icon']} {c_txt} {k_txt} {bar} {d_txt}")
 
-        for idx, tid in enumerate(sorted(team_data.keys())):
-            if idx > 0:
-                all_lines.append("")
-            conf = TEAM_CONFIG.get(tid, TEAM_CONFIG[0])
-            for p in team_data[tid]["players"]:
-                r = p["damage"] / max_damage if max_damage > 0 else 0
-                filled = round(r * 4)
-                bar = conf["bar"] * filled + "⬛" * (4 - filled)
-                c_txt = f"`{p['champion'][:8]:<8}`"
-                kda = f"{p['kills']}/{p['deaths']}/{p['assists']}"
-                k_txt = f"`{kda:^9}`"
-                dmg = p["damage"]
-                d_txt = f"`{f'{dmg / 1000.0:.1f}k'.replace('.0k', 'k') if dmg >= 1000 else str(dmg):>5}`"
-                if p["puuid"] in tracked_puuids:
-                    c_txt, k_txt, d_txt = f"**{c_txt}**", f"**{k_txt}**", f"**{d_txt}**"
-                all_lines.append(f"{conf['icon']} {c_txt} {k_txt} {bar} {d_txt}")
-
-        embed.description = "\n".join(all_lines)
-        await interaction.response.send_message(
-            content=f"🤓 **{interaction.user.mention}** sort la calculatrice pour juger qui a fait le moins de dégâts...",
-            embed=embed,
-        )
+    embed.description = "\n".join(all_lines)
+    return embed
