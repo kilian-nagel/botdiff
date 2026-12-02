@@ -3,3 +3,4 @@ __pycache__/
 .env
 botdiff.db
 .pytest_cache/
+.ruff_cache/
