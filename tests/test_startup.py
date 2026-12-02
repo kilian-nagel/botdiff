@@ -11,8 +11,18 @@ async def test_chargement_des_extensions(bot) -> None:
     try:
         assert set(bot.cogs) == {"TrackingCog", "CommandsCog"}
         names = sorted(c.name for c in bot.tree.get_commands())
-        assert names == ["add", "history", "list", "profile", "remove", "setup_channel", "test_alert"]
+        assert names == [
+            "add",
+            "history",
+            "leaderboard",
+            "list",
+            "profile",
+            "remove",
+            "setup_channel",
+            "test_alert",
+        ]
         assert bot.get_cog("TrackingCog").check_matches.is_running()
+        assert bot.get_cog("TrackingCog").weekly_recap.is_running()
     finally:
         for ext in EXTENSIONS:
             await bot.unload_extension(ext)
