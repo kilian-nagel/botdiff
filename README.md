@@ -60,14 +60,14 @@ Secrets à créer dans l'environnement GitHub `production` (Settings → Environ
 | ----------------------------- | -------------------------------------------------------------- |
 | `/setup_channel`              | Utilise le salon courant pour les alertes                      |
 | `/add <riot_id> <tag>`        | Ajoute un joueur à suivre                                      |
-| `/remove <riot_id> <tag>`     | Retire un joueur                                               |
+| `/remove <riot_id> [tag]`     | Retire un joueur                                               |
 | `/list`                       | Liste les joueurs suivis sur le serveur                        |
-| `/profile <riot_id> <tag>`    | Rangs, moyennes sur les 10 dernières parties, champions joués  |
-| `/history <riot_id> <tag>`    | 5 dernières parties                                            |
+| `/profile <riot_id> [tag]`    | Rangs, moyennes sur les 10 dernières parties, champions joués  |
+| `/history <riot_id> [tag]`    | 5 dernières parties                                            |
 | `/leaderboard [semaine]`      | Classement de la semaine : parties jouées et victoires         |
 | `/test_alert <riot_id> <tag>` | Envoie l'alerte de la dernière partie, pour tester le rendu    |
 
-Pendant la saisie, `/remove`, `/history` et `/profile` proposent les joueurs suivis sur le serveur. `/history` et `/profile` acceptent aussi n'importe quel autre Riot ID.
+Pendant la saisie, `/remove`, `/history` et `/profile` proposent les joueurs suivis sur le serveur. Le tag est facultatif pour un joueur suivi : il est retrouvé à partir du pseudo, sauf si plusieurs joueurs suivis portent le même. `/history` et `/profile` acceptent aussi n'importe quel autre Riot ID (avec son tag).
 
 `/setup_channel` et `/test_alert` sont réservées par défaut aux membres qui ont la permission « Gérer le serveur ». Les permissions de chaque commande se changent dans Paramètres du serveur > Intégrations.
 
