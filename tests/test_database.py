@@ -118,3 +118,31 @@ def test_base_de_prod_en_version_7_recoit_les_stats_des_awards(tmp_path) -> None
     assert {"kills", "deaths", "assists", "vision", "champion", "team_id", "lp_delta"} <= columns
     assert database.conn.execute("SELECT target_tier FROM goals").fetchone()[0] == "GOLD"
     database.close()
+
+
+def test_mode_wal_et_sauvegarde(tmp_path) -> None:
+    """WAL activé ; la sauvegarde inclut les écritures encore dans le fichier -wal."""
+    from datetime import datetime
+
+    from cogs.backup import make_backup
+
+    path = tmp_path / "wal.db"
+    database = Database(path)
+    assert database.conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+    assert database.conn.execute("PRAGMA busy_timeout").fetchone()[0] == 5000
+    database.add_player("Alice", "EUW", "puuid-wal", 1)
+    assert (tmp_path / "wal.db-wal").exists()  # écriture pas encore reportée dans le fichier principal
+    backup = make_backup(database, datetime(2026, 12, 3, 12, 0))
+    assert backup.players == 1
+    # la sauvegarde reste un fichier SQLite classique, restaurable en mémoire
+    import gzip
+    import sqlite3
+
+    restored = sqlite3.connect(":memory:")
+    restored.deserialize(gzip.decompress(backup.data))
+    assert restored.execute("SELECT riot_id FROM tracked_players").fetchone()[0] == "Alice"
+    restored.close()
+    database.close()
+    reopened = Database(path)
+    assert reopened.find_player("Alice", "EUW", 1) is not None
+    reopened.close()
