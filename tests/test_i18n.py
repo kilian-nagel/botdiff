@@ -9,7 +9,7 @@ from discord import app_commands
 from bot import EXTENSIONS
 from i18n import COMMAND_TEXTS_FR, LANGUAGES, MESSAGES, CommandTranslator
 
-from .conftest import GUILD_ID, PB, FakeInteraction, button_labels, embeds_of, invoke
+from .conftest import GUILD_ID, PB, FakeInteraction, button_labels, embeds_of, invoke, variants_of
 
 
 def _fields(text: str) -> set[str]:
@@ -55,10 +55,10 @@ async def test_alertes_en_anglais(tracked_bot, tracking, riot, db, channel) -> N
     await tracking.run_cycle()
 
     alert, tilt = channel.sent
-    assert alert["content"] == "🎮 **Bob#EUW** just finished a game!"
+    assert alert["content"] in variants_of("game_finished", "en", names="**Bob#EUW**")
     assert "Defeat" in embeds_of(alert)[0].description
     assert button_labels(alert["view"])[:2] == ["Profile", "Details"]
-    assert tilt["content"].startswith("🚨 **Tilt alert**: **Bob#EUW** has lost 4 games in a row")
+    assert tilt["content"] in variants_of("tilt", "en", player="Bob#EUW", count=4)
 
 
 async def test_commandes_traduites_en_francais(bot) -> None:
@@ -90,3 +90,27 @@ async def test_commandes_traduites_en_francais(bot) -> None:
         for ext in EXTENSIONS:
             await bot.unload_extension(ext)
     assert COMMAND_TEXTS_FR["Track a LoL player."] == "Ajouter un joueur LoL à la surveillance."
+
+
+def test_les_cles_utilisees_existent() -> None:
+    """Chaque t(…, "clé") et variant(…, "clé", …) du code vise un message qui existe.
+
+    Couvre aussi les scripts hors tests (tools/), que rien d'autre n'exécute.
+    """
+    import re
+    from pathlib import Path
+
+    from i18n import MESSAGE_VARIANTS
+
+    root = Path(__file__).resolve().parent.parent
+    sources = [p for p in root.rglob("*.py") if "tests" not in p.parts and ".venv" not in p.parts]
+    missing = []
+    for path in sources:
+        text = path.read_text(encoding="utf-8")
+        for key in re.findall(r'\bt\(\s*\w+,\s*"([a-z0-9_]+)"', text):
+            if key not in MESSAGES:
+                missing.append(f"{path.relative_to(root)}: t {key}")
+        for key in re.findall(r'\bvariant\(\s*\w+,\s*"([a-z0-9_]+)"', text):
+            if key not in MESSAGE_VARIANTS:
+                missing.append(f"{path.relative_to(root)}: variant {key}")
+    assert missing == []

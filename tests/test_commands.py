@@ -7,7 +7,17 @@ import discord
 from cogs.commands import CommandsCog
 from riot_api import RiotAPIError
 
-from .conftest import GUILD_ID, PA, PB, FakeInteraction, button_labels, embeds_of, files_of, invoke
+from .conftest import (
+    GUILD_ID,
+    PA,
+    PB,
+    FakeInteraction,
+    button_labels,
+    embeds_of,
+    files_of,
+    invoke,
+    variants_of,
+)
 
 
 async def test_add(bot, cmds, db) -> None:
@@ -179,7 +189,7 @@ async def test_test_alert(bot, cmds, riot) -> None:
     it = FakeInteraction(bot)
     await invoke(cmds, cmds.test_alert, it, "Alice", "EUW")
     msg = it.sent[0]
-    assert msg["content"] == "🎮 **Alice#EUW** vient de terminer une partie !"
+    assert msg["content"] in variants_of("game_finished", names="**Alice#EUW**")
     assert button_labels(msg["view"]) == ["Profil", "Détails", "DPM.LOL"]
 
 

@@ -7,7 +7,7 @@ import asyncio
 import cogs.tracking as tracking_mod
 from riot_api import RiotAPIError
 
-from .conftest import CHANNEL_2, GUILD_2, GUILD_ID, PA, PB, button_labels, embeds_of, files_of
+from .conftest import CHANNEL_2, GUILD_2, GUILD_ID, PA, PB, button_labels, embeds_of, files_of, variants_of
 
 
 def players_by_puuid(b, guild_id=GUILD_ID):
@@ -38,17 +38,19 @@ async def test_premade_un_seul_message_et_changements_de_rang(tracked_bot, track
     await tracking.run_cycle()
 
     alert, tier_up, division_up = channel.sent
-    assert alert["content"] == "🎮 **Alice#EUW**, **Bob#EUW** vient de terminer une partie !"
+    assert alert["content"] in variants_of("game_finished_many", names="**Alice#EUW**, **Bob#EUW**")
     assert len(embeds_of(alert)) == 2
     assert files_of(alert) == ["match_0.png", "match_1.png"]
     assert button_labels(alert["view"]) == ["Profil", "Profil", "Détails", "DPM.LOL", "DPM.LOL"]
     # Changement de tier → bannière image.
-    assert embeds_of(tier_up)[0].description == (
-        "🏆 **Alice#EUW** vient de **MONTER de division** ! Gold I ➔ **Platinum IV** 🎉"
+    assert embeds_of(tier_up)[0].description in variants_of(
+        "tier_up", name="**Alice#EUW**", old="Gold I", new="Platinum IV"
     )
     assert files_of(tier_up) == ["rank_change.png"]
     # Changement de division → simple texte.
-    assert division_up["content"] == "📈 **Bob#EUW** a rank up ! (Silver II ➔ **Silver I**)"
+    assert division_up["content"] in variants_of(
+        "rank_up", name="**Bob#EUW**", old="Silver II", new="Silver I"
+    )
 
     players = players_by_puuid(tracked_bot)
     assert players[PA].last_match_id == "EUW1_200"
@@ -88,8 +90,9 @@ async def test_remake_ne_compte_pas_dans_le_streak(tracked_bot, tracking, riot, 
         "### 💀 Lux — Défaite",
     ]
     assert players_by_puuid(tracked_bot)[PB].streak == -2
-    assert "DESCENDRE" in embeds_of(channel.sent[-1])[0].description
-    assert "Bienvenue en **Bronze I**" in embeds_of(channel.sent[-1])[0].description
+    assert embeds_of(channel.sent[-1])[0].description in variants_of(
+        "tier_down", name="**Bob#EUW**", old="Silver II", new="Bronze I"
+    )
 
 
 async def test_streak_affiche_a_partir_de_3(tracked_bot, tracking, riot, db, channel) -> None:
@@ -245,9 +248,7 @@ async def test_alerte_tilt_a_4_defaites(tracked_bot, tracking, riot, db, channel
 
     alert, tilt = channel.sent
     assert alert.get("view") is not None
-    assert tilt["content"] == (
-        "🚨 **Alerte tilt** : **Bob#EUW** enchaîne 4 défaites d'affilée, quelqu'un lui prend son clavier ⌨️🔥"
-    )
+    assert tilt["content"] in variants_of("tilt", player="Bob#EUW", count=4)
 
 
 async def test_alerte_tilt_une_seule_fois_par_serie(tracked_bot, tracking, riot, db, channel) -> None:
@@ -257,5 +258,20 @@ async def test_alerte_tilt_une_seule_fois_par_serie(tracked_bot, tracking, riot,
 
     await tracking.run_cycle()
 
-    assert not any("Alerte tilt" in (m["content"] or "") for m in channel.sent)
+    tilts = variants_of("tilt", player="Bob#EUW", count=4)
+    assert not any(m["content"] in tilts for m in channel.sent)
     assert players_by_puuid(tracked_bot)[PB].streak == -5
+
+
+def test_formulation_jamais_repetee_deux_fois_de_suite(tracking) -> None:
+    # Même graine (même partie) : la formulation change quand même d'un appel à l'autre.
+    indexes = [tracking._variant_index(GUILD_ID, "fr", "game_finished", "EUW1_100") for _ in range(10)]
+    assert all(a != b for a, b in zip(indexes, indexes[1:], strict=False))
+    # Chaque serveur a son propre historique.
+    first = tracking._variant_index(GUILD_2, "fr", "game_finished", "EUW1_100")
+    assert first == indexes[0]
+
+
+def test_formulations_variees_selon_la_partie(tracking) -> None:
+    indexes = {tracking._variant_index(GUILD_ID, "fr", "tilt", f"puuid:EUW1_{i}") for i in range(30)}
+    assert len(indexes) > 3

@@ -9,7 +9,7 @@ import embeds.images as images
 from models import Match, PlayerRef, match_sort_key
 from ranks import Rank, detect_rank_change, find_solo_queue, rank_value
 
-from .conftest import MATCHES, PA
+from .conftest import MATCHES, PA, variants_of
 
 ALICE = PlayerRef("Alice", "EUW", PA)
 
@@ -58,31 +58,22 @@ def test_pas_de_changement() -> None:
 
 
 @pytest.mark.parametrize(
-    "old, new, expected",
+    "old, new, key",
     [
-        (
-            Rank("GOLD", "I"),
-            Rank("PLATINUM", "IV"),
-            "🏆 **Alice#EUW** vient de **MONTER de division** ! Gold I ➔ **Platinum IV** 🎉",
-        ),
-        (Rank("GOLD", "II"), Rank("GOLD", "I"), "📈 **Alice#EUW** a rank up ! (Gold II ➔ **Gold I**)"),
-        (
-            Rank("GOLD", "IV"),
-            Rank("SILVER", "I"),
-            "💀 **Alice#EUW** vient de **DESCENDRE de division**... Décidément, LoL c'est pas fait "
-            "pour tout le monde 🥶 Bienvenue en **Silver I** !",
-        ),
-        (
-            Rank("GOLD", "I"),
-            Rank("GOLD", "II"),
-            "📉 **Alice#EUW** a rank down !\nDécidément, LoL c'est pas fait pour tout le monde 🥶... "
-            "Bienvenue en **Gold II** !",
-        ),
+        (Rank("GOLD", "I"), Rank("PLATINUM", "IV"), "tier_up"),
+        (Rank("GOLD", "II"), Rank("GOLD", "I"), "rank_up"),
+        (Rank("GOLD", "IV"), Rank("SILVER", "I"), "tier_down"),
+        (Rank("GOLD", "I"), Rank("GOLD", "II"), "rank_down"),
     ],
 )
-def test_messages_de_changement(old, new, expected) -> None:
+def test_messages_de_changement(old, new, key) -> None:
     change = detect_rank_change(ALICE, old, new)
-    assert change.message() == expected
+    assert change.key == key
+    params = {"name": "**Alice#EUW**", "old": old.label, "new": new.label}
+    expected = variants_of(key, **params)
+    # Toutes les formulations sont atteignables, et toutes citent le nouveau rang.
+    assert {change.message(rotation=i) for i in range(len(expected))} == expected
+    assert all(f"**{new.label}**" in text for text in expected)
 
 
 def test_banniere_seulement_si_le_tier_change() -> None:

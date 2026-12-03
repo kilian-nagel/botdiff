@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import math
 import time
+import zlib
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -276,7 +277,9 @@ class CommandsCog(commands.Cog):
         match = await self.bot.riot.get_match(match_ids[0])
         embeds, files, view = await build_match_embed(match, [player], lang=lang)
         await interaction.followup.send(
-            content=t(lang, "game_finished", names=f"**{player.display}**"),
+            content=variant(
+                lang, "game_finished", zlib.crc32(match.match_id.encode()), names=f"**{player.display}**"
+            ),
             embeds=embeds,
             files=files,
             view=view,
