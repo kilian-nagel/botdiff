@@ -62,3 +62,29 @@ async def test_prefix_success_and_error(caplog, prefix) -> None:  # noqa: F811
     ok, err = records(caplog)
     assert (ok["cmd"], ok["src"], ok["status"]) == ("list", "prefix", "ok") and ok["ms"] is not None
     assert (err["cmd"], err["src"], err["status"]) == ("history", "prefix", "user_error")
+
+
+async def test_durees_separees_discord_et_bot(caplog, bot) -> None:
+    import asyncio
+    from datetime import UTC, datetime, timedelta
+
+    from audit import mark_received
+
+    caplog.set_level(logging.INFO, "botdiff.audit")
+    it = FakeInteraction(bot)
+    it.extras = {}
+    it.created_at = datetime.now(UTC) - timedelta(milliseconds=300)  # clic 300 ms avant la réception
+    mark_received(it)
+    await asyncio.sleep(0.05)  # traitement
+    log_command(it, "goal all", source="slash")
+    (cmd,) = records(caplog)
+    assert 250 <= cmd["discord_ms"] <= 400
+    assert 50 <= cmd["bot_ms"] < 250
+    assert cmd["ms"] >= cmd["discord_ms"] + cmd["bot_ms"] - 5
+
+
+async def test_prefix_mesure_le_traitement_meme_en_erreur(caplog, prefix) -> None:  # noqa: F811
+    caplog.set_level(logging.INFO, "botdiff.audit")
+    await send(prefix, "$history Nobody")
+    (err,) = records(caplog)
+    assert err["status"] == "user_error" and err["bot_ms"] is not None and err["discord_ms"] is None

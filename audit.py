@@ -35,13 +35,35 @@ def command_options(interaction: Any, extra: dict[str, Any] | None = None) -> di
     return {k: _value(v) for k, v in raw.items() if not k.startswith("_")}
 
 
-def _elapsed_ms(interaction: Any, started: float | None) -> int | None:
-    if started is not None:
-        return round((time.monotonic() - started) * 1000)
+RECEIVED = "botdiff_received"  # instant (monotonic) où le bot a reçu la commande
+DISCORD_MS = "botdiff_discord_ms"  # délai entre le clic (côté Discord) et la réception par le bot
+
+
+def mark_received(interaction: Any) -> None:
+    """À appeler dès la réception d'une commande : sépare le délai Discord du temps de traitement du bot."""
+    extras = getattr(interaction, "extras", None)
+    if not isinstance(extras, dict) or RECEIVED in extras:
+        return
+    extras[RECEIVED] = time.monotonic()
     created = getattr(interaction, "created_at", None)
     if isinstance(created, datetime):
-        return max(0, round((datetime.now(UTC) - created).total_seconds() * 1000))
-    return None
+        extras[DISCORD_MS] = max(0, round((datetime.now(UTC) - created).total_seconds() * 1000))
+
+
+def _timings(interaction: Any, started: float | None) -> dict[str, int | None]:
+    """ms : durée totale vue par l'utilisateur quand on la connaît (sinon le traitement) ;
+    bot_ms : traitement par le bot, réponse comprise ; discord_ms : délai avant réception."""
+    extras = getattr(interaction, "extras", None)
+    extras = extras if isinstance(extras, dict) else {}
+    received = started if started is not None else extras.get(RECEIVED)
+    bot_ms = round((time.monotonic() - received) * 1000) if received is not None else None
+    discord_ms = extras.get(DISCORD_MS)
+    created = getattr(interaction, "created_at", None)
+    if isinstance(created, datetime):
+        total = max(0, round((datetime.now(UTC) - created).total_seconds() * 1000))
+    else:
+        total = bot_ms
+    return {"ms": total, "bot_ms": bot_ms, "discord_ms": discord_ms}
 
 
 def log_command(
@@ -61,7 +83,7 @@ def log_command(
         "cmd": command,
         "src": source,
         "status": status,
-        "ms": _elapsed_ms(interaction, started),
+        **_timings(interaction, started),
         "guild_id": getattr(interaction, "guild_id", None),
         "guild": getattr(guild, "name", None),
         "user_id": getattr(user, "id", None),

@@ -25,7 +25,7 @@ from i18n import COMMAND_TEXTS_FR, t
 if TYPE_CHECKING:
     from bot import BotDiff
 
-from audit import command_name, log_command  # noqa: E402
+from audit import RECEIVED, command_name, log_command  # noqa: E402
 
 logger = logging.getLogger("botdiff.prefix")
 
@@ -57,6 +57,7 @@ class MessageInteraction:
         self.permissions = getattr(message.author, "guild_permissions", discord.Permissions.none())
         self.command = command
         self.namespace = types.SimpleNamespace()
+        self.extras: dict[str, Any] = {}
         self._replied = False
         self._deferred = False
         self.response = _Response(self)
@@ -256,6 +257,7 @@ class PrefixCog(commands.Cog):
 
         cog = command.binding
         started = time.monotonic()
+        interaction.extras[RECEIVED] = started  # mesure aussi la durée des commandes en erreur
         try:
             await command.callback(cog, interaction, **kwargs)  # type: ignore[arg-type]
             log_command(interaction, command_name(command), source="prefix", started=started, options=kwargs)
