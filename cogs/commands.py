@@ -173,6 +173,7 @@ class CommandsCog(commands.Cog):
     # ── Autocomplétion : joueurs suivis sur le serveur ─────
     @remove.autocomplete("riot_id")
     @history.autocomplete("riot_id")
+    @profile.autocomplete("riot_id")
     async def _riot_id_autocomplete(
         self, interaction: discord.Interaction, current: str
     ) -> list[app_commands.Choice[str]]:
@@ -185,6 +186,7 @@ class CommandsCog(commands.Cog):
 
     @remove.autocomplete("tag")
     @history.autocomplete("tag")
+    @profile.autocomplete("tag")
     async def _tag_autocomplete(
         self, interaction: discord.Interaction, current: str
     ) -> list[app_commands.Choice[str]]:
