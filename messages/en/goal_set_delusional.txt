@@ -1,0 +1,5 @@
+🤡 From {current} to {target}? ~{wins}. Total delusion, we love it.
+🛸 {current} → {target}. ~{wins}. Even aliens don't believe it.
+🎪 {target} from {current}… the circus is in town and you're headlining.
+🦄 ~{wins} to go from {current} to {target}. Unicorns exist too, apparently.
+🏔️ {current} → {target} is Everest in flip-flops. Good luck (sincerely).

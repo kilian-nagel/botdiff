@@ -1,0 +1,5 @@
+👍 {target}, ~{wins} : objectif raisonnable, on valide.
+💪 ~{wins} jusqu'à {target}. Faisable, à condition de ne pas tilter.
+🎯 {target} : un vrai objectif, ni trop facile ni trop fou.
+👌 Objectif propre : {target} en ~{wins}. Au boulot.
+📋 {target} noté. ~{wins}, quelques soirées et c'est réglé.

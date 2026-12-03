@@ -1,0 +1,6 @@
+🔥 Plus que {remaining} LP, ~{wins} et c'est plié !
+🔥 {remaining} LP. C'est rien. ~{wins} et on fête ça.
+🔥 Ça sent bon : plus que {remaining} LP (~{wins}).
+🔥 Si proche… {remaining} LP, ~{wins}. Pas le moment de tilter.
+🔥 Dernière ligne droite : {remaining} LP, soit ~{wins}.
+🔥 {remaining} LP du but. On ne lâche RIEN.

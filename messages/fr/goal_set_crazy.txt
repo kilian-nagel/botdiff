@@ -1,0 +1,5 @@
+🤯 {target} depuis là ? ~{wins}. T'as vu l'heure ?
+🚑 ~{wins} pour {target}. Quelqu'un peut vérifier qu'il va bien ?
+🎢 {target}… on admire le courage, on s'inquiète pour la santé mentale.
+📞 ~{wins} pour {target}. On prévient ta famille qu'on ne te reverra pas ?
+🧠 {target} ? Respect. Ton cerveau, par contre, on s'inquiète.

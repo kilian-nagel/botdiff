@@ -1,0 +1,5 @@
+😎 Bonne soirée : {wins}V-{losses}D. On valide.
+😎 Fin dans le vert, {wins}V-{losses}D. Pas parfait, mais propre.
+😎 {wins}V-{losses}D. Le ladder a reçu plus qu'il n'a donné.
+😎 Arrêt au bon moment, sur un {wins}V-{losses}D. Rare, donc on le note.
+😎 Session rentable ({wins}V-{losses}D). Les mates étaient de bonne humeur.

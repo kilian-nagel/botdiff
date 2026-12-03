@@ -1,0 +1,6 @@
+🔄 {wins_then}W-{losses_then}L after {stop}… and {wins}W-{losses}L at the finish. What a comeback!
+🔄 Down {wins_then}W-{losses_then}L, never gave up: {wins}W-{losses}L in the end. Respect.
+🔄 A disaster night was close ({wins_then}W-{losses_then}L) before it all turned around. {wins}W-{losses}L.
+🔄 Everyone had dug the grave at {wins_then}W-{losses_then}L. Final score: {wins}W-{losses}L.
+🔄 Started in hell, finished in heaven. {wins}W-{losses}L, no less.
+🔄 At {wins_then}W-{losses_then}L, anyone would have turned the PC off. Not this time.

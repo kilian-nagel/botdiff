@@ -1,0 +1,6 @@
+💀 {name} vient de **DESCENDRE de division** ({old} ➔ **{new}**)... Décidément, LoL c'est pas fait pour tout le monde 🥶
+💀 {old} ➔ **{new}**. {name}, on t'avait dit de ne pas lancer cette dernière game.
+🪦 RIP {old}. {name} atterrit en **{new}**.
+📉 {name} redécouvre **{new}**. Les souvenirs remontent ?
+🥶 {name} chute en **{new}**. {old}, c'était bien tant que ça a duré.
+💀 Bienvenue en **{new}**, {name}. Fais comme chez toi, tu risques de rester un moment.

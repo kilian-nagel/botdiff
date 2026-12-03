@@ -1,0 +1,6 @@
+🏆 {name} just **MOVED UP a tier**! {old} ➔ **{new}** 🎉
+🏆 {name} reaches **{new}**! Bye {old}, we won't miss you 👋
+🎉 {old} ➔ **{new}**: {name} moves up a league!
+🚀 {name} takes off: welcome to **{new}**! ({old} is over)
+👑 {name} is now **{new}**. {old}? Never heard of it.
+🏆 Promotion confirmed for {name}: {old} ➔ **{new}** 🥳

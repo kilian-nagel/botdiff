@@ -1,0 +1,5 @@
+😏 {target} in ~{wins}? That's not a goal, that's a formality.
+😴 ~{wins} for {target}… you could have aimed a bit higher, right?
+🥱 {target} is right there. Done before snack time.
+😌 {target} as a goal: we call that a warm-up.
+🍼 ~{wins} for {target}. Let's not celebrate too early… but almost.

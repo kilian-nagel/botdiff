@@ -1,0 +1,5 @@
+🤡 De {current} à {target} ? ~{wins}. Le délire est total, on adore.
+🛸 {current} → {target}. ~{wins}. Même les aliens n'y croient pas.
+🎪 {target} depuis {current}… le cirque est en ville et t'es la tête d'affiche.
+🦄 ~{wins} pour passer de {current} à {target}. Les licornes existent aussi, paraît-il.
+🏔️ {current} → {target}, c'est l'Everest en tongs. Bonne chance (sincèrement).

@@ -1,0 +1,6 @@
+🎮 {names} vient de terminer une partie !
+🎮 Fin de game pour {names} !
+🎮 {names} sort tout juste de game. Verdict ?
+🎮 Partie terminée pour {names}, voyons les dégâts…
+🎮 {names} a fini sa game, place au bilan !
+🎮 {names} est de retour. Les stats parlent :

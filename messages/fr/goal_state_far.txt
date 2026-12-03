@@ -1,0 +1,6 @@
+🐢 Encore du chemin : ~{wins} nettes.
+🐢 La route est longue : ~{wins} nettes.
+🐢 ~{wins} nettes. On n'est pas pressés… si ?
+🐢 Pas à pas : il reste ~{wins} nettes.
+🐢 Le sommet est loin, ~{wins} nettes. Prévois des snacks.
+🐢 Ça grimpe doucement : ~{wins} nettes à faire.

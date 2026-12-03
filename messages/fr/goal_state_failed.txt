@@ -1,0 +1,5 @@
+💀 Date limite dépassée : {target} raté. Il reste les regrets.
+💀 Le temps est écoulé, {target} attendra. Une autre fois peut-être.
+💀 {target} ? Ce sera pour la prochaine fois.
+💀 Rideau : {target} n'est pas venu. On en reparle au prochain `/goal set`.
+💀 Objectif {target} : raté. Mais on a passé de bons moments… non ?

@@ -1,0 +1,6 @@
+📉 {name} a rank down ! ({old} ➔ **{new}**) Décidément, LoL c'est pas fait pour tout le monde 🥶
+📉 {name} recule d'un cran : **{new}**.
+📉 {old} ➔ **{new}**. {name}, une petite pause s'impose ?
+📉 Oups, {name} redescend en **{new}**.
+📉 {name} perd une division ({old} ➔ **{new}**). Le ladder est cruel.
+📉 **{new}** pour {name}. On a connu des jours meilleurs.

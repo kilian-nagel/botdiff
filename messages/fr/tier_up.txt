@@ -1,0 +1,6 @@
+🏆 {name} vient de **MONTER de division** ! {old} ➔ **{new}** 🎉
+🏆 {name} passe en **{new}** ! Adieu {old}, on ne te regrettera pas 👋
+🎉 {old} ➔ **{new}** : {name} change de catégorie !
+🚀 {name} décolle : bienvenue en **{new}** ! ({old}, c'est fini)
+👑 {name} est maintenant **{new}**. {old} ? Connais pas.
+🏆 Promotion validée pour {name} : {old} ➔ **{new}** 🥳

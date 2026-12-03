@@ -1,0 +1,6 @@
+🚨 **Alerte tilt** : **{player}** enchaîne {count} défaites d'affilée, quelqu'un lui prend son clavier ⌨️🔥
+🚨 **{player}** : {count} défaites d'affilée. Pose la souris, va boire un verre d'eau 💧
+🚨 {count} défaites de suite pour **{player}**. Le ladder n'en peut plus, toi non plus.
+🚨 **Alerte tilt** : **{player}** à {count} défaites d'affilée. Désinstaller reste une option.
+🚨 **{player}** vient d'en perdre {count} de suite. Ce n'est pas toi, c'est tes mates (non).
+🚨 {count} défaites d'affilée : **{player}**, la file classée te dit d'aller dormir 😴

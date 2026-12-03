@@ -1,0 +1,6 @@
+🔄 {wins_then}V-{losses_then}D après {stop}… et {wins}V-{losses}D à l'arrivée. Remontada !
+🔄 Mené {wins_then}V-{losses_then}D, rien lâché : {wins}V-{losses}D au final. Respect.
+🔄 La soirée catastrophe a été frôlée ({wins_then}V-{losses_then}D) avant de tout retourner. {wins}V-{losses}D.
+🔄 À {wins_then}V-{losses_then}D, la tombe était creusée. Arrivée à {wins}V-{losses}D.
+🔄 Départ en enfer, arrivée au paradis. {wins}V-{losses}D, rien que ça.
+🔄 À {wins_then}V-{losses_then}D, n'importe qui aurait éteint le PC. Pas ici.

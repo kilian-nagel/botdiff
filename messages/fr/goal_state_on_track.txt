@@ -1,0 +1,6 @@
+📈 En bonne voie, encore ~{wins}.
+📈 Plus de la moitié du chemin, encore ~{wins}.
+📈 Ça avance bien : ~{wins} et c'est fait.
+📈 Le plus dur est fait, reste ~{wins}.
+📈 Bon rythme, garde le cap : ~{wins}.
+📈 On y croit : encore ~{wins} à aller chercher.

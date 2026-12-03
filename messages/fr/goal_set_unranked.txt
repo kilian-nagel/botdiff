@@ -1,0 +1,5 @@
+❔ Pas encore classé et déjà {target} en tête ? Les placements d'abord, champion.
+🎲 Objectif {target} sans rang de départ : on lance les dés.
+❔ {target} depuis nulle part. On en reparle après les placements.
+🫣 Unranked → {target}. On attend les placements pour savoir s'il faut rire.
+🎯 {target} noté. Reste à savoir d'où tu pars…

@@ -1,0 +1,6 @@
+🛑 Après {stop}, c'était {wins_then}V-{losses_then}D. Il fallait s'arrêter là. Bilan final : {wins}V-{losses}D.
+🛑 {wins_then}V-{losses_then}D après {stop} : la soirée parfaite pour aller dormir. Choix retenu : finir à {wins}V-{losses}D.
+🛑 « Allez, une dernière. » À {wins_then}V-{losses_then}D, juste avant de finir à {wins}V-{losses}D.
+🛑 Tout était là : {wins_then}V-{losses_then}D après {stop}. Puis la gourmandise. {wins}V-{losses}D.
+🛑 Le meilleur moment de la soirée, c'était après {stop}. Tout ce qui a suivi est à jeter.
+🛑 Un {wins_then}V-{losses_then}D transformé en {wins}V-{losses}D. Savoir s'arrêter, c'est un skill aussi.

@@ -1,0 +1,5 @@
+⏳ Il va falloir accélérer : ~{wins} en {days} j.
+⏳ ~{wins} en {days} j. C'est le moment de spam la file.
+⏳ Chrono lancé : ~{wins} à faire en {days} j.
+⏳ {days} j pour ~{wins}. Annule tes plans.
+⏳ Mode sprint : ~{wins} en {days} j, pas une de moins.

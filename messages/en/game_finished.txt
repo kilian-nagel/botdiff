@@ -1,0 +1,6 @@
+🎮 {names} just finished a game!
+🎮 Game over for {names}!
+🎮 {names} just got out of a game. Verdict?
+🎮 Game finished for {names}, let's see the damage…
+🎮 {names} wrapped up a game, time for the recap!
+🎮 {names} is back. The stats speak:

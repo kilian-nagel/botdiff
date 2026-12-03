@@ -1,0 +1,5 @@
+🎉 {who} **{player}** reached their goal: **{target}**! GG! Next goal? `/goal set`
+🏆 {who} **{player}** is **{target}**! Goal done, respect. Aim higher? `/goal set`
+🎉 {who} Mission accomplished: **{player}** gets **{target}**! Who's buying the next round?
+🥳 {who} **{player}** did it: **{target}**! The ladder trembles. Next goal? `/goal set`
+🎉 {who} **{target}** for **{player}**! They said it was impossible (nobody said that).

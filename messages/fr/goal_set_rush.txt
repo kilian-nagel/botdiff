@@ -1,0 +1,5 @@
+⏱️ ~{wins} en {days} j pour {target} ? Tu comptes dormir quand ?
+☕ {days} j pour ~{wins}. Prévois des litres de café.
+🏃 ~{wins} en {days} j : ce n'est plus un objectif, c'est un marathon.
+📆 {target} en {days} j ? Faudra jouer la nuit, le jour, et pendant les repas.
+🔋 ~{wins} en {days} j. Ton clavier a signé pour ça ?

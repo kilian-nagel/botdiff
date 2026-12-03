@@ -1,0 +1,5 @@
+🔥 {who} **{player}** is only **{remaining} LP** away from **{target}**, keep going!
+🔥 {who} **{target}** in sight: only **{remaining} LP** left for **{player}**!
+🔥 {who} **{player}**, only **{remaining} LP** before **{target}**. No dodge, no tilt!
+🔥 {who} **{remaining} LP**. That's all that separates **{player}** from **{target}**.
+🔥 {who} **{player}** can already smell **{target}**: **{remaining} LP** left!

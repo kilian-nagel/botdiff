@@ -1,0 +1,5 @@
+⏳ Time to speed up: ~{wins} in {days} days.
+⏳ ~{wins} in {days} days. Time to spam the queue.
+⏳ Clock is ticking: ~{wins} to get in {days} days.
+⏳ {days} days for ~{wins}. Cancel your plans.
+⏳ Sprint mode: ~{wins} in {days} days, not one less.

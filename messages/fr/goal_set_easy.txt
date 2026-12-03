@@ -1,0 +1,5 @@
+😏 {target} à ~{wins} ? C'est pas un objectif, c'est une formalité.
+😴 ~{wins} pour {target}… tu pouvais viser un peu plus haut, non ?
+🥱 {target}, c'est à deux pas. Objectif validé avant le goûter.
+😌 Objectif {target} : on appelle ça s'échauffer.
+🍼 ~{wins} pour {target}. On ne crie pas victoire trop tôt… mais presque.

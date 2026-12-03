@@ -1,0 +1,6 @@
+💀 {name} just **DROPPED a tier** ({old} ➔ **{new}**)... LoL clearly isn't for everyone 🥶
+💀 {old} ➔ **{new}**. {name}, we told you not to queue that last game.
+🪦 RIP {old}. {name} lands in **{new}**.
+📉 {name} rediscovers **{new}**. Bringing back memories?
+🥶 {name} falls to **{new}**. {old} was nice while it lasted.
+💀 Welcome to **{new}**, {name}. Make yourself at home, you might stay a while.

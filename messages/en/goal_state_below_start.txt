@@ -1,0 +1,6 @@
+📉 Aiming for {target}… and now down in {current}. The goal is *up* 💀
+📉 {current}? The goal was {target}, not the other way around 🙃
+📉 Lower than the start: {target} drifts away, {current} settles in.
+📉 Reverse gear engaged: {current}, while aiming for {target} 🚗💨
+📉 Aiming for {target}, sightseeing in {current}. Nice detour.
+📉 {current}… did someone mix up the goal and the landing spot?

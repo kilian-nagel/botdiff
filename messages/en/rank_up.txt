@@ -1,0 +1,6 @@
+📈 {name} ranked up! ({old} ➔ **{new}**)
+📈 {name} climbs: {old} ➔ **{new}**
+📈 One more division for {name}: **{new}**!
+📈 {name} goes up a notch: **{new}** ({old}, forgotten)
+📈 {old} ➔ **{new}**, {name} is on fire!
+📈 {name} climbs the ladder: **{new}**!

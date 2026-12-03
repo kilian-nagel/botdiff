@@ -1,0 +1,6 @@
+🎮 {names} viennent de terminer une partie !
+🎮 Fin de game pour {names} !
+🎮 {names} sortent de la même game. Qui a carry, qui a feed ?
+🎮 Partie terminée pour {names}. Qui paie l'addition ?
+🎮 {names} rentrent de game, voyons qui doit des excuses.
+🎮 Même partie pour {names}. Les stats vont trancher :

@@ -1,0 +1,6 @@
+🛑 After {stop}, it was {wins_then}W-{losses_then}L. That was the time to stop. Final score: {wins}W-{losses}L.
+🛑 {wins_then}W-{losses_then}L after {stop}: the perfect night to go to bed. Chose {wins}W-{losses}L instead.
+🛑 "One last game." At {wins_then}W-{losses_then}L, right before ending at {wins}W-{losses}L.
+🛑 It was all there: {wins_then}W-{losses_then}L after {stop}. Then greed kicked in. {wins}W-{losses}L.
+🛑 The best moment of the night was after {stop}. Everything after that goes in the bin.
+🛑 {wins_then}W-{losses_then}L turned into {wins}W-{losses}L. Knowing when to stop is a skill too.

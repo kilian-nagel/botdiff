@@ -1,0 +1,6 @@
+📉 {name} ranked down! ({old} ➔ **{new}**) LoL clearly isn't for everyone 🥶
+📉 {name} steps back a notch: **{new}**.
+📉 {old} ➔ **{new}**. {name}, maybe take a short break?
+📉 Oops, {name} drops back to **{new}**.
+📉 {name} loses a division ({old} ➔ **{new}**). The ladder is cruel.
+📉 **{new}** for {name}. We've seen better days.

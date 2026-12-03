@@ -1,0 +1,6 @@
+📉 Fin à {wins}V-{losses}D. Demain sera un autre jour (pire, sûrement).
+📉 Session dans le rouge : {wins}V-{losses}D. La faute au jungler, évidemment.
+📉 {wins}V-{losses}D. Les LP sont partis financer les vacances des adversaires.
+📉 {wins}V-{losses}D. Ce n'était pas la soirée, ni la semaine, ni peut-être le jeu.
+📉 Plus de LP donnés que reçus ({wins}V-{losses}D). Très généreux.
+📉 Soirée compliquée : {wins}V-{losses}D. On fera semblant de ne pas avoir vu.

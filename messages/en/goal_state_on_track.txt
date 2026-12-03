@@ -1,0 +1,6 @@
+📈 On track, ~{wins} to go.
+📈 Over halfway there, ~{wins} to go.
+📈 Going well: ~{wins} and it's done.
+📈 The hardest part is done, ~{wins} left.
+📈 Good pace, stay the course: ~{wins}.
+📈 We believe: ~{wins} still to grab.

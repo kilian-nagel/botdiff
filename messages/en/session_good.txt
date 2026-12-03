@@ -1,0 +1,5 @@
+😎 Good night: {wins}W-{losses}L. Approved.
+😎 Finished in the green, {wins}W-{losses}L. Not perfect, but clean.
+😎 {wins}W-{losses}L. The ladder gave more than it took.
+😎 Stopped at the right time, on {wins}W-{losses}L. Rare, so we're writing it down.
+😎 Profitable session ({wins}W-{losses}L). The teammates were in a good mood.

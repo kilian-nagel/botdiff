@@ -1,0 +1,6 @@
+📈 {name} a rank up ! ({old} ➔ **{new}**)
+📈 {name} grimpe : {old} ➔ **{new}**
+📈 Une division de plus pour {name} : **{new}** !
+📈 {name} monte d'un cran : **{new}** ({old}, oublié)
+📈 {old} ➔ **{new}**, {name} est en forme !
+📈 {name} gravit les échelons : **{new}** !

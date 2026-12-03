@@ -1,0 +1,6 @@
+🎮 {names} just finished a game!
+🎮 Game over for {names}!
+🎮 {names} are out of the same game. Who carried, who fed?
+🎮 Game finished for {names}. Who's paying the bill?
+🎮 {names} are back, let's see who owes an apology.
+🎮 Same game for {names}. The stats will decide:

@@ -1,0 +1,5 @@
+🔥 {who} **{player}** n'est plus qu'à **{remaining} LP** de **{target}**, ne lâche rien !
+🔥 {who} **{target}** en ligne de mire : plus que **{remaining} LP** pour **{player}** !
+🔥 {who} **{player}**, plus que **{remaining} LP** avant **{target}**. Pas de dodge, pas de tilt !
+🔥 {who} **{remaining} LP**. C'est tout ce qui sépare **{player}** de **{target}**.
+🔥 {who} **{player}** sent déjà l'odeur du **{target}** : **{remaining} LP** restants !

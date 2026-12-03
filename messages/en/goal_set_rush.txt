@@ -1,0 +1,5 @@
+⏱️ ~{wins} in {days} days for {target}? When are you planning to sleep?
+☕ {days} days for ~{wins}. Stock up on coffee.
+🏃 ~{wins} in {days} days: that's not a goal, that's a marathon.
+📆 {target} in {days} days? You'll have to play at night, by day, and during meals.
+🔋 ~{wins} in {days} days. Did your keyboard sign up for this?

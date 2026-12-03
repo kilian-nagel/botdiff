@@ -1,0 +1,5 @@
+💀 Deadline passed: {target} missed. Only regrets remain.
+💀 Time's up, {target} will have to wait. Maybe next time.
+💀 {target}? Maybe next time.
+💀 Curtain: {target} never came. See you at the next `/goal set`.
+💀 {target} goal: missed. But we had a good time… right?

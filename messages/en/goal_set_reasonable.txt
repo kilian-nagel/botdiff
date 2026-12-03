@@ -1,0 +1,5 @@
+👍 {target}, ~{wins}: a reasonable goal, approved.
+💪 ~{wins} to {target}. Doable, as long as you don't tilt.
+🎯 {target}: a real goal, not too easy, not too crazy.
+👌 Clean goal: {target} in ~{wins}. Get to work.
+📋 {target} noted. ~{wins}, a few evenings and it's done.

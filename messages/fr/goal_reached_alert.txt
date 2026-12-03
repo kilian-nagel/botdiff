@@ -1,0 +1,5 @@
+🎉 {who} **{player}** a atteint son objectif **{target}** ! GG ! Prochain objectif ? `/goal set`
+🏆 {who} **{player}** est **{target}** ! Objectif rempli, respect. On vise plus haut ? `/goal set`
+🎉 {who} Mission accomplie : **{player}** décroche **{target}** ! Qui paie sa tournée ?
+🥳 {who} **{player}** l'a fait : **{target}** ! Le ladder tremble. Prochain objectif ? `/goal set`
+🎉 {who} **{target}** pour **{player}** ! Ils disaient que c'était impossible (personne ne disait ça).

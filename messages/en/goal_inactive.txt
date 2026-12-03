@@ -1,0 +1,6 @@
+😴 No ranked game for {days} days, {target} won't come by itself.
+😴 {days} days without ranked. {target} is getting lonely.
+😴 It's been {days} days… the ranked queue misses you.
+😴 {days} days off. {target} has to be earned.
+😴 {days} days without ranked. Holidays or ladder anxiety?
+😴 The LoL client has been gathering dust for {days} days.

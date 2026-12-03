@@ -1,0 +1,6 @@
+📉 Objectif {target}… et le voilà en {current}. Le goal, c'est vers le haut 💀
+📉 {current} ? L'objectif c'était {target}, pas l'inverse 🙃
+📉 Plus bas qu'au départ : {target} s'éloigne, {current} s'installe.
+📉 Marche arrière enclenchée : {current}, alors qu'on visait {target} 🚗💨
+📉 On visait {target}, on visite {current}. Joli détour.
+📉 {current}… quelqu'un a confondu objectif et point de chute ?
