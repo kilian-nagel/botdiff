@@ -27,6 +27,7 @@ async def build_game_card(
     *,
     show_damage: bool = True,
     streak: int = 0,
+    lp_line: str = "",
 ) -> tuple[discord.Embed, discord.File | None]:
     p = participant
     if match.is_remake(p):
@@ -46,6 +47,7 @@ async def build_game_card(
         color=color,
         description=(
             f"### {emoji} {p.champion} — {result}\n"
+            f"{lp_line}"
             f"{_streak_line(streak)}"
             f"**{p.kills} / {p.deaths} / {p.assists}**  ({p.kda:.2f} KDA)\n" + "  •  ".join(stats)
         ),

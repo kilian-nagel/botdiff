@@ -1,7 +1,7 @@
 """Couche de persistance SQLite pour BotDiff.
 
 Tables :
-  • tracked_players  – joueurs suivis (riot_id, tag, puuid, guild, dernier match, streak, rang)
+  • tracked_players  – joueurs suivis (riot_id, tag, puuid, guild, dernier match, streak, rang, LP)
   • config           – paramètres par serveur (salon d'alerte)
   • match_results    – résultat de chaque partie détectée, pour le classement hebdomadaire
 
@@ -32,6 +32,7 @@ class TrackedPlayer:
     streak: int = 0
     solo_tier: str | None = None
     solo_rank: str | None = None
+    solo_lp: int | None = None
 
     @property
     def ref(self) -> PlayerRef:
@@ -118,14 +119,19 @@ def _migration_3_match_results(conn: sqlite3.Connection) -> None:
     )
 
 
+def _migration_4_solo_lp(conn: sqlite3.Connection) -> None:
+    conn.execute("ALTER TABLE tracked_players ADD COLUMN solo_lp INTEGER")
+
+
 # L'index + 1 de chaque migration est la version de schéma qu'elle produit.
 MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [
     _migration_1_initial,
     _migration_2_streak_and_rank,
     _migration_3_match_results,
+    _migration_4_solo_lp,
 ]
 
-_PLAYER_COLUMNS = "riot_id, tag, puuid, guild_id, last_match_id, streak, solo_tier, solo_rank"
+_PLAYER_COLUMNS = "riot_id, tag, puuid, guild_id, last_match_id, streak, solo_tier, solo_rank, solo_lp"
 
 
 class Database:
@@ -204,11 +210,11 @@ class Database:
                 (streak, puuid, guild_id),
             )
 
-    def update_rank(self, puuid: str, guild_id: int, tier: str, rank: str) -> None:
+    def update_rank(self, puuid: str, guild_id: int, tier: str, rank: str, lp: int | None = None) -> None:
         with self.conn:
             self.conn.execute(
-                "UPDATE tracked_players SET solo_tier=?, solo_rank=? WHERE puuid=? AND guild_id=?",
-                (tier, rank, puuid, guild_id),
+                "UPDATE tracked_players SET solo_tier=?, solo_rank=?, solo_lp=? WHERE puuid=? AND guild_id=?",
+                (tier, rank, lp, puuid, guild_id),
             )
 
     # ── Résultats (classement) ──────────────────────────────

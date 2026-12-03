@@ -153,3 +153,19 @@ async def test_cache_borne(real_download, monkeypatch) -> None:
     for name in "abc":
         await images.download_image(f"http://x/{name}.png")
     assert list(images._image_cache) == ["http://x/b.png", "http://x/c.png"]
+
+
+def test_lp_line() -> None:
+    from ranks import lp_line
+
+    assert lp_line(Rank("GOLD", "II", 90), Rank("GOLD", "I", 12)) == "📈 **+22 LP**  •  Gold I (12 LP)\n"
+    assert lp_line(Rank("GOLD", "IV", 10), Rank("SILVER", "I", 85)) == "📉 **−25 LP**  •  Silver I (85 LP)\n"
+    assert (
+        lp_line(Rank("DIAMOND", "I", 90), Rank("MASTER", "I", 15)) == "📈 **+25 LP**  •  Master I (15 LP)\n"
+    )
+    assert lp_line(Rank("MASTER", "I", 400), Rank("GRANDMASTER", "I", 420)) == (
+        "📈 **+20 LP**  •  Grandmaster I (420 LP)\n"
+    )
+    # Ancien LP inconnu (joueur suivi avant la mise à jour) : rang seul.
+    assert lp_line(Rank("GOLD", "I"), Rank("GOLD", "I", 12)) == "🏅 Gold I (12 LP)\n"
+    assert lp_line(None, Rank("GOLD", "I", 12)) == "🏅 Gold I (12 LP)\n"
