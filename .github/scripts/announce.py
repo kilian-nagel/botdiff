@@ -7,7 +7,7 @@ Liste les changements arrivés sur main entre les deux commits : le titre de cha
 pull request mergée, ou le message de chaque commit poussé directement.
 
 Variables d'environnement :
-    DISCORD_GITHUB_WEBHOOK  URL du webhook du salon (sans elle, rien n'est envoyé)
+    DISCORD_NEWS_WEBHOOK  URL du webhook du salon (sans elle, rien n'est envoyé)
     GITHUB_REPOSITORY     owner/dépôt, pour les liens (fourni par GitHub Actions)
     ANNOUNCE_DRY_RUN=1        affiche le message au lieu de l'envoyer
 """
@@ -102,9 +102,9 @@ def main(before: str, after: str) -> None:
     if os.environ.get("ANNOUNCE_DRY_RUN"):
         print(json.dumps(payload, ensure_ascii=False, indent=2))
         return
-    webhook = os.environ.get("DISCORD_GITHUB_WEBHOOK")
+    webhook = os.environ.get("DISCORD_NEWS_WEBHOOK")
     if not webhook:
-        print("DISCORD_GITHUB_WEBHOOK absent : annonce ignorée.")
+        print("DISCORD_NEWS_WEBHOOK absent : annonce ignorée.")
         return
     request = urllib.request.Request(
         webhook,

@@ -64,7 +64,7 @@ jobs:
         if: github.event_name == 'push'
         continue-on-error: true
         env:
-          DISCORD_GITHUB_WEBHOOK: ${{ secrets.DISCORD_GITHUB_WEBHOOK }}
+          DISCORD_NEWS_WEBHOOK: ${{ secrets.DISCORD_NEWS_WEBHOOK }}
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.sha }}
         run: python3 .github/scripts/announce.py "$BEFORE" "$AFTER"
