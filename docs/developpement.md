@@ -27,13 +27,14 @@ i18n.py               tous les textes du bot (fr / en) et traduction des command
 cogs/commands.py      commandes slash
 cogs/prefix.py        commandes « $ » : convertit le message en appel de la commande slash
 cogs/backup.py        sauvegarde de la base dans un salon Discord (4 h et au démarrage)
-cogs/tracking.py      boucle de suivi (toutes les 2 min), alertes, rangs, tilt, récap du lundi, point objectifs de 19 h
+cogs/tracking.py      boucle de suivi (toutes les 2 min), alertes, rangs, tilt, récap du lundi, point objectifs de 19 h, récaps de session
 services.py           chargement profil / historique, erreurs montrées à l'utilisateur
 riot_api.py           client de l'API Riot : limiteur de débit, cache des parties
 models.py             données d'un match (Match, Participant, PlayerRef)
 ranks.py              comparaison des rangs, LP, messages de montée / descente
 leaderboard.py        classement hebdomadaire : bornes de la semaine, tri
 goals.py              objectifs de rang : distance, progression, état, dates limites
+sessions.py           sessions de jeu : découpage, verdict (« il fallait s'arrêter »…)
 database.py           stockage SQLite et migrations
 embeds/               rendu Discord
   cards.py            carte d'une partie (alerte)
@@ -42,6 +43,7 @@ embeds/               rendu Discord
   profile.py          /profile
   leaderboard.py      /leaderboard et récap du lundi
   goals.py            objectifs (/goal, point quotidien)
+  session.py          récap de session
   views.py            boutons Profil / Détails / DPM.LOL
   images.py           images (objets, champions, bannière de rang)
   utils.py            couleurs, noms des files, session HTTP, version Data Dragon

@@ -1,6 +1,6 @@
 # BotDiff
 
-Bot Discord qui suit des comptes League of Legends. À la fin de chaque partie, il poste une alerte dans un salon : champion, KDA, CS, dégâts, objets et LP gagnés ou perdus. Il annonce aussi les changements de rang, les séries de victoires ou de défaites et les tilts, tient un classement de la semaine des joueurs suivis et suit les objectifs de rang de chacun.
+Bot Discord qui suit des comptes League of Legends. À la fin de chaque partie, il poste une alerte dans un salon : champion, KDA, CS, dégâts, objets et LP gagnés ou perdus. Il annonce aussi les changements de rang, les séries de victoires ou de défaites et les tilts, raconte la session de chacun quand il arrête de jouer, tient un classement de la semaine des joueurs suivis et suit les objectifs de rang de chacun.
 
 Les commandes marchent en slash (`/history`) ou avec le préfixe `$`, comme Mudae (`$history Faker#T1`). Le bot parle français ou anglais (`/language`).
 
@@ -20,6 +20,10 @@ Les commandes marchent en slash (`/history`) ou avec le préfixe `$`, comme Muda
   <tr>
     <td align="center"><img src="docs/images/details.png" alt="Bouton Détails"><br>Bouton 📊 Détails</td>
     <td align="center"><img src="docs/images/rang.png" alt="Changement de rang"><br>Changement de rang</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/session.png" alt="Récap de session"><br>Récap de session</td>
+    <td align="center"><img src="docs/images/tilt.png" alt="Alerte tilt"><br>Alerte tilt</td>
   </tr>
 </table>
 
@@ -56,6 +60,6 @@ Puis, sur Discord : `/setup_channel` dans le salon des alertes, et `/add Faker T
 ## Documentation
 
 - [Commandes](docs/commandes.md) : chaque commande en détail, et comment écrire les arguments avec `$`
-- [Fonctionnement](docs/fonctionnement.md) : alertes, rangs, tilt, classement, objectifs de rang, comptes liés, langue
+- [Fonctionnement](docs/fonctionnement.md) : alertes, rangs, tilt, récap de session, classement, objectifs de rang, comptes liés, langue
 - [Installation et déploiement](docs/installation.md) : configuration, Docker, CI/CD, secrets, annonces #github
 - [Développement](docs/developpement.md) : architecture, tests, ajouter une commande, traductions, migrations, contribuer
