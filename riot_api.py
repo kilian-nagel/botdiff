@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections import deque
+from collections import OrderedDict, deque
 from typing import Any
 from urllib.parse import quote
 
@@ -104,6 +104,8 @@ class RiotAPI:
 
     MAX_RETRIES = 3
     TIMEOUT = aiohttp.ClientTimeout(total=15)
+    # Une partie terminée ne change plus : on garde les plus récentes en mémoire.
+    MATCH_CACHE_SIZE = 512
 
     def __init__(
         self,
@@ -116,6 +118,8 @@ class RiotAPI:
         self.account_region = ACCOUNT_REGIONS.get(region, region)
         self.limiter = RateLimiter(DEFAULT_RATE_LIMITS if rate_limits is None else rate_limits)
         self._session: aiohttp.ClientSession | None = None
+        self._match_cache: OrderedDict[str, Match] = OrderedDict()
+        self._match_pending: dict[str, asyncio.Future[Match]] = {}
 
     async def _get_session(self) -> aiohttp.ClientSession:
         if self._session is None or self._session.closed:
@@ -194,7 +198,29 @@ class RiotAPI:
         return await self._request(url)
 
     async def get_match(self, match_id: str) -> Match:
-        return Match.from_api(await self.get_match_detail(match_id))
+        """Détail d'une partie, depuis le cache si possible.
+
+        Les demandes simultanées d'une même partie partagent une seule requête ;
+        les erreurs ne sont pas mises en cache.
+        """
+        if (match := self._match_cache.get(match_id)) is not None:
+            self._match_cache.move_to_end(match_id)
+            return match
+        pending = self._match_pending.get(match_id)
+        if pending is None:
+            pending = asyncio.ensure_future(self._fetch_match(match_id))
+            self._match_pending[match_id] = pending
+        return await asyncio.shield(pending)
+
+    async def _fetch_match(self, match_id: str) -> Match:
+        try:
+            match = Match.from_api(await self.get_match_detail(match_id))
+        finally:
+            self._match_pending.pop(match_id, None)
+        self._match_cache[match_id] = match
+        if len(self._match_cache) > self.MATCH_CACHE_SIZE:
+            self._match_cache.popitem(last=False)
+        return match
 
     async def get_recent_matches(self, puuid: str, count: int) -> list[Match]:
         """Les `count` dernières parties d'un joueur (celles en erreur sont ignorées)."""
