@@ -64,7 +64,7 @@ class CycleCache:
 
     async def match_ids(self, puuid: str) -> list[str]:
         return await self._get(
-            ("ids", puuid), lambda: self.bot.riot.get_match_ids(puuid, count=RECENT_MATCH_COUNT)
+            ("ids", puuid), lambda: self.bot.riot.recent_match_ids(puuid, RECENT_MATCH_COUNT)
         )
 
     async def match(self, match_id: str) -> Match:
@@ -72,7 +72,7 @@ class CycleCache:
 
     async def solo_rank(self, puuid: str) -> Rank | None:
         async def fetch() -> Rank | None:
-            entries = await self.bot.riot.get_league_entries_by_puuid(self.bot.platform, puuid)
+            entries = await self.bot.riot.league_entries(self.bot.platform, puuid)
             solo = find_solo_queue(entries)
             if solo is None:
                 return None

@@ -37,6 +37,7 @@ from leaderboard import TIMEZONE, Week
 from models import PlayerRef
 from ranks import APEX_TIERS, Rank, find_solo_queue
 from services import (
+    COMMAND_CACHE_S,
     UserFacingError,
     load_history,
     load_profile,
@@ -268,8 +269,8 @@ class CommandsCog(commands.Cog):
     async def test_alert(self, interaction: discord.Interaction, riot_id: str, tag: str) -> None:
         lang = self.lang(interaction)
         await interaction.response.defer(thinking=True)
-        player = await resolve_player(self.bot.riot, riot_id, tag)
-        match_ids = await self.bot.riot.get_match_ids(player.puuid, count=1)
+        player = await self._player(interaction, riot_id, tag)
+        match_ids = await self.bot.riot.recent_match_ids(player.puuid, 1, COMMAND_CACHE_S)
         if not match_ids:
             raise UserFacingError("no_recent_game", player=player.display)
         match = await self.bot.riot.get_match(match_ids[0])
@@ -292,7 +293,7 @@ class CommandsCog(commands.Cog):
     ) -> None:
         own, tag = self._own_or_tracked_tag(interaction, riot_id, tag)
         await interaction.response.defer(thinking=True)
-        player = own or await resolve_player(self.bot.riot, riot_id or "", tag or "")
+        player = own or await self._player(interaction, riot_id or "", tag or "")
         embeds, files, view = await load_history(self.bot.riot, player, self.lang(interaction))
         await interaction.followup.send(embeds=embeds, files=files, view=view)
 
@@ -304,7 +305,7 @@ class CommandsCog(commands.Cog):
     ) -> None:
         own, tag = self._own_or_tracked_tag(interaction, riot_id, tag)
         await interaction.response.defer(thinking=True)
-        player = own or await resolve_player(self.bot.riot, riot_id or "", tag or "")
+        player = own or await self._player(interaction, riot_id or "", tag or "")
         embeds, files, view = await load_profile(
             self.bot.riot, self.bot.platform, player, self.lang(interaction)
         )
@@ -382,7 +383,7 @@ class CommandsCog(commands.Cog):
         target = target_label(tier, target_division)
 
         await interaction.response.defer(thinking=True)
-        entries = await self.bot.riot.get_league_entries_by_puuid(self.bot.platform, player.puuid)
+        entries = await self.bot.riot.league_entries(self.bot.platform, player.puuid, COMMAND_CACHE_S)
         solo = find_solo_queue(entries)
         current = Rank(solo["tier"], solo["rank"], solo.get("leaguePoints")) if solo else None
         if current is not None:
@@ -524,6 +525,14 @@ class CommandsCog(commands.Cog):
                 "several_linked_accounts", players=", ".join(f"**{p.ref.display}**" for p in accounts)
             )
         return accounts[0].ref, None
+
+    async def _player(self, interaction: discord.Interaction, riot_id: str, tag: str) -> PlayerRef:
+        """Joueur suivi sur ce serveur : PUUID depuis la base (pas d'appel Riot). Sinon : demandé à Riot."""
+        if interaction.guild_id is not None and tag:
+            tracked = self.bot.db.find_player(riot_id, tag, interaction.guild_id)
+            if tracked is not None:
+                return tracked.ref
+        return await resolve_player(self.bot.riot, riot_id, tag)
 
     def _tracked_player(self, guild_id: int, riot_id: str, tag: str | None) -> TrackedPlayer:
         tag = self._tracked_tag(guild_id, riot_id, tag)
