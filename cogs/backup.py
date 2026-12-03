@@ -53,12 +53,22 @@ def _count(conn: sqlite3.Connection, sql: str) -> int:
         return 0
 
 
+def standalone(raw: bytes) -> bytes:
+    """Base en mode classique (rollback journal) : la copie d'une base WAL garde l'en-tête WAL (octets 18 et 19
+    à 2), qui empêche de l'ouvrir en mémoire ou sans son fichier -wal. Le contenu est déjà complet."""
+    if len(raw) > 19 and raw[18] == 2 and raw[19] == 2:
+        fixed = bytearray(raw)
+        fixed[18] = fixed[19] = 1
+        return bytes(fixed)
+    return raw
+
+
 def make_backup(db: Database, now: datetime) -> Backup:
     """Copie cohérente de la base, compressée, avec quelques chiffres pour le message."""
     copy = sqlite3.connect(":memory:")
     try:
         db.conn.backup(copy)
-        raw = copy.serialize()
+        raw = standalone(copy.serialize())
         players = _count(copy, "SELECT COUNT(*) FROM tracked_players")
         guilds = _count(copy, "SELECT COUNT(DISTINCT guild_id) FROM tracked_players")
         goals = _count(copy, "SELECT COUNT(*) FROM goals WHERE status = 'active'")

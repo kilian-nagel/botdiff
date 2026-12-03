@@ -256,6 +256,14 @@ class Database:
             Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(str(path))
         self.conn.row_factory = sqlite3.Row
+        # Attend jusqu'à 5 s qu'un verrou se libère au lieu d'échouer aussitôt (« database is locked »)
+        self.conn.execute("PRAGMA busy_timeout = 5000")
+        if str(path) != ":memory:":
+            # WAL : les lectures ne sont plus bloquées par les écritures (ni par la sauvegarde quotidienne).
+            # Les écritures récentes vivent dans botdiff.db-wal, à côté de la base ; la sauvegarde passe par
+            # l'API backup de SQLite et les inclut. NORMAL est le réglage recommandé avec WAL.
+            self.conn.execute("PRAGMA journal_mode = WAL")
+            self.conn.execute("PRAGMA synchronous = NORMAL")
         self._migrate()
 
     def _migrate(self) -> None:
