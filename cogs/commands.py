@@ -44,6 +44,8 @@ from services import (
 if TYPE_CHECKING:
     from bot import BotDiff
 
+from audit import command_name, log_command  # noqa: E402
+
 logger = logging.getLogger("botdiff.commands")
 
 AUTOCOMPLETE_LIMIT = 25  # maximum imposé par Discord
@@ -75,10 +77,17 @@ class CommandsCog(commands.Cog):
         self, interaction: discord.Interaction, error: app_commands.AppCommandError
     ) -> None:
         original = getattr(error, "original", error)
-        if not isinstance(original, UserFacingError):
-            logger.error(
-                "Erreur dans /%s", interaction.command and interaction.command.name, exc_info=original
-            )
+        command = getattr(error, "command", None) or getattr(interaction, "command", None)
+        user_facing = isinstance(original, UserFacingError)
+        if not user_facing:
+            logger.error("Erreur dans /%s", command and command.name, exc_info=original)
+        log_command(
+            interaction,
+            command_name(command),
+            source="prefix" if hasattr(interaction, "message") else "slash",
+            status="user_error" if user_facing else "error",
+            error=getattr(original, "key", None) if user_facing else original,
+        )
         message = user_error_message(original, self.lang(interaction))
         if interaction.response.is_done():
             await interaction.followup.send(message, allowed_mentions=NO_PING)

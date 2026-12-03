@@ -30,6 +30,8 @@ from riot_api import RiotAPIError
 if TYPE_CHECKING:
     from bot import BotDiff
 
+from audit import log_event  # noqa: E402
+
 logger = logging.getLogger("botdiff.tracking")
 
 CHECK_INTERVAL_MINUTES = 2
@@ -132,6 +134,7 @@ class TrackingCog(commands.Cog):
             embed = build_leaderboard_embed(results, week, t(lang, "leaderboard_last"), lang)
             try:
                 await channel.send(embed=embed)
+                log_event("weekly_recap", guild_id=guild_id, players=len(results))
             except discord.HTTPException as exc:
                 logger.error("Impossible d'envoyer le classement (serveur %s) : %s", guild_id, exc)
 
@@ -177,6 +180,7 @@ class TrackingCog(commands.Cog):
             embed = build_goals_embed(entries, t(lang, "goal_reminder_title"), lang, daily=True)
             try:
                 await channel.send(embed=embed)
+                log_event("goal_reminder", guild_id=guild_id, players=len(entries))
             except discord.HTTPException as exc:
                 logger.error("Impossible d'envoyer le point objectifs (serveur %s) : %s", guild_id, exc)
                 continue
@@ -347,6 +351,12 @@ class TrackingCog(commands.Cog):
                 view=view,
             )
             logger.info("Alerte envoyée pour le match %s (serveur %s).", match.match_id, players[0].guild_id)
+            log_event(
+                "match_alert",
+                match_id=match.match_id,
+                guild_id=players[0].guild_id,
+                players=[p.ref.display for p in players],
+            )
         except discord.HTTPException as exc:
             logger.error("Impossible d'envoyer l'alerte du match %s : %s", match.match_id, exc)
             return
