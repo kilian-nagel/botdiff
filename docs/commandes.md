@@ -19,10 +19,7 @@ Les deux font exactement la même chose, avec les mêmes réponses. **Toutes** l
 | `/history` | `$history` | 5 dernières parties | tout le monde |
 | `/profile` | `$profile` | Rangs, moyennes, champions favoris | tout le monde |
 | `/leaderboard` | `$leaderboard` | Classement de la semaine | tout le monde |
-| `/goal set` | `$goal set gold II` | Se fixer un objectif de rang | soi-même (gestionnaires : tout compte lié) |
-| `/goal show` | `$goal show` | Où on en est de son objectif | tout le monde |
-| `/goal remove` | `$goal remove` | Abandonner son objectif | soi-même (gestionnaires : tout compte lié) |
-| `/goals` | `$goals` | Tous les objectifs du serveur | tout le monde |
+| `/goal` | `$goal set gold II` | Objectifs de rang : se fixer, voir, tout le serveur, abandonner | voir [Objectifs de rang](#objectifs-de-rang) |
 | `/setup_channel` | `$setup_channel` | Choisir le salon des alertes | gestionnaires |
 | `/language` | `$language en` | Langue du bot sur le serveur | gestionnaires |
 | `/test_alert` | `$test_alert Faker#T1` | Tester le rendu d'une alerte | gestionnaires |
@@ -43,9 +40,9 @@ Pour un joueur **déjà suivi**, le tag est facultatif : `$remove Faker` suffit,
 
 Si un argument manque ou est invalide, le bot répond avec la façon d'utiliser la commande, par exemple ``Utilisation : `$add <Pseudo#TAG> [member]` ``.
 
-Pour les commandes à sous-commandes (`/goal set`, `/goal show`, `/goal remove`), on tape la sous-commande juste après : `$goal set gold`. `$goal` seul affiche les sous-commandes possibles.
+Pour `/goal`, l'action vient juste après : `$goal set gold`, `$goal show`, `$goal all`, `$goal remove`. `$goal` seul rappelle comment l'utiliser.
 
-Dans les commandes où le Riot ID n'est pas le premier argument (`$goal set gold II Faker#T1`), il s'écrit forcément `Pseudo#TAG`, sans espace dans le pseudo.
+Dans les commandes où le Riot ID n'est pas le premier argument (`$goal set gold II Faker#T1`, `$goal show Faker#T1`), il s'écrit forcément `Pseudo#TAG`, sans espace dans le pseudo.
 
 Les messages qui commencent par `$` mais ne sont pas une commande du bot (`$wa` de Mudae, par exemple) sont ignorés.
 
@@ -152,12 +149,21 @@ Deux classements : le plus de parties jouées, et le plus de victoires (à égal
 
 ## Objectifs de rang
 
+Une seule commande, `/goal`, pour ne pas encombrer la liste des commandes de Discord. Son premier paramètre, **action**, est proposé par Discord :
+
+| Action | `$` | Rôle | Qui |
+| --- | --- | --- | --- |
+| Fixer mon objectif | `$goal set gold II` | Se fixer un objectif de rang | soi-même (gestionnaires : tout compte lié) |
+| Voir un objectif | `$goal show` | Où on en est de son objectif | tout le monde |
+| Tout le serveur | `$goal all` | Tous les objectifs du serveur | tout le monde |
+| Abandonner mon objectif | `$goal remove` | Abandonner son objectif | soi-même (gestionnaires : tout compte lié) |
+
 Il faut d'abord avoir **lié son compte** avec `/link`. Le fonctionnement (point quotidien, alertes) est détaillé dans [fonctionnement.md](fonctionnement.md#objectifs-de-rang).
 
-### `/goal set` — se fixer un objectif
+### Fixer mon objectif
 
 ```
-/goal set rank:Gold [division:II] [deadline:31/12/2026] [riot_id:Faker] [tag:T1]
+/goal action:Fixer mon objectif rank:Gold [division:II] [deadline:31/12/2026] [riot_id:Faker] [tag:T1]
 $goal set gold                   → Gold IV
 $goal set platinum II            → Platinum II
 $goal set emerald IV 31/12       → avant le 31 décembre
@@ -169,31 +175,32 @@ $goal set gold II Faker#T1       → pour un autre compte lié (gestionnaires)
 - **Date limite** facultative : `31/12`, `31/12/2026` ou `2026-12-31`.
 - Sans pseudo, l'objectif concerne ton compte lié (s'il y en a plusieurs, précise lequel). Un gestionnaire peut fixer l'objectif de n'importe quel compte, à condition qu'il soit lié à un membre.
 - Refusé si le joueur a déjà atteint ce rang. Un nouvel objectif remplace l'ancien.
+- Le bot commente l'objectif, de plus en plus moqueur avec la distance : formalité (moins d'une division), raisonnable, ambitieux, « l'espoir fait vivre », fou, délirant (Iron → Master). Un joueur non classé qui vise Diamond ou plus se fait traiter de fou, et une date limite intenable (plus de 8 victoires par jour) a son propre commentaire. Plusieurs formulations par niveau.
 
-### `/goal show` — où on en est
+### Voir un objectif
 
 ```
-/goal show [riot_id:Faker] [tag:T1]
-$goal show            → tes objectifs
-$goal show Faker      → celui d'un joueur suivi
+/goal action:Voir un objectif [riot_id:Faker] [tag:T1]
+$goal show             → tes objectifs
+$goal show Faker#T1    → celui d'un joueur suivi
 ```
 
 Progression, LP restants, nombre de victoires estimé, temps restant avant la date limite.
 
-### `/goal remove` — abandonner
+### Abandonner mon objectif
 
 ```
-/goal remove [riot_id:Faker] [tag:T1]
+/goal action:Abandonner mon objectif [riot_id:Faker] [tag:T1]
 $goal remove
 ```
 
-Mêmes droits que `/goal set`.
+Mêmes droits que pour fixer un objectif.
 
-### `/goals` — tous les objectifs
+### Tout le serveur
 
 ```
-/goals
-$goals
+/goal action:Tout le serveur
+$goal all
 ```
 
 Les objectifs en cours sur le serveur, avec la progression de chacun.

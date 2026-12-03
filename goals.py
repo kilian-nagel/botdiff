@@ -21,6 +21,18 @@ GOAL_TIERS = ("IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMON
 DIVISIONS = ("IV", "III", "II", "I")
 
 LP_PER_WIN = 20  # gain moyen estimé d'une victoire
+
+# Réaction à /goal set selon la distance en LP (100 LP = une division), du plus sage au plus fou.
+SET_COMMENT_LEVELS = (
+    (100, "goal_set_easy"),
+    (400, "goal_set_reasonable"),
+    (800, "goal_set_ambitious"),
+    (1400, "goal_set_hopeful"),
+    (2000, "goal_set_crazy"),
+)
+SET_COMMENT_MAX = "goal_set_delusional"
+UNRANKED_CRAZY_FROM = "DIAMOND"  # non classé qui vise Diamond ou plus : « t'es fou »
+RUSH_WINS_PER_DAY = 8  # au-delà, la date limite est intenable
 CLOSE_LP = 100  # moins d'une division : « tout proche »
 ON_TRACK_PERCENT = 0.5
 INACTIVE_DAYS = 3
@@ -107,6 +119,17 @@ def rotation(puuid: str, day: date, key: str) -> int:
     le même état n'ont pas forcément la même phrase.
     """
     return day.toordinal() + zlib.crc32(f"{puuid}:{key}".encode())
+
+
+def set_comment_key(current_lp: int | None, target_lp: int, days_left: int | None) -> str:
+    """Clé de la réaction à /goal set : distance, joueur non classé ou date limite intenable."""
+    if current_lp is None:
+        crazy = target_lp >= GOAL_TIERS.index(UNRANKED_CRAZY_FROM) * 400
+        return "goal_set_unranked_crazy" if crazy else "goal_set_unranked"
+    distance = target_lp - current_lp
+    if days_left is not None and math.ceil(distance / LP_PER_WIN) > RUSH_WINS_PER_DAY * max(days_left, 1):
+        return "goal_set_rush"
+    return next((key for limit, key in SET_COMMENT_LEVELS if distance <= limit), SET_COMMENT_MAX)
 
 
 def parse_deadline(text: str, today: date) -> date:

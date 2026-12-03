@@ -10,7 +10,17 @@ from datetime import date, datetime
 import pytest
 from discord import app_commands
 
-from goals import Goal, GoalStatus, State, evaluate, parse_deadline, rotation, target_label, total_lp
+from goals import (
+    Goal,
+    GoalStatus,
+    State,
+    evaluate,
+    parse_deadline,
+    rotation,
+    set_comment_key,
+    target_label,
+    total_lp,
+)
 from i18n import LANGUAGES, MESSAGE_VARIANTS, variant
 from leaderboard import TIMEZONE
 from ranks import Rank
@@ -41,6 +51,10 @@ def make_goal(**overrides) -> Goal:
 def one_of(key: str, lang: str = "fr", **params) -> set[str]:
     """Toutes les formulations possibles d'un message (elles tournent d'un jour à l'autre)."""
     return {text.format(**params) for text in MESSAGE_VARIANTS[key][lang]}
+
+
+def action(value: str) -> app_commands.Choice[str]:
+    return app_commands.Choice(name=value, value=value)
 
 
 def choice(value: str) -> app_commands.Choice[str]:
@@ -110,6 +124,26 @@ def test_dates_limites() -> None:
             parse_deadline(bad, today)
 
 
+@pytest.mark.parametrize(
+    ("current", "target", "days_left", "key"),
+    [
+        (1550, PLAT_IV, None, "goal_set_easy"),  # Gold I 50 → Platinum IV : 50 LP
+        (1440, PLAT_IV + 100, None, "goal_set_reasonable"),  # 260 LP
+        (1000, PLAT_IV, None, "goal_set_ambitious"),  # 600 LP
+        (1000, 2400, None, "goal_set_hopeful"),  # Silver II → Diamond IV : 1400 LP
+        (800, 2600, None, "goal_set_crazy"),  # Silver IV → Diamond II : 1800 LP
+        (0, 2800, None, "goal_set_delusional"),  # Iron IV → Master
+        (None, 1200, None, "goal_set_unranked"),  # non classé → Gold IV
+        (None, 2400, None, "goal_set_unranked_crazy"),  # non classé → Diamond IV
+        (None, 2800, None, "goal_set_unranked_crazy"),  # non classé → Master : t'es fou
+        (1200, PLAT_IV, 1, "goal_set_rush"),  # 20 victoires en 1 jour
+        (1200, PLAT_IV, 5, "goal_set_reasonable"),  # 20 victoires en 5 jours : jouable
+    ],
+)
+def test_reaction_selon_la_distance(current, target, days_left, key) -> None:
+    assert set_comment_key(current, target, days_left) == key
+
+
 # ── Base de données ─────────────────────────────────────────
 def test_stockage_des_objectifs(db) -> None:
     db.add_player("Alice", "EUW", PA, GUILD_ID)
@@ -142,7 +176,7 @@ def test_stockage_des_objectifs(db) -> None:
 # ── /goal set ───────────────────────────────────────────────
 async def test_goal_set_sans_compte_lie(tracked_bot, cmds) -> None:
     it = FakeInteraction(tracked_bot)
-    await invoke(cmds, cmds.goal_set, it, choice("PLATINUM"), None, None, None, None)
+    await invoke(cmds, cmds.goal, it, action("set"), choice("PLATINUM"), None, None, None, None)
     assert it.sent[0]["content"] == "❌ Pour fixer un objectif, lie d'abord ton compte LoL avec `/link` 🔗"
     assert it.sent[0]["ephemeral"] is True
 
@@ -150,11 +184,16 @@ async def test_goal_set_sans_compte_lie(tracked_bot, cmds) -> None:
 async def test_goal_set(tracked_bot, cmds, db) -> None:
     db.link_discord(PA, GUILD_ID, USER_ID)  # Alice : Gold I 50 LP chez Riot
     it = FakeInteraction(tracked_bot)
-    await invoke(cmds, cmds.goal_set, it, choice("PLATINUM"), choice("III"), "31/12/2099", None, None)
+    await invoke(
+        cmds, cmds.goal, it, action("set"), choice("PLATINUM"), choice("III"), "31/12/2099", None, None
+    )
 
-    assert it.sent[0]["content"] == (
-        "🎯 Objectif fixé pour **Alice#EUW** : **Platinum III** avant le 31 décembre.\n"
-        "Départ : Gold I 50 LP. Point quotidien à 19 h !"
+    first, second, comment = it.sent[0]["content"].split("\n")
+    assert first == "🎯 Objectif fixé pour **Alice#EUW** : **Platinum III** avant le 31 décembre."
+    assert second == "Départ : Gold I 50 LP. Point quotidien à 19 h !"
+    # 150 LP à faire : objectif raisonnable.
+    assert comment in one_of(
+        "goal_set_reasonable", target="Platinum III", wins="8 victoires", current="Gold I 50 LP", days=1
     )
     goal = Goal.from_row(db.get_goal(PA, GUILD_ID))
     assert (goal.target_tier, goal.target_division) == ("PLATINUM", "III")
@@ -162,10 +201,18 @@ async def test_goal_set(tracked_bot, cmds, db) -> None:
     assert goal.deadline == date(2099, 12, 31)
 
 
+async def test_goal_set_sans_rang(tracked_bot, cmds, db) -> None:
+    db.link_discord(PA, GUILD_ID, USER_ID)
+    it = FakeInteraction(tracked_bot)
+    await invoke(cmds, cmds.goal, it, action("set"), None, None, None, None, None)
+    assert "Précise le rang visé" in it.sent[0]["content"]
+    assert db.get_goal(PA, GUILD_ID) is None
+
+
 async def test_goal_set_master_sans_division(tracked_bot, cmds, db) -> None:
     db.link_discord(PA, GUILD_ID, USER_ID)
     it = FakeInteraction(tracked_bot)
-    await invoke(cmds, cmds.goal_set, it, choice("MASTER"), choice("III"), None, None, None)
+    await invoke(cmds, cmds.goal, it, action("set"), choice("MASTER"), choice("III"), None, None, None)
     assert "**Master**" in it.sent[0]["content"]
     assert Goal.from_row(db.get_goal(PA, GUILD_ID)).target_division == "I"
 
@@ -173,7 +220,7 @@ async def test_goal_set_master_sans_division(tracked_bot, cmds, db) -> None:
 async def test_goal_set_deja_atteint(tracked_bot, cmds, db) -> None:
     db.link_discord(PA, GUILD_ID, USER_ID)
     it = FakeInteraction(tracked_bot)
-    await invoke(cmds, cmds.goal_set, it, choice("SILVER"), None, None, None, None)
+    await invoke(cmds, cmds.goal, it, action("set"), choice("SILVER"), None, None, None, None)
     assert (
         it.sent[0]["content"]
         == "❌ **Alice#EUW** est déjà **Gold I 50 LP** : vise plus haut que Silver IV 😏"
@@ -185,7 +232,7 @@ async def test_goal_set_dates_invalides(tracked_bot, cmds, db) -> None:
     db.link_discord(PA, GUILD_ID, USER_ID)
     for text, error in (("n'importe quand", "Date invalide"), ("01/01/2020", "aujourd'hui ou plus tard")):
         it = FakeInteraction(tracked_bot)
-        await invoke(cmds, cmds.goal_set, it, choice("PLATINUM"), None, text, None, None)
+        await invoke(cmds, cmds.goal, it, action("set"), choice("PLATINUM"), None, text, None, None)
         assert error in it.sent[0]["content"]
     assert db.get_goal(PA, GUILD_ID) is None
 
@@ -197,26 +244,35 @@ async def test_goal_set_non_classe(tracked_bot, cmds, db, riot, monkeypatch) -> 
     monkeypatch.setattr(riot, "get_league_entries_by_puuid", unranked)
     db.link_discord(PA, GUILD_ID, USER_ID)
     it = FakeInteraction(tracked_bot)
-    await invoke(cmds, cmds.goal_set, it, choice("GOLD"), None, None, None, None)
+    await invoke(cmds, cmds.goal, it, action("set"), choice("GOLD"), None, None, None, None)
     assert "Départ : Non classé." in it.sent[0]["content"]
+    assert it.sent[0]["content"].split("\n")[-1] in one_of(
+        "goal_set_unranked", target="Gold IV", current="Non classé", wins="60 victoires", days=1
+    )
+
+    it = FakeInteraction(tracked_bot)
+    await invoke(cmds, cmds.goal, it, action("set"), choice("MASTER"), None, None, None, None)
+    assert it.sent[0]["content"].split("\n")[-1] in one_of(
+        "goal_set_unranked_crazy", target="Master", current="Non classé", wins="140 victoires", days=1
+    )
     assert Goal.from_row(db.get_goal(PA, GUILD_ID)).start_lp is None
 
 
 async def test_goal_set_pour_un_autre_compte(tracked_bot, cmds, db) -> None:
     # Compte lié à personne : refusé, même pour un admin.
     it = FakeInteraction(tracked_bot, manage_guild=True)
-    await invoke(cmds, cmds.goal_set, it, choice("PLATINUM"), None, None, "Bob", None)
+    await invoke(cmds, cmds.goal, it, action("set"), choice("PLATINUM"), None, None, "Bob", None)
     assert it.sent[0]["content"] == "❌ **Bob#EUW** n'est lié à aucun membre : lie-le d'abord avec `/link`."
 
     # Compte lié à un autre membre : réservé à ce membre ou à « Gérer le serveur ».
     db.link_discord(PB, GUILD_ID, OTHER_USER_ID)
     it = FakeInteraction(tracked_bot)
-    await invoke(cmds, cmds.goal_set, it, choice("PLATINUM"), None, None, "Bob", None)
+    await invoke(cmds, cmds.goal, it, action("set"), choice("PLATINUM"), None, None, "Bob", None)
     assert "appartient à <@43>" in it.sent[0]["content"]
     assert db.get_goal(PB, GUILD_ID) is None
 
     it = FakeInteraction(tracked_bot, manage_guild=True)
-    await invoke(cmds, cmds.goal_set, it, choice("PLATINUM"), None, None, "Bob", None)
+    await invoke(cmds, cmds.goal, it, action("set"), choice("PLATINUM"), None, None, "Bob", None)
     assert db.get_goal(PB, GUILD_ID) is not None
 
 
@@ -227,18 +283,18 @@ async def test_goal_show_et_goals(tracked_bot, cmds, db) -> None:
     db.set_goal(PA, GUILD_ID, "PLATINUM", "IV", GOLD_II_40 - 240, None, int(time.time()))
 
     it = FakeInteraction(tracked_bot)
-    await invoke(cmds, cmds.goal_show, it, None, None)
+    await invoke(cmds, cmds.goal, it, action("show"), None, None, None, None, None)
     (embed,) = embeds_of(it.sent[0])
     header, bar, state = embed.description.split("\n")
     assert (header, bar) == ("**Alice#EUW** — Gold II 40 LP → **Platinum IV**", "`▓▓▓▓▓▓░░░░` 60%")
     assert state in one_of("goal_state_on_track", wins="8 victoires")
 
     it = FakeInteraction(tracked_bot)
-    await invoke(cmds, cmds.goal_show, it, "Bob", None)
+    await invoke(cmds, cmds.goal, it, action("show"), None, None, None, "Bob", None)
     assert it.sent[0]["content"] == "❌ **Bob#EUW** n'a pas d'objectif en cours. Fixe-en un avec `/goal set`."
 
     it = FakeInteraction(tracked_bot)
-    await invoke(cmds, cmds.goals_list, it)
+    await invoke(cmds, cmds.goal, it, action("all"))
     (embed,) = embeds_of(it.sent[0])
     assert embed.title == "🎯  Objectifs du serveur"
     assert embed.description.startswith("**Alice#EUW**")
@@ -246,7 +302,7 @@ async def test_goal_show_et_goals(tracked_bot, cmds, db) -> None:
 
 async def test_goals_vide(tracked_bot, cmds) -> None:
     it = FakeInteraction(tracked_bot)
-    await invoke(cmds, cmds.goals_list, it)
+    await invoke(cmds, cmds.goal, it, action("all"))
     assert "Aucun objectif" in it.sent[0]["content"]
 
 
@@ -254,7 +310,7 @@ async def test_goal_remove(tracked_bot, cmds, db) -> None:
     db.link_discord(PA, GUILD_ID, USER_ID)
     db.set_goal(PA, GUILD_ID, "PLATINUM", "IV", GOLD_II_40, None, 0)
     it = FakeInteraction(tracked_bot)
-    await invoke(cmds, cmds.goal_remove, it, None, None)
+    await invoke(cmds, cmds.goal, it, action("remove"), None, None, None, None, None)
     assert it.sent[0]["content"].startswith("🏳️ **Alice#EUW** abandonne son objectif **Platinum IV**")
     assert db.get_goal(PA, GUILD_ID) is None
 

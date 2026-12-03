@@ -299,6 +299,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "fr": "**{player}** est déjà **{current}** : vise plus haut que {target} 😏",
         "en": "**{player}** is already **{current}**: aim higher than {target} 😏",
     },
+    "goal_rank_missing": {
+        "fr": "Précise le rang visé avec l'option `rank` (ex : `/goal action:Fixer mon objectif rank:Gold`).",
+        "en": "Give the rank you're aiming for with the `rank` option (e.g. `/goal action:Set my goal rank:Gold`).",
+    },
     "goal_bad_date": {
         "fr": "Date invalide : utilise le format JJ/MM/AAAA (ex : 31/12/2026).",
         "en": "Invalid date: use the DD/MM/YYYY format (e.g. 31/12/2026).",
@@ -353,6 +357,151 @@ MESSAGES: dict[str, dict[str, str]] = {
 # ── Variantes : plusieurs formulations, pour ne pas lire la même phrase chaque jour ──
 # Chaque variante n'utilise que des paramètres présents dans la première.
 MESSAGE_VARIANTS: dict[str, dict[str, tuple[str, ...]]] = {
+    # Réaction à /goal set, de plus en plus moqueuse avec la distance (voir goals.set_comment_key).
+    "goal_set_easy": {
+        "fr": (
+            "😏 {target} à ~{wins} ? C'est pas un objectif, c'est une formalité.",
+            "😴 ~{wins} pour {target}… tu pouvais viser un peu plus haut, non ?",
+            "🥱 {target}, c'est à deux pas. Objectif validé avant le goûter.",
+            "😌 Objectif {target} : on appelle ça s'échauffer.",
+            "🍼 ~{wins} pour {target}. On ne crie pas victoire trop tôt… mais presque.",
+        ),
+        "en": (
+            "😏 {target} in ~{wins}? That's not a goal, that's a formality.",
+            "😴 ~{wins} for {target}… you could have aimed a bit higher, right?",
+            "🥱 {target} is right there. Done before snack time.",
+            "😌 {target} as a goal: we call that a warm-up.",
+            "🍼 ~{wins} for {target}. Let's not celebrate too early… but almost.",
+        ),
+    },
+    "goal_set_reasonable": {
+        "fr": (
+            "👍 {target}, ~{wins} : objectif raisonnable, on valide.",
+            "💪 ~{wins} jusqu'à {target}. Faisable, à condition de ne pas tilter.",
+            "🎯 {target} : un vrai objectif, ni trop facile ni trop fou.",
+            "👌 Objectif propre : {target} en ~{wins}. Au boulot.",
+            "📋 {target} noté. ~{wins}, quelques soirées et c'est réglé.",
+        ),
+        "en": (
+            "👍 {target}, ~{wins}: a reasonable goal, approved.",
+            "💪 ~{wins} to {target}. Doable, as long as you don't tilt.",
+            "🎯 {target}: a real goal, not too easy, not too crazy.",
+            "👌 Clean goal: {target} in ~{wins}. Get to work.",
+            "📋 {target} noted. ~{wins}, a few evenings and it's done.",
+        ),
+    },
+    "goal_set_ambitious": {
+        "fr": (
+            "🔥 {target} ? Ambitieux. ~{wins}, faudra s'accrocher.",
+            "😤 ~{wins} pour {target}. On aime l'ambition.",
+            "🧗 {target}, ça grimpe. Prévois du café et des nerfs solides.",
+            "🚀 {target} en ligne de mire : ~{wins}. Ça va demander du sérieux.",
+            "💼 ~{wins} pour {target}. Ce n'est plus un hobby, c'est un job.",
+        ),
+        "en": (
+            "🔥 {target}? Ambitious. ~{wins}, you'll have to hang on.",
+            "😤 ~{wins} for {target}. We love ambition.",
+            "🧗 {target} is a climb. Bring coffee and steady nerves.",
+            "🚀 {target} in sight: ~{wins}. This will take some focus.",
+            "💼 ~{wins} for {target}. That's not a hobby anymore, that's a job.",
+        ),
+    },
+    "goal_set_hopeful": {
+        "fr": (
+            "🙏 {target}… ~{wins}. L'espoir fait vivre.",
+            "🌈 ~{wins} pour {target}. On a le droit de rêver.",
+            "🕯️ {target}. On allume un cierge et on y croit.",
+            "🍀 ~{wins} jusqu'à {target}. Il va falloir un peu de chance. Beaucoup, en fait.",
+            "📿 {target} ? Courage. Et prie pour tes mates.",
+        ),
+        "en": (
+            "🙏 {target}… ~{wins}. Hope keeps us alive.",
+            "🌈 ~{wins} for {target}. Dreaming is allowed.",
+            "🕯️ {target}. Let's light a candle and believe.",
+            "🍀 ~{wins} to {target}. You'll need a bit of luck. A lot, actually.",
+            "📿 {target}? Good luck. And pray for your teammates.",
+        ),
+    },
+    "goal_set_crazy": {
+        "fr": (
+            "🤯 {target} depuis là ? ~{wins}. T'as vu l'heure ?",
+            "🚑 ~{wins} pour {target}. Quelqu'un peut vérifier qu'il va bien ?",
+            "🎢 {target}… on admire le courage, on s'inquiète pour la santé mentale.",
+            "📞 ~{wins} pour {target}. On prévient ta famille qu'on ne te reverra pas ?",
+            "🧠 {target} ? Respect. Ton cerveau, par contre, on s'inquiète.",
+        ),
+        "en": (
+            "🤯 {target} from there? ~{wins}. Have you seen the time?",
+            "🚑 ~{wins} for {target}. Can someone check they're okay?",
+            "🎢 {target}… we admire the courage, we worry about the mental health.",
+            "📞 ~{wins} for {target}. Should we tell your family they won't see you again?",
+            "🧠 {target}? Respect. Your brain, though, we're worried about.",
+        ),
+    },
+    "goal_set_delusional": {
+        "fr": (
+            "🤡 De {current} à {target} ? ~{wins}. Le délire est total, on adore.",
+            "🛸 {current} → {target}. ~{wins}. Même les aliens n'y croient pas.",
+            "🎪 {target} depuis {current}… le cirque est en ville et t'es la tête d'affiche.",
+            "🦄 ~{wins} pour passer de {current} à {target}. Les licornes existent aussi, paraît-il.",
+            "🏔️ {current} → {target}, c'est l'Everest en tongs. Bonne chance (sincèrement).",
+        ),
+        "en": (
+            "🤡 From {current} to {target}? ~{wins}. Total delusion, we love it.",
+            "🛸 {current} → {target}. ~{wins}. Even aliens don't believe it.",
+            "🎪 {target} from {current}… the circus is in town and you're headlining.",
+            "🦄 ~{wins} to go from {current} to {target}. Unicorns exist too, apparently.",
+            "🏔️ {current} → {target} is Everest in flip-flops. Good luck (sincerely).",
+        ),
+    },
+    "goal_set_unranked": {
+        "fr": (
+            "❔ Pas encore classé et déjà {target} en tête ? Les placements d'abord, champion.",
+            "🎲 Objectif {target} sans rang de départ : on lance les dés.",
+            "❔ {target} depuis nulle part. On en reparle après les placements.",
+            "🫣 Unranked → {target}. On attend les placements pour savoir s'il faut rire.",
+            "🎯 {target} noté. Reste à savoir d'où tu pars…",
+        ),
+        "en": (
+            "❔ Not even ranked and already dreaming of {target}? Placements first, champ.",
+            "🎲 {target} with no starting rank: let's roll the dice.",
+            "❔ {target} from nowhere. We'll talk again after placements.",
+            "🫣 Unranked → {target}. Waiting for placements to know whether to laugh.",
+            "🎯 {target} noted. Now we just need to know where you start…",
+        ),
+    },
+    "goal_set_unranked_crazy": {
+        "fr": (
+            "🤡 Unranked et {target} en objectif ? T'es complètement fou. On adore.",
+            "🚀 Zéro rang, objectif {target}. L'audace, c'est gratuit.",
+            "🧠 Unranked → {target}… On prévient Faker ou tu t'en charges ?",
+            "🛸 {target} sans même avoir fait tes placements. Ça a le mérite d'être clair.",
+            "🎪 Unranked → {target} : le plan est simple, la réalité un peu moins.",
+        ),
+        "en": (
+            "🤡 Unranked and aiming for {target}? You're completely insane. We love it.",
+            "🚀 Zero rank, {target} goal. Audacity is free.",
+            "🧠 Unranked → {target}… Do we warn Faker or will you?",
+            "🛸 {target} without even playing placements. At least it's clear.",
+            "🎪 Unranked → {target}: the plan is simple, reality a bit less.",
+        ),
+    },
+    "goal_set_rush": {
+        "fr": (
+            "⏱️ ~{wins} en {days} j pour {target} ? Tu comptes dormir quand ?",
+            "☕ {days} j pour ~{wins}. Prévois des litres de café.",
+            "🏃 ~{wins} en {days} j : ce n'est plus un objectif, c'est un marathon.",
+            "📆 {target} en {days} j ? Faudra jouer la nuit, le jour, et pendant les repas.",
+            "🔋 ~{wins} en {days} j. Ton clavier a signé pour ça ?",
+        ),
+        "en": (
+            "⏱️ ~{wins} in {days} days for {target}? When are you planning to sleep?",
+            "☕ {days} days for ~{wins}. Stock up on coffee.",
+            "🏃 ~{wins} in {days} days: that's not a goal, that's a marathon.",
+            "📆 {target} in {days} days? You'll have to play at night, by day, and during meals.",
+            "🔋 ~{wins} in {days} days. Did your keyboard sign up for this?",
+        ),
+    },
     "goal_state_unranked": {
         "fr": (
             "❔ Pas encore classé : les placements d'abord !",
@@ -592,15 +741,16 @@ COMMAND_TEXTS_FR = {
     "Language of the bot's messages": "Langue des messages du bot",
     "Riot name of the player (e.g. Faker)": "Nom Riot du joueur (ex : Faker)",
     "Riot name of the player (empty: your linked account)": "Nom Riot du joueur (vide : ton compte lié)",
-    "Rank goals: set yours and see where you stand.": "Objectifs de rang : fixe le tien et vois où tu en es.",
-    "Set your rank goal (Solo/Duo).": "Fixer ton objectif de rang (Solo/Duo).",
-    "Show where a player stands on their goal.": "Voir où un joueur en est de son objectif.",
-    "Give up a goal.": "Abandonner un objectif.",
-    "Every goal on this server and where everyone stands.": (
-        "Tous les objectifs du serveur et où chacun en est."
+    "Rank goals: set yours and see where everyone stands.": (
+        "Objectifs de rang : fixe le tien et vois où chacun en est."
     ),
+    "What to do": "Que faire",
+    "Set my goal": "Fixer mon objectif",
+    "See a goal": "Voir un objectif",
+    "Whole server": "Tout le serveur",
+    "Give up my goal": "Abandonner mon objectif",
+    "Rank to reach (to set a goal)": "Rang à atteindre (pour fixer un objectif)",
     "rank": "rang",
-    "Rank to reach": "Rang à atteindre",
     "division": "division",
     "Division to reach (IV by default, ignored for Master)": (
         "Division à atteindre (IV par défaut, ignorée pour Master)"

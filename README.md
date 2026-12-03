@@ -46,10 +46,7 @@ Puis, sur Discord : `/setup_channel` dans le salon des alertes, et `/add Faker T
 | `/history` | `$history` | 5 dernières parties (sans pseudo : ton compte lié) |
 | `/profile` | `$profile` | Rangs, moyennes, champions favoris |
 | `/leaderboard` | `$leaderboard last week` | Classement de la semaine |
-| `/goal set` | `$goal set platinum IV 31/12` | Se fixer un objectif de rang |
-| `/goal show` | `$goal show` | Où on en est de son objectif |
-| `/goal remove` | `$goal remove` | Abandonner son objectif |
-| `/goals` | `$goals` | Tous les objectifs du serveur |
+| `/goal` | `$goal set platinum IV 31/12` | Objectifs de rang : se fixer, voir (`show`), tout le serveur (`all`), abandonner (`remove`) |
 | `/setup_channel` 🔒 | `$setup_channel` | Choisir le salon des alertes |
 | `/language` 🔒 | `$language en` | Langue du bot sur le serveur |
 | `/test_alert` 🔒 | `$test_alert Faker#T1` | Tester le rendu d'une alerte |
