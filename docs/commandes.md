@@ -120,6 +120,8 @@ $history Faker#T1     → n'importe quel joueur
 
 Une ligne par partie : résultat, champion, KDA, CS, file et durée. Bouton vers DPM.LOL.
 
+<img src="images/history.png" alt="/history" width="420">
+
 Sans pseudo, la commande prend **ton compte lié** (s'il y en a plusieurs, il faut préciser lequel). Elle marche aussi pour des joueurs non suivis, à condition de donner le tag.
 
 ### `/profile` — profil complet
@@ -132,6 +134,8 @@ $profile Faker#T1
 
 Niveau, rang Solo/Duo et Flex (LP, victoires, défaites, winrate), moyennes sur les 10 dernières parties (KDA, CS/min, dégâts) et 3 champions les plus joués. Mêmes règles que `/history` pour le pseudo.
 
+<img src="images/profile.png" alt="/profile" width="520">
+
 ### `/leaderboard` — classement de la semaine
 
 ```
@@ -143,6 +147,8 @@ $leaderboard 1                  → pareil
 ```
 
 Deux classements : le plus de parties jouées, et le plus de victoires (à égalité, le meilleur winrate). Détails dans [fonctionnement.md](fonctionnement.md#classement-de-la-semaine).
+
+<img src="images/leaderboard.png" alt="/leaderboard" width="520">
 
 ## Objectifs de rang
 
@@ -191,6 +197,8 @@ $goals
 ```
 
 Les objectifs en cours sur le serveur, avec la progression de chacun.
+
+<img src="images/goals.png" alt="/goals" width="460">
 
 ## Administration (gestionnaires)
 

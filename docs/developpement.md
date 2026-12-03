@@ -46,8 +46,19 @@ embeds/               rendu Discord
   utils.py            couleurs, noms des files, session HTTP, version Data Dragon
 .github/workflows/    CI et déploiement
 .github/scripts/      annonce des mises à jour dans #github
+tools/apercus.py      captures des messages pour la doc (docs/images/)
 tests/                tests pytest
 ```
+
+## Captures de la doc
+
+Les images de `docs/images/` sont générées par le vrai code de rendu du bot, avec des joueurs fictifs, puis capturées avec Firefox en mode headless :
+
+```bash
+python -m tools.apercus   # depuis la racine du dépôt ; Firefox et un accès réseau (icônes Data Dragon) requis
+```
+
+Relance-le quand l'affichage d'un message change, et commite les images.
 
 ## Ajouter une commande
 
