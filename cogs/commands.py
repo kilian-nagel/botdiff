@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -12,12 +13,26 @@ from discord.app_commands import locale_str as _
 from discord.ext import commands
 
 from database import TrackedPlayer
+from embeds.goals import build_goals_embed
 from embeds.leaderboard import build_leaderboard_embed
 from embeds.match import build_match_embed
 from embeds.utils import COLOR_INFO
-from i18n import LANGUAGES, t
+from goals import (
+    DIVISIONS,
+    GOAL_TIERS,
+    Goal,
+    Progress,
+    evaluate,
+    parse_deadline,
+    player_rank,
+    rank_label,
+    target_label,
+    total_lp,
+)
+from i18n import LANGUAGES, format_day, t
 from leaderboard import TIMEZONE, Week
 from models import PlayerRef
+from ranks import APEX_TIERS, Rank, find_solo_queue
 from services import (
     UserFacingError,
     load_history,
@@ -279,6 +294,174 @@ class CommandsCog(commands.Cog):
         )
         await interaction.followup.send(embeds=embeds, files=files, view=view)
 
+    # ── Objectifs de rang ───────────────────────────────────
+    goal = app_commands.Group(
+        name="goal", description=_("Rank goals: set yours and see where you stand."), guild_only=True
+    )
+
+    @goal.command(name="set", description=_("Set your rank goal (Solo/Duo)."))
+    @app_commands.rename(rang=_("rank"), division=_("division"), date_limite=_("deadline"))
+    @app_commands.describe(
+        rang=_("Rank to reach"),
+        division=_("Division to reach (IV by default, ignored for Master)"),
+        date_limite=_("Optional deadline, DD/MM/YYYY (e.g. 31/12/2026)"),
+        riot_id=RIOT_ID_OR_SELF_DESC,
+        tag=TAG_OPTIONAL_DESC,
+    )
+    @app_commands.choices(
+        rang=[app_commands.Choice(name=_(tier.title()), value=tier) for tier in GOAL_TIERS],
+        division=[app_commands.Choice(name=_(d), value=d) for d in DIVISIONS],
+    )
+    async def goal_set(
+        self,
+        interaction: discord.Interaction,
+        rang: app_commands.Choice[str],
+        division: app_commands.Choice[str] | None = None,
+        date_limite: str | None = None,
+        riot_id: str | None = None,
+        tag: str | None = None,
+    ) -> None:
+        assert interaction.guild_id is not None
+        lang = self.lang(interaction)
+        player = self._goal_account(interaction, riot_id, tag)
+        today = datetime.now(TIMEZONE).date()
+        deadline = None
+        if date_limite:
+            try:
+                deadline = parse_deadline(date_limite, today)
+            except ValueError:
+                raise UserFacingError("goal_bad_date") from None
+            if deadline < today:
+                raise UserFacingError("goal_past_date")
+        target_division = "I" if rang.value in APEX_TIERS else (division.value if division else "IV")
+        target = target_label(rang.value, target_division)
+
+        await interaction.response.defer(thinking=True)
+        entries = await self.bot.riot.get_league_entries_by_puuid(self.bot.platform, player.puuid)
+        solo = find_solo_queue(entries)
+        current = Rank(solo["tier"], solo["rank"], solo.get("leaguePoints")) if solo else None
+        if current is not None:
+            self.bot.db.update_rank(
+                player.puuid, interaction.guild_id, current.tier, current.division, current.lp
+            )
+        current_lp = total_lp(current)
+        target_lp = total_lp(Rank(rang.value, target_division, 0))
+        if (
+            current is not None
+            and current_lp is not None
+            and target_lp is not None
+            and current_lp >= target_lp
+        ):
+            raise UserFacingError(
+                "goal_already_there", player=player.ref.display, current=rank_label(current), target=target
+            )
+
+        self.bot.db.set_goal(
+            player.puuid,
+            interaction.guild_id,
+            rang.value,
+            target_division,
+            current_lp,
+            deadline.isoformat() if deadline else None,
+            int(time.time()),
+        )
+        await interaction.followup.send(
+            t(
+                lang,
+                "goal_set",
+                player=player.ref.display,
+                target=target,
+                deadline=t(lang, "goal_set_deadline", date=format_day(lang, deadline)) if deadline else "",
+                start=rank_label(current) if current else t(lang, "unranked"),
+            )
+        )
+
+    @goal.command(name="show", description=_("Show where a player stands on their goal."))
+    @app_commands.describe(riot_id=RIOT_ID_OR_SELF_DESC, tag=TAG_OPTIONAL_DESC)
+    async def goal_show(
+        self, interaction: discord.Interaction, riot_id: str | None = None, tag: str | None = None
+    ) -> None:
+        assert interaction.guild_id is not None
+        lang = self.lang(interaction)
+        if riot_id:
+            players = [self._tracked_player(interaction.guild_id, riot_id, tag)]
+        else:
+            players = self.bot.db.players_linked_to(interaction.guild_id, interaction.user.id)
+            if not players:
+                raise UserFacingError("goal_need_link")
+        entries = self._goal_progress(interaction.guild_id, players)
+        if not entries:
+            if riot_id:
+                raise UserFacingError("goal_none", player=players[0].ref.display)
+            raise UserFacingError("goal_none_self")
+        await interaction.response.send_message(embed=build_goals_embed(entries, None, lang))
+
+    @goal.command(name="remove", description=_("Give up a goal."))
+    @app_commands.describe(riot_id=RIOT_ID_OR_SELF_DESC, tag=TAG_OPTIONAL_DESC)
+    async def goal_remove(
+        self, interaction: discord.Interaction, riot_id: str | None = None, tag: str | None = None
+    ) -> None:
+        assert interaction.guild_id is not None
+        player = self._goal_account(interaction, riot_id, tag)
+        row = self.bot.db.get_goal(player.puuid, interaction.guild_id)
+        if row is None:
+            raise UserFacingError("goal_none", player=player.ref.display)
+        goal = Goal.from_row(row)
+        self.bot.db.delete_goal(player.puuid, interaction.guild_id)
+        await interaction.response.send_message(
+            t(
+                self.lang(interaction),
+                "goal_removed",
+                player=player.ref.display,
+                target=target_label(goal.target_tier, goal.target_division),
+            )
+        )
+
+    @app_commands.guild_only()
+    @app_commands.command(name="goals", description=_("Every goal on this server and where everyone stands."))
+    async def goals_list(self, interaction: discord.Interaction) -> None:
+        assert interaction.guild_id is not None
+        lang = self.lang(interaction)
+        entries = self._goal_progress(interaction.guild_id, self.bot.db.list_players(interaction.guild_id))
+        if not entries:
+            await interaction.response.send_message(t(lang, "goals_empty"))
+            return
+        await interaction.response.send_message(
+            embed=build_goals_embed(entries, t(lang, "goals_title"), lang)
+        )
+
+    def _goal_progress(
+        self, guild_id: int, players: list[TrackedPlayer]
+    ) -> list[tuple[TrackedPlayer, Progress]]:
+        now = datetime.now(TIMEZONE)
+        entries = []
+        for player in players:
+            row = self.bot.db.get_goal(player.puuid, guild_id)
+            if row is not None:
+                entries.append((player, evaluate(Goal.from_row(row), player_rank(player), now)))
+        return entries
+
+    def _goal_account(
+        self, interaction: discord.Interaction, riot_id: str | None, tag: str | None
+    ) -> TrackedPlayer:
+        """Compte dont on modifie l'objectif : il doit être lié, à soi (ou « Gérer le serveur »)."""
+        assert interaction.guild_id is not None
+        if not riot_id:
+            accounts = self.bot.db.players_linked_to(interaction.guild_id, interaction.user.id)
+            if not accounts:
+                raise UserFacingError("goal_need_link")
+            if len(accounts) > 1:
+                raise UserFacingError(
+                    "several_linked_accounts", players=", ".join(f"**{p.ref.display}**" for p in accounts)
+                )
+            return accounts[0]
+        player = self._tracked_player(interaction.guild_id, riot_id, tag)
+        if player.discord_id is None:
+            raise UserFacingError("goal_account_not_linked", player=player.ref.display)
+        if player.discord_id != interaction.user.id and not _can_manage_guild(interaction):
+            raise UserFacingError("goal_forbidden", player=player.ref.display, member=player.discord_id)
+        return player
+
     def _own_or_tracked_tag(
         self, interaction: discord.Interaction, riot_id: str | None, tag: str | None
     ) -> tuple[PlayerRef | None, str | None]:
@@ -323,6 +506,9 @@ class CommandsCog(commands.Cog):
     @unlink.autocomplete("riot_id")
     @history.autocomplete("riot_id")
     @profile.autocomplete("riot_id")
+    @goal_set.autocomplete("riot_id")
+    @goal_show.autocomplete("riot_id")
+    @goal_remove.autocomplete("riot_id")
     async def _riot_id_autocomplete(
         self, interaction: discord.Interaction, current: str
     ) -> list[app_commands.Choice[str]]:
@@ -338,6 +524,9 @@ class CommandsCog(commands.Cog):
     @unlink.autocomplete("tag")
     @history.autocomplete("tag")
     @profile.autocomplete("tag")
+    @goal_set.autocomplete("tag")
+    @goal_show.autocomplete("tag")
+    @goal_remove.autocomplete("tag")
     async def _tag_autocomplete(
         self, interaction: discord.Interaction, current: str
     ) -> list[app_commands.Choice[str]]:
