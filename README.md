@@ -59,17 +59,24 @@ Secrets à créer dans l'environnement GitHub `production` (Settings → Environ
 | Commande                      | Description                                                    |
 | ----------------------------- | -------------------------------------------------------------- |
 | `/setup_channel`              | Utilise le salon courant pour les alertes                      |
-| `/add <riot_id> <tag>`        | Ajoute un joueur à suivre                                      |
+| `/language <langue>`          | Langue des messages du bot sur le serveur (français, anglais)  |
+| `/add <riot_id> <tag> [membre]` | Ajoute un joueur à suivre, et le lie à un membre Discord     |
 | `/remove <riot_id> [tag]`     | Retire un joueur                                               |
-| `/list`                       | Liste les joueurs suivis sur le serveur                        |
+| `/link <riot_id> [tag] [membre]` | Lie un joueur suivi à un membre Discord (par défaut, soi) |
+| `/unlink <riot_id> [tag]`     | Retire la liaison                                              |
+| `/list`                       | Liste les joueurs suivis et leur membre Discord                |
 | `/profile <riot_id> [tag]`    | Rangs, moyennes sur les 10 dernières parties, champions joués  |
 | `/history <riot_id> [tag]`    | 5 dernières parties                                            |
 | `/leaderboard [semaine]`      | Classement de la semaine : parties jouées et victoires         |
 | `/test_alert <riot_id> <tag>` | Envoie l'alerte de la dernière partie, pour tester le rendu    |
 
-Pendant la saisie, `/remove`, `/history` et `/profile` proposent les joueurs suivis sur le serveur. Le tag est facultatif pour un joueur suivi : il est retrouvé à partir du pseudo, sauf si plusieurs joueurs suivis portent le même. `/history` et `/profile` acceptent aussi n'importe quel autre Riot ID (avec son tag).
+Pendant la saisie, `/remove`, `/link`, `/unlink`, `/history` et `/profile` proposent les joueurs suivis sur le serveur. Le tag est facultatif pour un joueur suivi : il est retrouvé à partir du pseudo, sauf si plusieurs joueurs suivis portent le même. `/history` et `/profile` acceptent aussi n'importe quel autre Riot ID (avec son tag).
 
-`/setup_channel` et `/test_alert` sont réservées par défaut aux membres qui ont la permission « Gérer le serveur ». Les permissions de chaque commande se changent dans Paramètres du serveur > Intégrations.
+Chacun peut lier un compte à soi-même. Lier un compte à quelqu'un d'autre, ou reprendre un compte déjà lié à un autre membre, demande la permission « Gérer le serveur ». Un membre peut avoir plusieurs comptes ; un compte n'est lié qu'à un membre par serveur. Les messages du bot citent les membres sans les notifier.
+
+Les messages du bot sont en français par défaut ; `/language` les passe en anglais pour tout le serveur. Les descriptions des commandes suivent la langue du client Discord de chacun (français, sinon anglais).
+
+`/setup_channel`, `/language` et `/test_alert` sont réservées par défaut aux membres qui ont la permission « Gérer le serveur ». Les permissions de chaque commande se changent dans Paramètres du serveur > Intégrations.
 
 ## Fonctionnement
 

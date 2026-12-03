@@ -302,3 +302,11 @@ async def test_recap_avec_awards(tracked_bot, tracking, db, channel) -> None:
     assert leaderboard.title == "📅  Classement de la semaine dernière"
     assert awards.description.split("\n")[0] == "📈 **Plus gros grimpeur** : **Alice#EUW** (+60 LP)"
     assert "🔁 **Champion le plus spammé** : **Alice#EUW** (3 parties sur Ahri)" in awards.description
+
+
+def test_awards_en_anglais() -> None:
+    games = [game("Alice", "M1", False, d=6), game("Alice", "M2", False, d=4)]
+    assert compute_awards(games, "en") == ["💀 **Most deaths**: **Alice#EUW** (10 deaths in 2 games)"]
+    embed = build_awards_embed(compute_awards(games, "en"), "en")
+    assert embed.title == "🏅  Awards of the week"
+    assert embed.footer.text == "Averages from 3 games, duos from 2 games together"

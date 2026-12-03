@@ -58,7 +58,7 @@ def test_migration_ancienne_base(tmp_path) -> None:
     assert player.last_match_id == "EUW1_1"
     assert player.streak == 0
     assert player.solo_tier is None
-    assert database.schema_version == 5
+    assert database.schema_version == 7
     database.close()
 
 
@@ -86,7 +86,7 @@ def test_reouverture_ne_rejoue_pas_les_migrations(tmp_path) -> None:
     path = tmp_path / "db.db"
     Database(path).close()
     database = Database(path)
-    assert database.schema_version == 5
+    assert database.schema_version == 7
     database.close()
 
 

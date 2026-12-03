@@ -31,6 +31,7 @@ from riot_api import RiotAPI, RiotAPIError  # noqa: E402
 
 PA, PB = "puuid-A", "puuid-B"
 GUILD_ID, GUILD_2, CHANNEL_ID, CHANNEL_2 = 1, 2, 10, 20
+USER_ID, OTHER_USER_ID = 42, 43
 
 
 # ── Données de match (format brut de l'API Riot) ───────────
@@ -163,12 +164,20 @@ class FakeChannel:
 
 
 class FakeInteraction:
-    def __init__(self, client: Any, guild_id: int | None = GUILD_ID, **namespace: Any) -> None:
+    def __init__(
+        self,
+        client: Any,
+        guild_id: int | None = GUILD_ID,
+        user_id: int = USER_ID,
+        manage_guild: bool = False,
+        **namespace: Any,
+    ) -> None:
         self.client = client
         self.guild_id = guild_id
         self.guild = types.SimpleNamespace(id=guild_id) if guild_id is not None else None
         self.channel_id = CHANNEL_ID
-        self.user = types.SimpleNamespace(mention="<@42>")
+        self.user = types.SimpleNamespace(id=user_id, mention=f"<@{user_id}>")
+        self.permissions = types.SimpleNamespace(manage_guild=manage_guild)
         self.command = None
         self.namespace = types.SimpleNamespace(**namespace)
         self.deferred = False

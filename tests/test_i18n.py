@@ -1,0 +1,92 @@
+"""Langue des messages par serveur (/language) et traduction des commandes slash."""
+
+from __future__ import annotations
+
+import string
+
+from discord import app_commands
+
+from bot import EXTENSIONS
+from i18n import COMMAND_TEXTS_FR, LANGUAGES, MESSAGES, CommandTranslator
+
+from .conftest import GUILD_ID, PB, FakeInteraction, button_labels, embeds_of, invoke
+
+
+def _fields(text: str) -> set[str]:
+    return {name for _, name, _, _ in string.Formatter().parse(text) if name}
+
+
+def test_chaque_message_existe_dans_toutes_les_langues() -> None:
+    for key, texts in MESSAGES.items():
+        assert set(texts) == set(LANGUAGES), key
+        # Mêmes paramètres dans chaque langue, sinon .format() planterait dans l'une d'elles.
+        assert len({frozenset(_fields(text)) for text in texts.values()}) == 1, key
+
+
+def test_langue_par_defaut_et_par_serveur(db) -> None:
+    assert db.get_language(GUILD_ID) == "fr"
+    assert db.get_language(None) == "fr"
+    db.set_language(GUILD_ID, "en")
+    assert db.get_language(GUILD_ID) == "en"
+    assert db.get_language(GUILD_ID + 1) == "fr"
+
+
+async def test_commande_language(tracked_bot, cmds, db) -> None:
+    it = FakeInteraction(tracked_bot)
+    await invoke(cmds, cmds.language, it, app_commands.Choice(name="English", value="en"))
+    assert it.sent[0]["content"] == "🌐 The bot now speaks English."
+    assert db.get_language(GUILD_ID) == "en"
+
+    it = FakeInteraction(tracked_bot)
+    await invoke(cmds, cmds.list_players, it)
+    assert embeds_of(it.sent[0])[0].title == "📋  Tracked players"
+
+    it = FakeInteraction(tracked_bot)
+    await invoke(cmds, cmds.history, it, "Nobody")
+    assert it.sent[0]["content"] == "❌ **Nobody** is not tracked on this server: please give their tag."
+
+
+async def test_alertes_en_anglais(tracked_bot, tracking, riot, db, channel) -> None:
+    db.set_language(GUILD_ID, "en")
+    await tracking.run_cycle()
+    db.update_streak(PB, GUILD_ID, -3)
+    riot.match_ids[PB] = ["EUW1_300", "EUW1_100"]
+
+    await tracking.run_cycle()
+
+    alert, tilt = channel.sent
+    assert alert["content"] == "🎮 **Bob#EUW** just finished a game!"
+    assert "Defeat" in embeds_of(alert)[0].description
+    assert button_labels(alert["view"])[:2] == ["Profile", "Details"]
+    assert tilt["content"].startswith("🚨 **Tilt alert**: **Bob#EUW** has lost 4 games in a row")
+
+
+async def test_commandes_traduites_en_francais(bot) -> None:
+    """Descriptions, paramètres et choix : en anglais, avec une traduction française."""
+    translator = CommandTranslator()
+    for ext in EXTENSIONS:
+        await bot.load_extension(ext)
+    try:
+        missing = []
+        for command in bot.tree.get_commands():
+            payload = await command.get_translated_payload(bot.tree, translator)
+            if "fr" not in payload.get("description_localizations", {}):
+                missing.append(f"/{command.name}")
+            for option in payload.get("options", []):
+                if "fr" not in option.get("description_localizations", {}):
+                    missing.append(f"/{command.name} {option['name']}")
+                for choice in option.get("choices", []):
+                    if choice["name"] not in LANGUAGES.values() and "fr" not in choice.get(
+                        "name_localizations", {}
+                    ):
+                        missing.append(f"/{command.name} {option['name']}={choice['name']}")
+        assert missing == []
+
+        leaderboard = await bot.tree.get_command("leaderboard").get_translated_payload(bot.tree, translator)
+        (week,) = leaderboard["options"]
+        assert week["name"] == "week" and week["name_localizations"] == {"fr": "semaine"}
+        assert set(leaderboard["description_localizations"]) == {"fr"}
+    finally:
+        for ext in EXTENSIONS:
+            await bot.unload_extension(ext)
+    assert COMMAND_TEXTS_FR["Track a LoL player."] == "Ajouter un joueur LoL à la surveillance."

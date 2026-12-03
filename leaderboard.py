@@ -10,6 +10,7 @@ from itertools import combinations
 from zoneinfo import ZoneInfo
 
 from database import PlayedGame, PlayerResults
+from i18n import DEFAULT_LANGUAGE, t
 from models import Match
 
 # Fuseau des semaines (lundi 0 h → lundi suivant 0 h) et de l'heure du récap.
@@ -123,7 +124,7 @@ def _duo_records(games: list[PlayedGame]) -> list[tuple[str, int, int]]:
     )
 
 
-def compute_awards(games: list[PlayedGame]) -> list[str]:
+def compute_awards(games: list[PlayedGame], lang: str = DEFAULT_LANGUAGE) -> list[str]:
     """Lignes des awards de la semaine ; une catégorie sans candidat est omise."""
     lines: list[str] = []
     players = _player_weeks(games)
@@ -132,35 +133,35 @@ def compute_awards(games: list[PlayedGame]) -> list[str]:
     if lp_moves:
         lp, name = max(lp_moves, key=lambda m: m[0])
         if lp > 0:
-            lines.append(f"📈 **Plus gros grimpeur** : {name} ({_signed_lp(lp)})")
+            lines.append(t(lang, "award_climber", name=name, lp=_signed_lp(lp)))
         lp, name = min(lp_moves, key=lambda m: m[0])
         if lp < 0:
-            lines.append(f"📉 **Plus grosse chute** : {name} ({_signed_lp(lp)})")
+            lines.append(t(lang, "award_faller", name=name, lp=_signed_lp(lp)))
 
     duos = _duo_records(games)
     best_duo = max((d for d in duos if d[1]), key=lambda d: (d[1], d[1] / (d[1] + d[2])), default=None)
     if best_duo:
-        lines.append(f"🤝 **Meilleur duo** : {best_duo[0]} ({best_duo[1]}V / {best_duo[2]}D ensemble)")
+        lines.append(t(lang, "award_best_duo", names=best_duo[0], wins=best_duo[1], losses=best_duo[2]))
     cursed = [d for d in duos if d[2] > d[1] and d != best_duo]
     if cursed:
         duo = max(cursed, key=lambda d: (d[2], d[2] / (d[1] + d[2])))
-        lines.append(f"💔 **Duo maudit** : {duo[0]} ({duo[1]}V / {duo[2]}D ensemble)")
+        lines.append(t(lang, "award_cursed_duo", names=duo[0], wins=duo[1], losses=duo[2]))
 
     regulars = [p for p in players if p.games >= MIN_GAMES_AVERAGE]
     if regulars:
         p = max(regulars, key=lambda p: p.kda)
-        lines.append(f"🎯 **Meilleur KDA** : {p.name} ({p.kda:.2f} KDA sur {p.games} parties)")
+        lines.append(t(lang, "award_kda", name=p.name, kda=p.kda, games=p.games))
     feeders = [p for p in players if p.deaths]
     if feeders:
         p = max(feeders, key=lambda p: p.deaths)
-        lines.append(f"💀 **Le plus de morts** : {p.name} ({p.deaths} morts en {p.games} parties)")
+        lines.append(t(lang, "award_deaths", name=p.name, deaths=p.deaths, games=p.games))
     if regulars:
         p = min(regulars, key=lambda p: p.vision / p.games)
-        lines.append(f"🙈 **Pire vision** : {p.name} ({p.vision / p.games:.1f} de vision par partie)")
+        lines.append(t(lang, "award_vision", name=p.name, vision=p.vision / p.games))
 
     spams = [(p, *p.champions.most_common(1)[0]) for p in players if p.champions]
     spams = [spam for spam in spams if spam[2] >= MIN_GAMES_CHAMPION]
     if spams:
         p, champion, count = max(spams, key=lambda s: s[2])
-        lines.append(f"🔁 **Champion le plus spammé** : {p.name} ({count} parties sur {champion})")
+        lines.append(t(lang, "award_spam", name=p.name, games=count, champion=champion))
     return lines

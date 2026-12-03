@@ -18,6 +18,7 @@ from discord.ext import commands, tasks
 from database import GameStats, TrackedPlayer
 from embeds.leaderboard import build_week_embeds
 from embeds.match import build_match_embed
+from i18n import DEFAULT_LANGUAGE, t
 from leaderboard import TIMEZONE, Week, counts_for_leaderboard
 from models import Match, match_sort_key
 from ranks import Rank, RankChange, detect_rank_change, find_solo_queue, lp_delta, lp_line
@@ -120,8 +121,9 @@ class TrackingCog(commands.Cog):
             channel = self.bot.get_channel(channel_id)
             if not results or channel is None:
                 continue
+            lang = self.bot.db.get_language(guild_id)
             games = self.bot.db.games_between(guild_id, week.start, week.end)
-            embeds = build_week_embeds(results, games, week, "📅  Classement de la semaine dernière")
+            embeds = build_week_embeds(results, games, week, t(lang, "leaderboard_last"), lang)
             try:
                 await channel.send(embeds=embeds)
             except discord.HTTPException as exc:
@@ -157,6 +159,7 @@ class TrackingCog(commands.Cog):
     async def _process_guild(
         self, guild_id: int, players: list[TrackedPlayer], channel: Any, cache: CycleCache
     ) -> None:
+        lang = self.bot.db.get_language(guild_id)
         # 1. Nouveaux matchs de chaque joueur (un même match peut concerner plusieurs joueurs).
         new_matches: dict[str, list[TrackedPlayer]] = defaultdict(list)
         for player in players:
@@ -196,7 +199,7 @@ class TrackingCog(commands.Cog):
                 if last_ranked.get(player.puuid) == match.match_id:
                     lp_lines[player.puuid], lp_deltas[player.puuid] = await self._lp_change(player, cache)
             try:
-                await self._send_match_alert(match, match_players, channel, lp_lines, lp_deltas)
+                await self._send_match_alert(match, match_players, channel, lp_lines, lp_deltas, lang)
             except Exception:
                 logger.exception("Erreur inattendue pour le match %s", match.match_id)
                 continue
@@ -206,7 +209,7 @@ class TrackingCog(commands.Cog):
         # 4. Le rang Solo/Duo ne peut changer qu'après une partie classée Solo/Duo.
         for player in played_ranked.values():
             try:
-                await self._check_rank(player, channel, cache)
+                await self._check_rank(player, channel, cache, lang)
             except RiotAPIError as exc:
                 logger.error("Erreur récupération rang pour %s : %s", player.ref.display, exc)
             except Exception:
@@ -255,6 +258,7 @@ class TrackingCog(commands.Cog):
         channel: Any,
         lp_lines: dict[str, str] | None = None,
         lp_deltas: dict[str, int | None] | None = None,
+        lang: str = DEFAULT_LANGUAGE,
     ) -> None:
         lp_deltas = lp_deltas or {}
         tilted: list[TrackedPlayer] = []
@@ -289,12 +293,12 @@ class TrackingCog(commands.Cog):
 
         refs = [p.ref for p in players]
         embeds, files, view = await build_match_embed(
-            match, refs, streaks={p.puuid: p.streak for p in players}, lp_lines=lp_lines
+            match, refs, streaks={p.puuid: p.streak for p in players}, lp_lines=lp_lines, lang=lang
         )
         names = ", ".join(f"**{r.display}**" for r in refs)
         try:
             await channel.send(
-                content=f"🎮 {names} vient de terminer une partie !",
+                content=t(lang, "game_finished", names=names),
                 embeds=embeds,
                 files=files,
                 view=view,
@@ -306,11 +310,13 @@ class TrackingCog(commands.Cog):
 
         for player in tilted:
             try:
-                await channel.send(tilt_message(player))
+                await channel.send(tilt_message(player, lang))
             except discord.HTTPException as exc:
                 logger.error("Impossible d'envoyer l'alerte tilt : %s", exc)
 
-    async def _check_rank(self, player: TrackedPlayer, channel: Any, cache: CycleCache) -> None:
+    async def _check_rank(
+        self, player: TrackedPlayer, channel: Any, cache: CycleCache, lang: str = DEFAULT_LANGUAGE
+    ) -> None:
         new = await cache.solo_rank(player.puuid)
         if new is None:
             return
@@ -318,19 +324,19 @@ class TrackingCog(commands.Cog):
 
         change = detect_rank_change(player.ref, old, new)
         if change is not None:
-            await self._send_rank_change(change, channel)
+            await self._send_rank_change(change, channel, lang)
 
         if old != new:
             self.bot.db.update_rank(player.puuid, player.guild_id, new.tier, new.division, new.lp)
             player.solo_tier, player.solo_rank, player.solo_lp = new.tier, new.division, new.lp
 
-    async def _send_rank_change(self, change: RankChange, channel: Any) -> None:
+    async def _send_rank_change(self, change: RankChange, channel: Any, lang: str = DEFAULT_LANGUAGE) -> None:
         banner = change.banner()
         try:
             if banner is None:
-                await channel.send(change.message())
+                await channel.send(change.message(lang))
             else:
-                embed = discord.Embed(description=change.message(), color=RANK_BANNER_COLOR)
+                embed = discord.Embed(description=change.message(lang), color=RANK_BANNER_COLOR)
                 embed.set_image(url="attachment://rank_change.png")
                 await channel.send(embed=embed, file=discord.File(banner, filename="rank_change.png"))
         except discord.HTTPException as exc:
@@ -343,11 +349,8 @@ def _stored_rank(player: TrackedPlayer) -> Rank | None:
     return Rank(player.solo_tier, player.solo_rank, player.solo_lp)
 
 
-def tilt_message(player: TrackedPlayer) -> str:
-    return (
-        f"🚨 **Alerte tilt** : **{player.ref.display}** enchaîne {TILT_STREAK} défaites d'affilée, "
-        "quelqu'un lui prend son clavier ⌨️🔥"
-    )
+def tilt_message(player: TrackedPlayer, lang: str = DEFAULT_LANGUAGE) -> str:
+    return t(lang, "tilt", player=player.ref.display, count=TILT_STREAK)
 
 
 async def setup(bot: BotDiff) -> None:

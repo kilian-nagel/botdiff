@@ -6,6 +6,7 @@ import asyncio
 
 import discord
 
+from i18n import DEFAULT_LANGUAGE, t
 from models import Match, PlayerRef
 
 from .cards import build_game_card
@@ -17,6 +18,7 @@ async def build_match_embed(
     players: list[PlayerRef],
     streaks: dict[str, int] | None = None,
     lp_lines: dict[str, str] | None = None,
+    lang: str = DEFAULT_LANGUAGE,
 ) -> tuple[list[discord.Embed], list[discord.File], discord.ui.View]:
     """Une carte par joueur suivi présent dans la partie, plus les boutons."""
     from .views import MatchDetailsView
@@ -34,13 +36,14 @@ async def build_match_embed(
                 f"match_{i}.png",
                 streak=streaks.get(pl.puuid, 0),
                 lp_line=lp_lines.get(pl.puuid, ""),
+                lang=lang,
             )
             for i, (pl, part) in enumerate(present)
         )
     )
     embeds = [embed for embed, _ in cards]
     files = [file for _, file in cards if file is not None]
-    return embeds, files, MatchDetailsView(match.match_id, players)
+    return embeds, files, MatchDetailsView(match.match_id, players, lang)
 
 
 def _format_damage(damage: int) -> str:
@@ -49,7 +52,9 @@ def _format_damage(damage: int) -> str:
     return f"{damage / 1000:.1f}k".replace(".0k", "k")
 
 
-def build_team_details_embed(match: Match, tracked_puuids: set[str]) -> discord.Embed:
+def build_team_details_embed(
+    match: Match, tracked_puuids: set[str], lang: str = DEFAULT_LANGUAGE
+) -> discord.Embed:
     """Tableau KDA / dégâts des 10 joueurs ; les joueurs suivis sont en gras."""
     max_damage = max((p.damage for p in match.participants), default=0)
     lines = ["◽ `CHAMP   ` `   KDA   ` `  DMG  `"]
@@ -68,4 +73,4 @@ def build_team_details_embed(match: Match, tracked_puuids: set[str]) -> discord.
                 champ, kda, dmg = f"**{champ}**", f"**{kda}**", f"**{dmg}**"
             lines.append(f"{conf['icon']} {champ} {kda} {bar} {dmg}")
 
-    return discord.Embed(title="📊 Détails des Équipes", color=COLOR_NEUTRAL, description="\n".join(lines))
+    return discord.Embed(title=t(lang, "team_details"), color=COLOR_NEUTRAL, description="\n".join(lines))
