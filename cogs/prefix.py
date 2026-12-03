@@ -25,7 +25,7 @@ from i18n import COMMAND_TEXTS_FR, t
 if TYPE_CHECKING:
     from bot import BotDiff
 
-from audit import RECEIVED, command_name, log_command  # noqa: E402
+from audit import RECEIVED, command_name, log_command, start_phases  # noqa: E402
 
 logger = logging.getLogger("botdiff.prefix")
 
@@ -258,6 +258,7 @@ class PrefixCog(commands.Cog):
         cog = command.binding
         started = time.monotonic()
         interaction.extras[RECEIVED] = started  # mesure aussi la durée des commandes en erreur
+        start_phases(interaction)
         try:
             await command.callback(cog, interaction, **kwargs)  # type: ignore[arg-type]
             log_command(interaction, command_name(command), source="prefix", started=started, options=kwargs)

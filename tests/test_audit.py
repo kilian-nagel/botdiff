@@ -10,7 +10,7 @@ import pytest
 
 from audit import command_options, log_command, log_event
 
-from .conftest import FakeInteraction, invoke
+from .conftest import FakeInteraction, invoke  # noqa: F401
 from .test_prefix import prefix, send  # noqa: F401  (fixture réutilisée)
 
 
@@ -88,3 +88,35 @@ async def test_prefix_mesure_le_traitement_meme_en_erreur(caplog, prefix) -> Non
     await send(prefix, "$history Nobody")
     (err,) = records(caplog)
     assert err["status"] == "user_error" and err["bot_ms"] is not None and err["discord_ms"] is None
+
+
+async def test_detail_par_etape_d_un_profil(caplog, tracked_bot, cmds) -> None:
+    from audit import mark_received
+
+    caplog.set_level(logging.INFO, "botdiff.audit")
+    it = FakeInteraction(tracked_bot)
+    it.extras = {}
+    mark_received(it)
+    await invoke(cmds, cmds.profile, it, "Alice", None)
+    log_command(it, "profile", source="slash")
+    (cmd,) = records(caplog)
+    phases = cmd["phases"]
+    assert "build_ms" in phases and "send_ms" in phases  # le faux client Riot ne passe pas par HTTP
+    assert not any(k.startswith("_") for k in phases)  # compteurs internes non publiés
+
+
+async def test_requetes_paralleles_comptees_une_fois() -> None:
+    import asyncio
+
+    from audit import _phases, waiting
+
+    phases: dict = {}
+    _phases.set(phases)
+
+    async def call():
+        with waiting("riot"):
+            await asyncio.sleep(0.05)
+
+    await asyncio.gather(*(call() for _ in range(5)))
+    assert phases["riot_calls"] == 5
+    assert 40 <= phases["riot_ms"] < 150  # durée réelle, pas 5 × 50 ms

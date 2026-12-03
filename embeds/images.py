@@ -14,6 +14,8 @@ from typing import TYPE_CHECKING
 
 from PIL import Image, ImageDraw, ImageFont
 
+import audit
+
 from . import utils
 from .utils import (
     DDRAGON_CHAMPION_ICON,
@@ -65,11 +67,12 @@ async def download_image(url: str) -> Image.Image | None:
         _image_cache.move_to_end(url)
         return cached
     try:
-        async with utils.get_session().get(url) as resp:
-            if resp.status != 200:
-                logger.warning("Image introuvable (%s) : %s", resp.status, url)
-                return None
-            data = await resp.read()
+        with audit.waiting("ddragon"):
+            async with utils.get_session().get(url) as resp:
+                if resp.status != 200:
+                    logger.warning("Image introuvable (%s) : %s", resp.status, url)
+                    return None
+                data = await resp.read()
         img = Image.open(io.BytesIO(data)).convert("RGBA")
     except Exception as exc:
         logger.warning("Impossible de télécharger l'image %s : %s", url, exc)
