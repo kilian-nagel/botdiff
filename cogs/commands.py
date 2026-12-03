@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import time
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -20,16 +21,19 @@ from embeds.utils import COLOR_INFO
 from goals import (
     DIVISIONS,
     GOAL_TIERS,
+    LP_PER_WIN,
     Goal,
     Progress,
     evaluate,
     parse_deadline,
     player_rank,
     rank_label,
+    rotation,
+    set_comment_key,
     target_label,
     total_lp,
 )
-from i18n import LANGUAGES, format_day, t
+from i18n import LANGUAGES, format_day, plural, t, variant
 from leaderboard import TIMEZONE, Week
 from models import PlayerRef
 from ranks import APEX_TIERS, Rank, find_solo_queue
@@ -295,31 +299,60 @@ class CommandsCog(commands.Cog):
         await interaction.followup.send(embeds=embeds, files=files, view=view)
 
     # ── Objectifs de rang ───────────────────────────────────
-    goal = app_commands.Group(
-        name="goal", description=_("Rank goals: set yours and see where you stand."), guild_only=True
-    )
-
-    @goal.command(name="set", description=_("Set your rank goal (Solo/Duo)."))
+    # Une seule commande avec une action, pour ne pas encombrer la liste des commandes de Discord.
+    @app_commands.guild_only()
+    @app_commands.command(name="goal", description=_("Rank goals: set yours and see where everyone stands."))
     @app_commands.rename(rang=_("rank"), division=_("division"), date_limite=_("deadline"))
     @app_commands.describe(
-        rang=_("Rank to reach"),
+        action=_("What to do"),
+        rang=_("Rank to reach (to set a goal)"),
         division=_("Division to reach (IV by default, ignored for Master)"),
         date_limite=_("Optional deadline, DD/MM/YYYY (e.g. 31/12/2026)"),
         riot_id=RIOT_ID_OR_SELF_DESC,
         tag=TAG_OPTIONAL_DESC,
     )
     @app_commands.choices(
+        action=[
+            app_commands.Choice(name=_("Set my goal"), value="set"),
+            app_commands.Choice(name=_("See a goal"), value="show"),
+            app_commands.Choice(name=_("Whole server"), value="all"),
+            app_commands.Choice(name=_("Give up my goal"), value="remove"),
+        ],
         rang=[app_commands.Choice(name=_(tier.title()), value=tier) for tier in GOAL_TIERS],
         division=[app_commands.Choice(name=_(d), value=d) for d in DIVISIONS],
     )
-    async def goal_set(
+    async def goal(
         self,
         interaction: discord.Interaction,
-        rang: app_commands.Choice[str],
+        action: app_commands.Choice[str],
+        rang: app_commands.Choice[str] | None = None,
         division: app_commands.Choice[str] | None = None,
         date_limite: str | None = None,
         riot_id: str | None = None,
         tag: str | None = None,
+    ) -> None:
+        assert interaction.guild_id is not None
+        if action.value == "set":
+            if rang is None:
+                raise UserFacingError("goal_rank_missing")
+            await self._goal_set(
+                interaction, rang.value, division.value if division else None, date_limite, riot_id, tag
+            )
+        elif action.value == "show":
+            await self._goal_show(interaction, riot_id, tag)
+        elif action.value == "all":
+            await self._goal_all(interaction)
+        else:
+            await self._goal_remove(interaction, riot_id, tag)
+
+    async def _goal_set(
+        self,
+        interaction: discord.Interaction,
+        tier: str,
+        division: str | None,
+        date_limite: str | None,
+        riot_id: str | None,
+        tag: str | None,
     ) -> None:
         assert interaction.guild_id is not None
         lang = self.lang(interaction)
@@ -333,8 +366,8 @@ class CommandsCog(commands.Cog):
                 raise UserFacingError("goal_bad_date") from None
             if deadline < today:
                 raise UserFacingError("goal_past_date")
-        target_division = "I" if rang.value in APEX_TIERS else (division.value if division else "IV")
-        target = target_label(rang.value, target_division)
+        target_division = "I" if tier in APEX_TIERS else (division or "IV")
+        target = target_label(tier, target_division)
 
         await interaction.response.defer(thinking=True)
         entries = await self.bot.riot.get_league_entries_by_puuid(self.bot.platform, player.puuid)
@@ -345,13 +378,9 @@ class CommandsCog(commands.Cog):
                 player.puuid, interaction.guild_id, current.tier, current.division, current.lp
             )
         current_lp = total_lp(current)
-        target_lp = total_lp(Rank(rang.value, target_division, 0))
-        if (
-            current is not None
-            and current_lp is not None
-            and target_lp is not None
-            and current_lp >= target_lp
-        ):
+        target_lp = total_lp(Rank(tier, target_division, 0))
+        assert target_lp is not None
+        if current is not None and current_lp is not None and current_lp >= target_lp:
             raise UserFacingError(
                 "goal_already_there", player=player.ref.display, current=rank_label(current), target=target
             )
@@ -359,27 +388,35 @@ class CommandsCog(commands.Cog):
         self.bot.db.set_goal(
             player.puuid,
             interaction.guild_id,
-            rang.value,
+            tier,
             target_division,
             current_lp,
             deadline.isoformat() if deadline else None,
             int(time.time()),
         )
-        await interaction.followup.send(
-            t(
-                lang,
-                "goal_set",
-                player=player.ref.display,
-                target=target,
-                deadline=t(lang, "goal_set_deadline", date=format_day(lang, deadline)) if deadline else "",
-                start=rank_label(current) if current else t(lang, "unranked"),
-            )
+        message = t(
+            lang,
+            "goal_set",
+            player=player.ref.display,
+            target=target,
+            deadline=t(lang, "goal_set_deadline", date=format_day(lang, deadline)) if deadline else "",
+            start=rank_label(current) if current else t(lang, "unranked"),
         )
+        days_left = (deadline - today).days if deadline else None
+        key = set_comment_key(current_lp, target_lp, days_left)
+        comment = variant(
+            lang,
+            key,
+            rotation(player.puuid, today, key),
+            target=target,
+            current=rank_label(current) if current else t(lang, "unranked"),
+            wins=plural(lang, math.ceil(max(target_lp - (current_lp or 0), 0) / LP_PER_WIN), "goal_win"),
+            days=max(days_left or 1, 1),
+        )
+        await interaction.followup.send(f"{message}\n{comment}")
 
-    @goal.command(name="show", description=_("Show where a player stands on their goal."))
-    @app_commands.describe(riot_id=RIOT_ID_OR_SELF_DESC, tag=TAG_OPTIONAL_DESC)
-    async def goal_show(
-        self, interaction: discord.Interaction, riot_id: str | None = None, tag: str | None = None
+    async def _goal_show(
+        self, interaction: discord.Interaction, riot_id: str | None, tag: str | None
     ) -> None:
         assert interaction.guild_id is not None
         lang = self.lang(interaction)
@@ -396,10 +433,8 @@ class CommandsCog(commands.Cog):
             raise UserFacingError("goal_none_self")
         await interaction.response.send_message(embed=build_goals_embed(entries, None, lang))
 
-    @goal.command(name="remove", description=_("Give up a goal."))
-    @app_commands.describe(riot_id=RIOT_ID_OR_SELF_DESC, tag=TAG_OPTIONAL_DESC)
-    async def goal_remove(
-        self, interaction: discord.Interaction, riot_id: str | None = None, tag: str | None = None
+    async def _goal_remove(
+        self, interaction: discord.Interaction, riot_id: str | None, tag: str | None
     ) -> None:
         assert interaction.guild_id is not None
         player = self._goal_account(interaction, riot_id, tag)
@@ -417,9 +452,7 @@ class CommandsCog(commands.Cog):
             )
         )
 
-    @app_commands.guild_only()
-    @app_commands.command(name="goals", description=_("Every goal on this server and where everyone stands."))
-    async def goals_list(self, interaction: discord.Interaction) -> None:
+    async def _goal_all(self, interaction: discord.Interaction) -> None:
         assert interaction.guild_id is not None
         lang = self.lang(interaction)
         entries = self._goal_progress(interaction.guild_id, self.bot.db.list_players(interaction.guild_id))
@@ -506,9 +539,7 @@ class CommandsCog(commands.Cog):
     @unlink.autocomplete("riot_id")
     @history.autocomplete("riot_id")
     @profile.autocomplete("riot_id")
-    @goal_set.autocomplete("riot_id")
-    @goal_show.autocomplete("riot_id")
-    @goal_remove.autocomplete("riot_id")
+    @goal.autocomplete("riot_id")
     async def _riot_id_autocomplete(
         self, interaction: discord.Interaction, current: str
     ) -> list[app_commands.Choice[str]]:
@@ -524,9 +555,7 @@ class CommandsCog(commands.Cog):
     @unlink.autocomplete("tag")
     @history.autocomplete("tag")
     @profile.autocomplete("tag")
-    @goal_set.autocomplete("tag")
-    @goal_show.autocomplete("tag")
-    @goal_remove.autocomplete("tag")
+    @goal.autocomplete("tag")
     async def _tag_autocomplete(
         self, interaction: discord.Interaction, current: str
     ) -> list[app_commands.Choice[str]]:
