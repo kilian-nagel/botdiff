@@ -6,7 +6,9 @@ Tables :
   • match_results    – résultat et stats de chaque partie détectée (classement et awards de la semaine)
   • guild_settings   – langue de chaque serveur
   • goals            – objectif de rang de chaque compte suivi (voir goals.py)
-  • guild_settings   – langue des messages de chaque serveur
+
+tracked_players.session_recap_at : fin de la dernière partie prise en compte par les récaps
+de session (voir sessions.py) ; match_results.duration sert à découper les sessions.
 
 Le schéma est versionné avec PRAGMA user_version (voir MIGRATIONS).
 """
@@ -21,6 +23,7 @@ from pathlib import Path
 
 from i18n import DEFAULT_LANGUAGE
 from models import PlayerRef
+from sessions import SessionGame
 
 DATA_DIR = Path(os.getenv("BOTDIFF_DATA_DIR", "/app/data"))
 DB_PATH = DATA_DIR / "botdiff.db"
@@ -216,6 +219,11 @@ def _migration_8_match_stats(conn: sqlite3.Connection) -> None:
         conn.execute(f"ALTER TABLE match_results ADD COLUMN {name} {ddl}")
 
 
+def _migration_9_sessions(conn: sqlite3.Connection) -> None:
+    conn.execute("ALTER TABLE match_results ADD COLUMN duration INTEGER")
+    conn.execute("ALTER TABLE tracked_players ADD COLUMN session_recap_at INTEGER")
+
+
 # L'index + 1 de chaque migration est la version de schéma qu'elle produit.
 MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [
     _migration_1_initial,
@@ -226,6 +234,7 @@ MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [
     _migration_6_guild_settings,
     _migration_7_goals,
     _migration_8_match_stats,
+    _migration_9_sessions,
 ]
 
 _GOAL_COLUMNS = (
@@ -358,6 +367,7 @@ class Database:
         ended_at: int,
         stats: GameStats | None = None,
         lp_delta: int | None = None,
+        duration: int | None = None,
     ) -> None:
         """Enregistre le résultat d'une partie (ignoré s'il est déjà connu)."""
         s = stats
@@ -365,12 +375,12 @@ class Database:
             self.conn.execute(
                 "INSERT OR IGNORE INTO match_results"
                 " (puuid, guild_id, match_id, win, ended_at,"
-                "  kills, deaths, assists, vision, champion, team_id, lp_delta)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "  kills, deaths, assists, vision, champion, team_id, lp_delta, duration)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     puuid, guild_id, match_id, int(win), ended_at,
                     s and s.kills, s and s.deaths, s and s.assists, s and s.vision,
-                    s and s.champion, s and s.team_id, lp_delta,
+                    s and s.champion, s and s.team_id, lp_delta, duration,
                 ),
             )  # fmt: skip
 
@@ -402,6 +412,41 @@ class Database:
             (guild_id, start, end),
         ).fetchall()
         return [PlayedGame(**{**dict(r), "win": bool(r["win"])}) for r in rows]
+
+    # ── Sessions de jeu ─────────────────────────────────────
+    def games_after(self, puuid: str, guild_id: int, after: int) -> list[SessionGame]:
+        """Parties d'un joueur terminées strictement après `after`, dans l'ordre."""
+        rows = self.conn.execute(
+            """
+            SELECT match_id, win, ended_at, duration, champion, kills, deaths, assists, lp_delta
+            FROM match_results
+            WHERE puuid = ? AND guild_id = ? AND ended_at > ?
+            ORDER BY ended_at
+            """,
+            (puuid, guild_id, after),
+        ).fetchall()
+        return [SessionGame(**{**dict(r), "win": bool(r["win"])}) for r in rows]
+
+    def last_game_end(self, puuid: str, guild_id: int) -> int | None:
+        row = self.conn.execute(
+            "SELECT MAX(ended_at) FROM match_results WHERE puuid = ? AND guild_id = ?",
+            (puuid, guild_id),
+        ).fetchone()
+        return row[0]
+
+    def session_recap_at(self, puuid: str, guild_id: int) -> int | None:
+        row = self.conn.execute(
+            "SELECT session_recap_at FROM tracked_players WHERE puuid = ? AND guild_id = ?",
+            (puuid, guild_id),
+        ).fetchone()
+        return row[0] if row else None
+
+    def set_session_recap_at(self, puuid: str, guild_id: int, ended_at: int) -> None:
+        with self.conn:
+            self.conn.execute(
+                "UPDATE tracked_players SET session_recap_at=? WHERE puuid=? AND guild_id=?",
+                (ended_at, puuid, guild_id),
+            )
 
     def guilds_with_channel(self) -> list[tuple[int, int]]:
         """(serveur, salon d'alerte) de chaque serveur configuré."""

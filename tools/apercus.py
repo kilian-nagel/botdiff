@@ -32,11 +32,13 @@ from embeds.history import build_history_embed
 from embeds.leaderboard import build_leaderboard_embed
 from embeds.match import build_match_embed, build_team_details_embed
 from embeds.profile import build_profile_embed
+from embeds.session import build_session_embed
 from goals import Goal, evaluate
-from i18n import t, variant
+from i18n import VariantPicker, t, variant
 from leaderboard import TIMEZONE, Week
 from models import Match, PlayerRef
 from ranks import Rank, RankChange, lp_line
+from sessions import Session, SessionGame
 
 ROOT = Path(__file__).resolve().parent.parent
 IMAGES = ROOT / "docs" / "images"
@@ -48,6 +50,14 @@ M = PlayerRef("Mira", "EUW", "p-mira")
 T = PlayerRef("Tobi", "EUW", "p-tobi")
 Z = PlayerRef("Zephyr", "EUW", "p-zephyr")
 N = PlayerRef("Nyx", "EUW", "p-nyx")
+
+
+class OnlyFirst(VariantPicker):
+    """Toujours la première formulation : des captures identiques d'une génération à l'autre."""
+
+    def index(self, scope, lang, key):
+        return 0
+
 
 ITEMS = {
     "Ahri": [6655, 3020, 3089, 3157, 3135, 0, 3340],
@@ -392,6 +402,26 @@ async def main() -> None:
 
     # 8. Alerte tilt.
     page("tilt", variant(LANG, "tilt", 0, player="Tobi#EUW", count=4), [], [])
+
+    # 9. Récap de session : 2 victoires, puis 4 défaites.
+    end = int(now.timestamp())
+    session = Session(
+        tuple(
+            SessionGame(f"EUW1_{i}", win, end - (5 - i) * 2400, 1900 + 60 * i, champ, lp_delta=lp)
+            for i, (win, champ, lp) in enumerate(
+                [
+                    (True, "Yasuo", 21),
+                    (True, "Yasuo", 20),
+                    (False, "Yasuo", -19),
+                    (False, "Yone", -20),
+                    (False, "Yasuo", -21),
+                    (False, "Yasuo", -22),
+                ]
+            )
+        )
+    )
+    embed = build_session_embed(tracked(T, "SILVER", "I", 88, 34567), session, LANG, OnlyFirst())
+    page("session", None, [embed], [])
 
     await eutils.close_session()
 

@@ -20,12 +20,14 @@ from database import GameStats, TrackedPlayer
 from embeds.goals import build_goals_embed
 from embeds.leaderboard import build_week_embeds
 from embeds.match import build_match_embed
+from embeds.session import build_session_embed
 from goals import Goal, GoalStatus, State, evaluate, player_rank, target_label, total_lp
 from i18n import DEFAULT_LANGUAGE, t, variant
 from leaderboard import TIMEZONE, Week, counts_for_leaderboard
 from models import Match, match_sort_key
 from ranks import Rank, RankChange, detect_rank_change, find_solo_queue, lp_delta, lp_line
 from riot_api import RiotAPIError
+from sessions import finished_sessions, worth_a_recap
 
 if TYPE_CHECKING:
     from bot import BotDiff
@@ -190,7 +192,7 @@ class TrackingCog(commands.Cog):
             for puuid, fields in updates.items():
                 db.update_goal(puuid, guild_id, **fields)
 
-    async def run_cycle(self) -> None:
+    async def run_cycle(self, now: float | None = None) -> None:
         players = self.bot.db.get_all_players()
         if not players:
             return
@@ -212,6 +214,10 @@ class TrackingCog(commands.Cog):
                 await self._process_guild(guild_id, guild_players, channel, cache)
             except Exception:
                 logger.exception("Erreur inattendue pour le serveur %s", guild_id)
+            try:
+                await self._post_session_recaps(guild_id, guild_players, channel, now or time.time())
+            except Exception:
+                logger.exception("Erreur inattendue (récap de session) pour le serveur %s", guild_id)
 
     def _alert_channel(self, guild_id: int) -> Any:
         channel_id = self.bot.db.get_channel(guild_id)
@@ -347,6 +353,7 @@ class TrackingCog(commands.Cog):
                         team_id=participant.team_id,
                     ),
                     lp_delta=lp_deltas.get(player.puuid),
+                    duration=match.duration,
                 )
             if participant.win:
                 player.streak = player.streak + 1 if player.streak > 0 else 1
@@ -387,6 +394,35 @@ class TrackingCog(commands.Cog):
                 await channel.send(tilt_message(player, lang, index))
             except discord.HTTPException as exc:
                 logger.error("Impossible d'envoyer l'alerte tilt : %s", exc)
+
+    async def _post_session_recaps(
+        self, guild_id: int, players: list[TrackedPlayer], channel: Any, now: float
+    ) -> None:
+        """Récap de chaque session terminée (1 h sans partie) d'au moins 3 parties."""
+        db = self.bot.db
+        lang = db.get_language(guild_id)
+        for player in players:
+            mark = db.session_recap_at(player.puuid, guild_id)
+            if mark is None:
+                # Premier passage : les parties déjà enregistrées n'ont pas de récap.
+                db.set_session_recap_at(player.puuid, guild_id, db.last_game_end(player.puuid, guild_id) or 0)
+                continue
+            sessions = finished_sessions(db.games_after(player.puuid, guild_id, mark), now)
+            for session in sessions:
+                if not worth_a_recap(session, now):
+                    continue
+                embed = build_session_embed(player, session, lang, self.bot.variants)
+                try:
+                    await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+                    log_event(
+                        "session_recap", guild_id=guild_id, player=player.ref.display, games=session.count
+                    )
+                except discord.HTTPException as exc:
+                    logger.error(
+                        "Impossible d'envoyer le récap de session de %s : %s", player.ref.display, exc
+                    )
+            if sessions:
+                db.set_session_recap_at(player.puuid, guild_id, sessions[-1].ended_at)
 
     async def _check_rank(
         self, player: TrackedPlayer, channel: Any, cache: CycleCache, lang: str = DEFAULT_LANGUAGE

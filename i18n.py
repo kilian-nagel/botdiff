@@ -313,6 +313,19 @@ MESSAGES: dict[str, dict[str, str]] = {
     "goal_deadline_date": {"fr": "📅 avant le {date}", "en": "📅 by {date}"},
     "goal_achieved_on": {"fr": "le {date}", "en": "on {date}"},
     # Alertes immédiates (après une classée)
+    # ── Récap de session ───────────────────────────────────
+    "session_title": {"fr": "🌙  Fin de session pour {player}", "en": "🌙  Session over for {player}"},
+    "session_record": {
+        "fr": "📊 **{games}** · {wins}V / {losses}D ({winrate} %)",
+        "en": "📊 **{games}** · {wins}W / {losses}L ({winrate}%)",
+    },
+    "session_lp_up": {"fr": "📈 **+{lp} LP** sur la session", "en": "📈 **+{lp} LP** this session"},
+    "session_lp_down": {"fr": "📉 **−{lp} LP** sur la session", "en": "📉 **−{lp} LP** this session"},
+    "session_playtime": {"fr": "⏱️ {time} de jeu", "en": "⏱️ {time} of play"},
+    "session_champion": {
+        "fr": "🎭 Champion le plus joué : **{champion}** ({wins}V / {losses}D)",
+        "en": "🎭 Most played: **{champion}** ({wins}W / {losses}L)",
+    },
     # ── Files de jeu ───────────────────────────────────────
     "queue_420": {"fr": "Classée Solo/Duo", "en": "Ranked Solo/Duo"},
     "queue_440": {"fr": "Classée Flex", "en": "Ranked Flex"},
@@ -746,6 +759,145 @@ MESSAGE_VARIANTS: dict[str, dict[str, tuple[str, ...]]] = {
             "📉 Oops, {name} drops back to **{new}**.",
             "📉 {name} loses a division ({old} ➔ **{new}**). The ladder is cruel.",
             "📉 **{new}** for {name}. We've seen better days.",
+        ),
+    },
+    # ── Récap de session : verdict (voir sessions.verdict) ──
+    "session_flawless": {
+        "fr": (
+            "🏆 **{player}** : {games}, zéro défaite. Session parfaite, on ne touche plus à rien.",
+            "🏆 Sans-faute pour **{player}** : {games}, toutes gagnées. Le smurf est démasqué ?",
+            "🏆 **{player}** a tout gagné. Profite, ça n'arrivera plus jamais.",
+            "🏆 **{player}** : {games}, {games} gagnées (oui, toutes). Va te coucher sur cette note.",
+            "🏆 Session immaculée pour **{player}**. Les mates ont dû être échangés à la naissance.",
+            "🏆 **{player}** sort de {games} sans une défaite. Screenshot, encadre, accroche au mur.",
+        ),
+        "en": (
+            "🏆 **{player}**: {games}, zero losses. Perfect session, don't touch anything.",
+            "🏆 Flawless run for **{player}**: {games}, all won. Smurf confirmed?",
+            "🏆 **{player}** won everything. Enjoy it, it will never happen again.",
+            "🏆 **{player}**: {games}, every single one won. Go to bed on that note.",
+            "🏆 Spotless session for **{player}**. Someone swapped their teammates at birth.",
+            "🏆 **{player}** walks out of {games} unbeaten. Screenshot it, frame it, hang it up.",
+        ),
+    },
+    "session_disaster": {
+        "fr": (
+            "💀 **{player}** : {games}, {games} perdues. On appelle ça une soirée blanche.",
+            "💀 **{player}** a perdu tout ce qu'il y avait à perdre ({games}). Et a quand même relancé.",
+            "💀 Zéro victoire pour **{player}**. Le bouton « Jouer » n'était pas obligatoire.",
+            "💀 **{player}** : {games}, aucune victoire. Le client LoL demande s'il peut se désinstaller lui-même.",
+            "💀 Session à effacer pour **{player}**. Personne n'en parlera. Sauf nous.",
+            "💀 **{player}** a enchaîné les défaites comme d'autres enchaînent les épisodes. Que des défaites.",
+        ),
+        "en": (
+            "💀 **{player}**: {games}, all lost. A clean sweep, just the wrong way.",
+            "💀 **{player}** lost everything there was to lose ({games}). And still queued again.",
+            "💀 Zero wins for **{player}**. The Play button was not mandatory.",
+            "💀 **{player}**: {games}, not a single win. The client is asking if it can uninstall itself.",
+            "💀 Session to forget for **{player}**. Nobody will talk about it. Except us.",
+            "💀 **{player}** binged losses like other people binge episodes.",
+        ),
+    },
+    "session_should_have_stopped": {
+        "fr": (
+            "🛑 Après {stop}, **{player}** était à {wins_then}V-{losses_then}D. Il fallait s'arrêter là. Bilan final : {wins}V-{losses}D.",
+            "🛑 **{player}** à {wins_then}V-{losses_then}D après {stop} : la soirée parfaite pour aller dormir. Choix retenu : finir à {wins}V-{losses}D.",
+            "🛑 « Allez, une dernière. » — **{player}**, à {wins_then}V-{losses_then}D, juste avant de finir à {wins}V-{losses}D.",
+            "🛑 **{player}** avait tout : {wins_then}V-{losses_then}D après {stop}. Puis la gourmandise. {wins}V-{losses}D.",
+            "🛑 Le meilleur moment de la soirée de **{player}**, c'était après {stop}. Tout ce qui a suivi est à jeter.",
+            "🛑 **{player}** a transformé un {wins_then}V-{losses_then}D en {wins}V-{losses}D. Savoir s'arrêter, c'est un skill aussi.",
+        ),
+        "en": (
+            "🛑 After {stop}, **{player}** was {wins_then}W-{losses_then}L. That was the time to stop. Final score: {wins}W-{losses}L.",
+            "🛑 **{player}** at {wins_then}W-{losses_then}L after {stop}: the perfect night to go to bed. They chose {wins}W-{losses}L instead.",
+            '🛑 "One last game." — **{player}**, at {wins_then}W-{losses_then}L, right before ending at {wins}W-{losses}L.',
+            "🛑 **{player}** had it all: {wins_then}W-{losses_then}L after {stop}. Then greed kicked in. {wins}W-{losses}L.",
+            "🛑 The best moment of **{player}**'s night was after {stop}. Everything after that goes in the bin.",
+            "🛑 **{player}** turned {wins_then}W-{losses_then}L into {wins}W-{losses}L. Knowing when to stop is a skill too.",
+        ),
+    },
+    "session_comeback": {
+        "fr": (
+            "🔄 **{player}** était à {wins_then}V-{losses_then}D après {stop}… et finit à {wins}V-{losses}D. Remontada !",
+            "🔄 Mené {wins_then}V-{losses_then}D, **{player}** n'a rien lâché : {wins}V-{losses}D au final. Respect.",
+            "🔄 **{player}** a frôlé la soirée catastrophe ({wins_then}V-{losses_then}D) avant de tout retourner. {wins}V-{losses}D.",
+            "🔄 À {wins_then}V-{losses_then}D, la tombe était creusée. **{player}** finit à {wins}V-{losses}D.",
+            "🔄 **{player}** : départ en enfer, arrivée au paradis. {wins}V-{losses}D, rien que ça.",
+            "🔄 À {wins_then}V-{losses_then}D, n'importe qui aurait éteint le PC. Pas **{player}**.",
+        ),
+        "en": (
+            "🔄 **{player}** was {wins_then}W-{losses_then}L after {stop}… and ends at {wins}W-{losses}L. What a comeback!",
+            "🔄 Down {wins_then}W-{losses_then}L, **{player}** never gave up: {wins}W-{losses}L in the end. Respect.",
+            "🔄 **{player}** nearly had a disaster night ({wins_then}W-{losses_then}L) before turning it around. {wins}W-{losses}L.",
+            "🔄 Everyone had buried them at {wins_then}W-{losses_then}L. **{player}** ends at {wins}W-{losses}L.",
+            "🔄 **{player}**: started in hell, finished in heaven. {wins}W-{losses}L, no less.",
+            "🔄 At {wins_then}W-{losses_then}L, anyone would have turned the PC off. Not **{player}**.",
+        ),
+    },
+    "session_good": {
+        "fr": (
+            "😎 Bonne soirée pour **{player}** : {wins}V-{losses}D. On valide.",
+            "😎 **{player}** termine dans le vert, {wins}V-{losses}D. Pas parfait, mais propre.",
+            "😎 {wins}V-{losses}D pour **{player}**. Le ladder a reçu plus qu'il n'a donné.",
+            "😎 **{player}** s'arrête au bon moment, sur un {wins}V-{losses}D. Rare, donc on le note.",
+            "😎 Session rentable pour **{player}** ({wins}V-{losses}D). Les mates étaient de bonne humeur.",
+        ),
+        "en": (
+            "😎 Good night for **{player}**: {wins}W-{losses}L. Approved.",
+            "😎 **{player}** finishes in the green, {wins}W-{losses}L. Not perfect, but clean.",
+            "😎 {wins}W-{losses}L for **{player}**. The ladder gave more than it took.",
+            "😎 **{player}** stops at the right time, on {wins}W-{losses}L. Rare, so we're writing it down.",
+            "😎 Profitable session for **{player}** ({wins}W-{losses}L). The teammates were in a good mood.",
+        ),
+    },
+    "session_even": {
+        "fr": (
+            "😐 **{player}** : {games} pour finir à égalité. Tout ça pour ça.",
+            "😐 Autant de victoires que de défaites pour **{player}**. Une soirée pour rien, mais une belle soirée pour rien.",
+            "😐 **{player}** a joué {games} pour revenir exactement au point de départ. Efficace.",
+            "😐 Bilan nul pour **{player}**. Le ladder n'a même pas remarqué son passage.",
+            "😐 **{player}** : {games}, zéro progrès. Mais zéro dégât non plus, on prend.",
+        ),
+        "en": (
+            "😐 **{player}**: {games} to end up even. All that for nothing.",
+            "😐 As many wins as losses for **{player}**. A night for nothing, but a nice night for nothing.",
+            "😐 **{player}** played {games} to end up exactly where they started. Efficient.",
+            "😐 Even session for **{player}**. The ladder didn't even notice.",
+            "😐 **{player}**: {games}, zero progress. Zero damage either, we'll take it.",
+        ),
+    },
+    "session_bad": {
+        "fr": (
+            "📉 **{player}** finit à {wins}V-{losses}D. Demain sera un autre jour (pire, sûrement).",
+            "📉 Session dans le rouge pour **{player}** : {wins}V-{losses}D. La faute au jungler, évidemment.",
+            "📉 {wins}V-{losses}D pour **{player}**. Les LP sont partis financer les vacances des adversaires.",
+            "📉 **{player}** : {wins}V-{losses}D. Ce n'était pas la soirée, ni la semaine, ni peut-être le jeu.",
+            "📉 **{player}** a donné plus de LP que reçu ({wins}V-{losses}D). Très généreux.",
+            "📉 Soirée compliquée pour **{player}** : {wins}V-{losses}D. On fera semblant de ne pas avoir vu.",
+        ),
+        "en": (
+            "📉 **{player}** ends at {wins}W-{losses}L. Tomorrow is another day (probably worse).",
+            "📉 Session in the red for **{player}**: {wins}W-{losses}L. The jungler's fault, obviously.",
+            "📉 {wins}W-{losses}L for **{player}**. Those LP went to fund the enemy team's holidays.",
+            "📉 **{player}**: {wins}W-{losses}L. Wrong night, wrong week, maybe wrong game.",
+            "📉 **{player}** gave away more LP than they took ({wins}W-{losses}L). Very generous.",
+            "📉 Rough night for **{player}**: {wins}W-{losses}L. We'll pretend we didn't see it.",
+        ),
+    },
+    "session_marathon": {
+        "fr": (
+            "🥵 {games} et {time} de jeu d'affilée. Pense à boire de l'eau et à voir la lumière du jour.",
+            "🥵 {games} d'affilée ({time}). La chaise porte maintenant ta forme.",
+            "🥵 {time} de jeu non-stop. Ta famille a lancé un avis de recherche.",
+            "🥵 {games} en une session : ce n'est plus du jeu, c'est un deuxième travail.",
+            "🥵 {time} devant LoL. Le soleil s'est levé, couché, et s'inquiète.",
+        ),
+        "en": (
+            "🥵 {games} and {time} of play in a row. Remember water and daylight exist.",
+            "🥵 {games} in a row ({time}). The chair has taken your shape.",
+            "🥵 {time} of non-stop play. Your family filed a missing person report.",
+            "🥵 {games} in one session: that's not a game anymore, that's a second job.",
+            "🥵 {time} in front of LoL. The sun rose, set, and is getting worried.",
         ),
     },
     "tilt": {

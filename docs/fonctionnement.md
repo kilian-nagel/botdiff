@@ -56,6 +56,23 @@ Les LP sont comparés en cumulé, donc une montée de division compte bien comme
 
 <img src="images/tilt.png" alt="Alerte tilt" width="560"> Les remakes ne comptent ni dans les séries ni dans le tilt.
 
+## Récap de session
+
+Quand un joueur arrête de jouer, le bot raconte sa soirée. Une **session**, ce sont des parties enchaînées avec moins d'**1 h** de pause entre la fin de l'une et le début de la suivante. Une heure après la dernière partie, si la session compte **au moins 3 parties**, le bot poste un récap :
+
+- un verdict, qui dépend de l'**ordre** des victoires et des défaites, pas seulement du bilan :
+  - 🏆 que des victoires, 💀 que des défaites ;
+  - 🛑 **il fallait s'arrêter** : le bilan victoires − défaites, positif à un moment, est retombé d'au moins 3 (2 V puis 4 D : « après 2 parties, il fallait s'arrêter là ») ;
+  - 🔄 **remontada** : le bilan est remonté d'au moins 3 depuis son pire moment, pour finir positif (3 D puis 4 V) ;
+  - 😎 bilan positif, 😐 à égalité (« tout ça pour ça »), 📉 négatif ;
+  - 🥵 une ligne de plus à partir de 8 parties ;
+- le nombre de parties, victoires et défaites, et la suite des résultats (✅✅❌❌❌❌) ;
+- les LP gagnés ou perdus en classée Solo/Duo, le temps passé en partie, le champion le plus joué.
+
+<img src="images/session.png" alt="Récap de session" width="520">
+
+Comme le classement, le récap ne compte que les classées et les normales : une ARAM ne prolonge pas une session. Une session terminée depuis plus de 12 h (bot arrêté pendant la nuit, par exemple) n'a pas de récap, et les parties jouées avant la mise en place de la fonctionnalité non plus.
+
 ## Des messages qui changent
 
 Les messages qui reviennent souvent ont plusieurs formulations (5 à 6 chacun, en français et en anglais), pour ne pas lire la même phrase à chaque fois :
@@ -63,7 +80,8 @@ Les messages qui reviennent souvent ont plusieurs formulations (5 à 6 chacun, e
 - l'annonce de fin de partie (un joueur ou plusieurs dans la même partie) ;
 - les montées et descentes de division et de tier ;
 - l'alerte tilt ;
-- les messages des objectifs de rang.
+- les messages des objectifs de rang ;
+- les verdicts du récap de session.
 
 La formulation est **tirée au hasard** à chaque message, en excluant les plus récentes sur le serveur (la moitié de la liste) : deux messages de suite ne sont jamais identiques, même pour deux joueurs différents. Par exemple, deux personnes qui fixent leur objectif l'une après l'autre ont deux commentaires différents, et dans le point quotidien, deux joueurs dans la même situation n'ont pas la même phrase. Les textes sont dans `MESSAGE_VARIANTS` (`i18n.py`) : pour en ajouter, il suffit de compléter une liste. Le tirage est fait par `VariantPicker`.
 
@@ -127,7 +145,7 @@ EVT {"type":"match_alert","match_id":"EUW1_123","guild_id":1,"players":"['Bob#EU
 
 - `src` : `slash` ou `prefix` (commandes « $ »).
 - `status` : `ok`, `user_error` (erreur expliquée à l'utilisateur, `error` contient la clé du message) ou `error` (bug, le détail est aussi dans les logs `ERROR`).
-- Événements : `match_alert` (alerte de partie envoyée), `weekly_recap` (classement hebdo), `goal_reminder` (point objectifs).
+- Événements : `match_alert` (alerte de partie envoyée), `weekly_recap` (classement hebdo), `goal_reminder` (point objectifs), `session_recap` (récap de session).
 
 Toutes les minutes, une ligne `RIOT {json}` résume l'utilisation de l'API Riot depuis la précédente :
 
