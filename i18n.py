@@ -95,6 +95,14 @@ MESSAGES: dict[str, dict[str, str]] = {
         "fr": "🎮 {names} vient de terminer une partie !",
         "en": "🎮 {names} just finished a game!",
     },
+    "no_linked_account": {
+        "fr": "Aucun compte n'est lié à toi sur ce serveur : précise un pseudo, ou lie ton compte avec `/link`.",
+        "en": "No account is linked to you on this server: give a name, or link your account with `/link`.",
+    },
+    "several_linked_accounts": {
+        "fr": "Plusieurs comptes sont liés à toi ({players}) : précise le pseudo.",
+        "en": "Several accounts are linked to you ({players}): give the name.",
+    },
     "tag_unknown": {
         "fr": "**{name}** n'est pas suivi sur ce serveur : précise son tag.",
         "en": "**{name}** is not tracked on this server: please give their tag.",
@@ -274,6 +282,7 @@ COMMAND_TEXTS_FR = {
     "language": "langue",
     "Language of the bot's messages": "Langue des messages du bot",
     "Riot name of the player (e.g. Faker)": "Nom Riot du joueur (ex : Faker)",
+    "Riot name of the player (empty: your linked account)": "Nom Riot du joueur (vide : ton compte lié)",
     "Tagline (e.g. T1)": "Tagline (ex : T1)",
     "Tagline (optional if the name is tracked and unique on the server)": (
         "Tagline (facultatif si le pseudo est suivi et unique sur le serveur)"

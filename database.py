@@ -223,6 +223,14 @@ class Database:
         ).fetchone()
         return TrackedPlayer(**dict(row)) if row else None
 
+    def players_linked_to(self, guild_id: int, discord_id: int) -> list[TrackedPlayer]:
+        """Comptes suivis sur ce serveur et liés à ce membre Discord."""
+        rows = self.conn.execute(
+            f"SELECT {_PLAYER_COLUMNS} FROM tracked_players WHERE guild_id=? AND discord_id=? ORDER BY rowid",
+            (guild_id, discord_id),
+        ).fetchall()
+        return [TrackedPlayer(**dict(r)) for r in rows]
+
     def link_discord(self, puuid: str, guild_id: int, discord_id: int | None) -> None:
         """Lie le compte à un membre Discord (None pour délier)."""
         with self.conn:

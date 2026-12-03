@@ -17,6 +17,7 @@ from embeds.match import build_match_embed
 from embeds.utils import COLOR_INFO
 from i18n import LANGUAGES, t
 from leaderboard import TIMEZONE, Week
+from models import PlayerRef
 from services import (
     UserFacingError,
     load_history,
@@ -35,6 +36,7 @@ AUTOCOMPLETE_LIMIT = 25  # maximum imposé par Discord
 # Textes des commandes : en anglais, traduits pour les clients Discord en français (i18n.CommandTranslator).
 RIOT_ID_DESC = _("Riot name of the player (e.g. Faker)")
 TAG_DESC = _("Tagline (e.g. T1)")
+RIOT_ID_OR_SELF_DESC = _("Riot name of the player (empty: your linked account)")
 TAG_OPTIONAL_DESC = _("Tagline (optional if the name is tracked and unique on the server)")
 MEMBER_DESC = _("Discord member to link (defaults to you)")
 
@@ -253,27 +255,45 @@ class CommandsCog(commands.Cog):
     # ── Consultation ────────────────────────────────────────
     @app_commands.guild_only()
     @app_commands.command(name="history", description=_("Show a player's last 5 games."))
-    @app_commands.describe(riot_id=RIOT_ID_DESC, tag=TAG_OPTIONAL_DESC)
-    async def history(self, interaction: discord.Interaction, riot_id: str, tag: str | None = None) -> None:
-        assert interaction.guild_id is not None
-        tag = self._tracked_tag(interaction.guild_id, riot_id, tag)
+    @app_commands.describe(riot_id=RIOT_ID_OR_SELF_DESC, tag=TAG_OPTIONAL_DESC)
+    async def history(
+        self, interaction: discord.Interaction, riot_id: str | None = None, tag: str | None = None
+    ) -> None:
+        own, tag = self._own_or_tracked_tag(interaction, riot_id, tag)
         await interaction.response.defer(thinking=True)
-        player = await resolve_player(self.bot.riot, riot_id, tag)
+        player = own or await resolve_player(self.bot.riot, riot_id or "", tag or "")
         embeds, files, view = await load_history(self.bot.riot, player, self.lang(interaction))
         await interaction.followup.send(embeds=embeds, files=files, view=view)
 
     @app_commands.guild_only()
     @app_commands.command(name="profile", description=_("Show a player's full profile and stats."))
-    @app_commands.describe(riot_id=RIOT_ID_DESC, tag=TAG_OPTIONAL_DESC)
-    async def profile(self, interaction: discord.Interaction, riot_id: str, tag: str | None = None) -> None:
-        assert interaction.guild_id is not None
-        tag = self._tracked_tag(interaction.guild_id, riot_id, tag)
+    @app_commands.describe(riot_id=RIOT_ID_OR_SELF_DESC, tag=TAG_OPTIONAL_DESC)
+    async def profile(
+        self, interaction: discord.Interaction, riot_id: str | None = None, tag: str | None = None
+    ) -> None:
+        own, tag = self._own_or_tracked_tag(interaction, riot_id, tag)
         await interaction.response.defer(thinking=True)
-        player = await resolve_player(self.bot.riot, riot_id, tag)
+        player = own or await resolve_player(self.bot.riot, riot_id or "", tag or "")
         embeds, files, view = await load_profile(
             self.bot.riot, self.bot.platform, player, self.lang(interaction)
         )
         await interaction.followup.send(embeds=embeds, files=files, view=view)
+
+    def _own_or_tracked_tag(
+        self, interaction: discord.Interaction, riot_id: str | None, tag: str | None
+    ) -> tuple[PlayerRef | None, str | None]:
+        """Sans pseudo : le compte lié à l'utilisateur. Sinon : le tag à utiliser pour ce pseudo."""
+        assert interaction.guild_id is not None
+        if riot_id:
+            return None, self._tracked_tag(interaction.guild_id, riot_id, tag)
+        accounts = self.bot.db.players_linked_to(interaction.guild_id, interaction.user.id)
+        if not accounts:
+            raise UserFacingError("no_linked_account")
+        if len(accounts) > 1:
+            raise UserFacingError(
+                "several_linked_accounts", players=", ".join(f"**{p.ref.display}**" for p in accounts)
+            )
+        return accounts[0].ref, None
 
     def _tracked_player(self, guild_id: int, riot_id: str, tag: str | None) -> TrackedPlayer:
         tag = self._tracked_tag(guild_id, riot_id, tag)

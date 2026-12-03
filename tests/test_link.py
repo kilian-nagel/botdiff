@@ -6,7 +6,18 @@ import types
 
 import discord
 
-from .conftest import GUILD_2, GUILD_ID, OTHER_USER_ID, PA, USER_ID, FakeInteraction, embeds_of, invoke
+from .conftest import (
+    GUILD_2,
+    GUILD_ID,
+    OTHER_USER_ID,
+    PA,
+    PB,
+    USER_ID,
+    FakeInteraction,
+    button_labels,
+    embeds_of,
+    invoke,
+)
 
 
 def member(user_id: int) -> types.SimpleNamespace:
@@ -112,3 +123,57 @@ def test_autocompletion_sur_link_et_unlink(cmds) -> None:
         assert params["riot_id"].autocomplete and params["tag"].autocomplete, command.name
     membre = {p.name: p for p in cmds.link.parameters}["membre"]
     assert membre.type is discord.AppCommandOptionType.user and not membre.required
+
+
+# ── /profile et /history sans pseudo : compte lié ───────────
+async def test_history_et_profile_sans_pseudo_utilisent_le_compte_lie(tracked_bot, cmds, db, riot) -> None:
+    db.link_discord(PA, GUILD_ID, USER_ID)
+    riot.match_ids[PA] = ["EUW1_200", "EUW1_100"]
+
+    async def no_lookup(*_args):
+        raise AssertionError("le compte lié ne doit pas être recherché chez Riot")
+
+    riot.get_puuid = no_lookup
+
+    it = FakeInteraction(tracked_bot)
+    await invoke(cmds, cmds.history, it, None, None)
+    assert button_labels(it.sent[0]["view"]) == ["DPM.LOL — Alice"]
+
+    it = FakeInteraction(tracked_bot)
+    await invoke(cmds, cmds.profile, it, None, None)
+    assert embeds_of(it.sent[0])[0].author.name == "Alice#EUW"
+
+
+async def test_sans_pseudo_ni_compte_lie(tracked_bot, cmds, db) -> None:
+    db.link_discord(PA, GUILD_ID, OTHER_USER_ID)  # lié à quelqu'un d'autre
+    for command in (cmds.history, cmds.profile):
+        it = FakeInteraction(tracked_bot)
+        await invoke(cmds, command, it, None, None)
+        assert it.sent[0]["content"] == (
+            "❌ Aucun compte n'est lié à toi sur ce serveur : précise un pseudo, ou lie ton compte avec `/link`."
+        )
+        assert it.sent[0]["ephemeral"] is True
+
+
+async def test_sans_pseudo_plusieurs_comptes_lies(tracked_bot, cmds, db) -> None:
+    db.link_discord(PA, GUILD_ID, USER_ID)
+    db.link_discord(PB, GUILD_ID, USER_ID)
+    it = FakeInteraction(tracked_bot)
+    await invoke(cmds, cmds.profile, it, None, None)
+    assert it.sent[0]["content"] == (
+        "❌ Plusieurs comptes sont liés à toi (**Alice#EUW**, **Bob#EUW**) : précise le pseudo."
+    )
+
+
+async def test_compte_lie_sur_un_autre_serveur_ignore(tracked_bot, cmds, db) -> None:
+    db.add_player("Alice", "EUW", PA, GUILD_2)
+    db.link_discord(PA, GUILD_2, USER_ID)
+    it = FakeInteraction(tracked_bot)  # serveur 1
+    await invoke(cmds, cmds.history, it, None, None)
+    assert "Aucun compte n'est lié à toi" in it.sent[0]["content"]
+
+
+def test_pseudo_facultatif_sur_history_et_profile(cmds) -> None:
+    for command in (cmds.history, cmds.profile):
+        params = {p.name: p for p in command.parameters}
+        assert not params["riot_id"].required and not params["tag"].required, command.name
