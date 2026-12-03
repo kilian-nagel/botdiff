@@ -88,6 +88,13 @@ async def test_autocompletion_remove(tracked_bot, cmds, db) -> None:
     assert [c.value for c in choices] == ["EUW"]
 
 
+def test_autocompletion_sur_remove_history_profile(cmds) -> None:
+    for command in (cmds.remove, cmds.history, cmds.profile):
+        params = {p.name: p for p in command.parameters}
+        assert params["riot_id"].autocomplete and params["tag"].autocomplete, command.name
+        assert params["riot_id"].required and params["tag"].required
+
+
 async def test_list_vide(bot, cmds) -> None:
     it = FakeInteraction(bot)
     await invoke(cmds, cmds.list_players, it)

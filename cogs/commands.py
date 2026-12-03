@@ -74,33 +74,6 @@ class CommandsCog(commands.Cog):
         else:
             await interaction.response.send_message(f"⚠️ **{riot_id}#{tag}** n'est pas dans la liste.")
 
-    @remove.autocomplete("riot_id")
-    async def _riot_id_autocomplete(
-        self, interaction: discord.Interaction, current: str
-    ) -> list[app_commands.Choice[str]]:
-        if interaction.guild_id is None:
-            return []
-        names = dict.fromkeys(p.riot_id for p in self.bot.db.list_players(interaction.guild_id))
-        return [app_commands.Choice(name=n, value=n) for n in names if current.lower() in n.lower()][
-            :AUTOCOMPLETE_LIMIT
-        ]
-
-    @remove.autocomplete("tag")
-    async def _tag_autocomplete(
-        self, interaction: discord.Interaction, current: str
-    ) -> list[app_commands.Choice[str]]:
-        if interaction.guild_id is None:
-            return []
-        riot_id = (getattr(interaction.namespace, "riot_id", None) or "").lower()
-        tags = dict.fromkeys(
-            p.tag
-            for p in self.bot.db.list_players(interaction.guild_id)
-            if not riot_id or p.riot_id.lower() == riot_id
-        )
-        return [app_commands.Choice(name=t, value=t) for t in tags if current.lower() in t.lower()][
-            :AUTOCOMPLETE_LIMIT
-        ]
-
     @app_commands.guild_only()
     @app_commands.command(name="list", description="Afficher la liste des joueurs surveillés.")
     async def list_players(self, interaction: discord.Interaction) -> None:
@@ -196,6 +169,38 @@ class CommandsCog(commands.Cog):
         player = await resolve_player(self.bot.riot, riot_id, tag)
         embeds, files, view = await load_profile(self.bot.riot, self.bot.platform, player)
         await interaction.followup.send(embeds=embeds, files=files, view=view)
+
+    # ── Autocomplétion : joueurs suivis sur le serveur ─────
+    @remove.autocomplete("riot_id")
+    @history.autocomplete("riot_id")
+    @profile.autocomplete("riot_id")
+    async def _riot_id_autocomplete(
+        self, interaction: discord.Interaction, current: str
+    ) -> list[app_commands.Choice[str]]:
+        if interaction.guild_id is None:
+            return []
+        names = dict.fromkeys(p.riot_id for p in self.bot.db.list_players(interaction.guild_id))
+        return [app_commands.Choice(name=n, value=n) for n in names if current.lower() in n.lower()][
+            :AUTOCOMPLETE_LIMIT
+        ]
+
+    @remove.autocomplete("tag")
+    @history.autocomplete("tag")
+    @profile.autocomplete("tag")
+    async def _tag_autocomplete(
+        self, interaction: discord.Interaction, current: str
+    ) -> list[app_commands.Choice[str]]:
+        if interaction.guild_id is None:
+            return []
+        riot_id = (getattr(interaction.namespace, "riot_id", None) or "").lower()
+        tags = dict.fromkeys(
+            p.tag
+            for p in self.bot.db.list_players(interaction.guild_id)
+            if not riot_id or p.riot_id.lower() == riot_id
+        )
+        return [app_commands.Choice(name=t, value=t) for t in tags if current.lower() in t.lower()][
+            :AUTOCOMPLETE_LIMIT
+        ]
 
 
 async def setup(bot: BotDiff) -> None:
