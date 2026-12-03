@@ -19,6 +19,10 @@ Les deux font exactement la même chose, avec les mêmes réponses. **Toutes** l
 | `/history` | `$history` | 5 dernières parties | tout le monde |
 | `/profile` | `$profile` | Rangs, moyennes, champions favoris | tout le monde |
 | `/leaderboard` | `$leaderboard` | Classement de la semaine | tout le monde |
+| `/goal set` | `$goal set gold II` | Se fixer un objectif de rang | soi-même (gestionnaires : tout compte lié) |
+| `/goal show` | `$goal show` | Où on en est de son objectif | tout le monde |
+| `/goal remove` | `$goal remove` | Abandonner son objectif | soi-même (gestionnaires : tout compte lié) |
+| `/goals` | `$goals` | Tous les objectifs du serveur | tout le monde |
 | `/setup_channel` | `$setup_channel` | Choisir le salon des alertes | gestionnaires |
 | `/language` | `$language en` | Langue du bot sur le serveur | gestionnaires |
 | `/test_alert` | `$test_alert Faker#T1` | Tester le rendu d'une alerte | gestionnaires |
@@ -38,6 +42,10 @@ Un Riot ID, c'est un pseudo et un tag : `Faker#T1`. Trois façons de l'écrire :
 Pour un joueur **déjà suivi**, le tag est facultatif : `$remove Faker` suffit, le bot retrouve le tag. Si plusieurs joueurs suivis ont le même pseudo, il demande de préciser.
 
 Si un argument manque ou est invalide, le bot répond avec la façon d'utiliser la commande, par exemple ``Utilisation : `$add <Pseudo#TAG> [member]` ``.
+
+Pour les commandes à sous-commandes (`/goal set`, `/goal show`, `/goal remove`), on tape la sous-commande juste après : `$goal set gold`. `$goal` seul affiche les sous-commandes possibles.
+
+Dans les commandes où le Riot ID n'est pas le premier argument (`$goal set gold II Faker#T1`), il s'écrit forcément `Pseudo#TAG`, sans espace dans le pseudo.
 
 Les messages qui commencent par `$` mais ne sont pas une commande du bot (`$wa` de Mudae, par exemple) sont ignorés.
 
@@ -135,6 +143,54 @@ $leaderboard 1                  → pareil
 ```
 
 Deux classements : le plus de parties jouées, et le plus de victoires (à égalité, le meilleur winrate). Détails dans [fonctionnement.md](fonctionnement.md#classement-de-la-semaine).
+
+## Objectifs de rang
+
+Il faut d'abord avoir **lié son compte** avec `/link`. Le fonctionnement (point quotidien, alertes) est détaillé dans [fonctionnement.md](fonctionnement.md#objectifs-de-rang).
+
+### `/goal set` — se fixer un objectif
+
+```
+/goal set rank:Gold [division:II] [deadline:31/12/2026] [riot_id:Faker] [tag:T1]
+$goal set gold                   → Gold IV
+$goal set platinum II            → Platinum II
+$goal set emerald IV 31/12       → avant le 31 décembre
+$goal set master                 → pas de division pour Master
+$goal set gold II Faker#T1       → pour un autre compte lié (gestionnaires)
+```
+
+- **Rang** : de Iron à Master. **Division** : IV par défaut.
+- **Date limite** facultative : `31/12`, `31/12/2026` ou `2026-12-31`.
+- Sans pseudo, l'objectif concerne ton compte lié (s'il y en a plusieurs, précise lequel). Un gestionnaire peut fixer l'objectif de n'importe quel compte, à condition qu'il soit lié à un membre.
+- Refusé si le joueur a déjà atteint ce rang. Un nouvel objectif remplace l'ancien.
+
+### `/goal show` — où on en est
+
+```
+/goal show [riot_id:Faker] [tag:T1]
+$goal show            → tes objectifs
+$goal show Faker      → celui d'un joueur suivi
+```
+
+Progression, LP restants, nombre de victoires estimé, temps restant avant la date limite.
+
+### `/goal remove` — abandonner
+
+```
+/goal remove [riot_id:Faker] [tag:T1]
+$goal remove
+```
+
+Mêmes droits que `/goal set`.
+
+### `/goals` — tous les objectifs
+
+```
+/goals
+$goals
+```
+
+Les objectifs en cours sur le serveur, avec la progression de chacun.
 
 ## Administration (gestionnaires)
 

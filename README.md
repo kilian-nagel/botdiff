@@ -1,6 +1,6 @@
 # BotDiff
 
-Bot Discord qui suit des comptes League of Legends. À la fin de chaque partie, il poste une alerte dans un salon : champion, KDA, CS, dégâts, objets et LP gagnés ou perdus. Il annonce aussi les changements de rang, les séries de victoires ou de défaites et les tilts, et tient un classement de la semaine des joueurs suivis.
+Bot Discord qui suit des comptes League of Legends. À la fin de chaque partie, il poste une alerte dans un salon : champion, KDA, CS, dégâts, objets et LP gagnés ou perdus. Il annonce aussi les changements de rang, les séries de victoires ou de défaites et les tilts, tient un classement de la semaine des joueurs suivis et suit les objectifs de rang de chacun.
 
 Les commandes marchent en slash (`/history`) ou avec le préfixe `$`, comme Mudae (`$history Faker#T1`). Le bot parle français ou anglais (`/language`).
 
@@ -25,6 +25,10 @@ Puis, sur Discord : `/setup_channel` dans le salon des alertes, et `/add Faker T
 | `/history` | `$history` | 5 dernières parties (sans pseudo : ton compte lié) |
 | `/profile` | `$profile` | Rangs, moyennes, champions favoris |
 | `/leaderboard` | `$leaderboard last week` | Classement de la semaine |
+| `/goal set` | `$goal set platinum IV 31/12` | Se fixer un objectif de rang |
+| `/goal show` | `$goal show` | Où on en est de son objectif |
+| `/goal remove` | `$goal remove` | Abandonner son objectif |
+| `/goals` | `$goals` | Tous les objectifs du serveur |
 | `/setup_channel` 🔒 | `$setup_channel` | Choisir le salon des alertes |
 | `/language` 🔒 | `$language en` | Langue du bot sur le serveur |
 | `/test_alert` 🔒 | `$test_alert Faker#T1` | Tester le rendu d'une alerte |
@@ -34,6 +38,6 @@ Puis, sur Discord : `/setup_channel` dans le salon des alertes, et `/add Faker T
 ## Documentation
 
 - [Commandes](docs/commandes.md) : chaque commande en détail, et comment écrire les arguments avec `$`
-- [Fonctionnement](docs/fonctionnement.md) : alertes, rangs, tilt, classement, comptes liés, langue
+- [Fonctionnement](docs/fonctionnement.md) : alertes, rangs, tilt, classement, objectifs de rang, comptes liés, langue
 - [Installation et déploiement](docs/installation.md) : configuration, Docker, CI/CD, secrets, annonces #github
 - [Développement](docs/developpement.md) : architecture, tests, ajouter une commande, traductions, migrations, contribuer

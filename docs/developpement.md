@@ -26,12 +26,13 @@ bot.py                classe BotDiff : charge les cogs, boutons persistants, tra
 i18n.py               tous les textes du bot (fr / en) et traduction des commandes slash
 cogs/commands.py      commandes slash
 cogs/prefix.py        commandes « $ » : convertit le message en appel de la commande slash
-cogs/tracking.py      boucle de suivi (toutes les 2 min), alertes, rangs, tilt, récap du lundi
+cogs/tracking.py      boucle de suivi (toutes les 2 min), alertes, rangs, tilt, récap du lundi, point objectifs de 19 h
 services.py           chargement profil / historique, erreurs montrées à l'utilisateur
 riot_api.py           client de l'API Riot : limiteur de débit, cache des parties
 models.py             données d'un match (Match, Participant, PlayerRef)
 ranks.py              comparaison des rangs, LP, messages de montée / descente
 leaderboard.py        classement hebdomadaire : bornes de la semaine, tri
+goals.py              objectifs de rang : distance, progression, état, dates limites
 database.py           stockage SQLite et migrations
 embeds/               rendu Discord
   cards.py            carte d'une partie (alerte)
@@ -39,6 +40,7 @@ embeds/               rendu Discord
   history.py          /history
   profile.py          /profile
   leaderboard.py      /leaderboard et récap du lundi
+  goals.py            objectifs (/goal show, /goals, point quotidien)
   views.py            boutons Profil / Détails / DPM.LOL
   images.py           images (objets, champions, bannière de rang)
   utils.py            couleurs, noms des files, session HTTP, version Data Dragon
@@ -49,7 +51,7 @@ tests/                tests pytest
 
 ## Ajouter une commande
 
-1. Écris-la dans `cogs/commands.py` avec `@app_commands.command`. Elle marchera **automatiquement** avec `$` aussi (`cogs/prefix.py` réutilise les commandes slash).
+1. Écris-la dans `cogs/commands.py` avec `@app_commands.command` (ou dans un `app_commands.Group` pour des sous-commandes, comme `/goal`). Elle marchera **automatiquement** avec `$` aussi (`cogs/prefix.py` réutilise les commandes slash).
 2. Description et paramètres **en anglais**, entourés de `_()` (`from discord.app_commands import locale_str as _`), et leur traduction française dans `COMMAND_TEXTS_FR` (`i18n.py`). Un test échoue s'il en manque une.
 3. Les messages envoyés passent par `t(lang, "clé")` (voir ci-dessous), avec `lang = self.lang(interaction)`.
 4. Pour une commande réservée : `@app_commands.default_permissions(manage_guild=True)`. La version `$` vérifie la même permission.
@@ -89,6 +91,7 @@ Les migrations s'appliquent toutes seules au démarrage. **Attention aux conflit
 | `config` | salon d'alerte de chaque serveur |
 | `match_results` | résultat de chaque partie détectée (classement) |
 | `guild_settings` | langue de chaque serveur |
+| `goals` | objectif de rang de chaque compte (rang visé, LP de départ, date limite) |
 
 ## Contribuer
 

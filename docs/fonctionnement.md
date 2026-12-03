@@ -61,14 +61,25 @@ Une semaine va du **lundi 0 h au dimanche 23 h 59**, dans le fuseau `BOTDIFF_TIM
 
 Seules les parties détectées par le bot comptent. Retirer un joueur efface ses résultats.
 
+## Objectifs de rang
+
+Chacun peut se fixer un rang Solo/Duo à atteindre (`/goal set`), jusqu'à Master, avec une date limite facultative. Il faut d'abord avoir lié son compte avec `/link`.
+
+- **Distance** : calculée en LP cumulés (une division = 100 LP). Le nombre de victoires restantes est estimé à environ **20 LP par victoire**.
+- **Progression** : part du rang au moment où l'objectif est fixé ; pour un joueur non classé, de sa première classée.
+- **Point quotidien à 19 h** dans le salon d'alerte, sans mentionner personne : progression, LP gagnés ou perdus depuis la veille, compte à rebours si la date limite approche. Le ton change selon la situation : tout proche (moins d'une division), en bonne voie, encore loin, non classé, retombé sous son rang de départ, aucune classée depuis 3 jours.
+- **Après une classée** : le membre lié est mentionné quand il atteint son objectif, et une seule fois quand il passe à moins d'une division.
+- **Date limite dépassée** : l'objectif est annoncé comme raté au point suivant, puis clos.
+
 ## Comptes liés aux membres Discord
 
 Un compte suivi peut être lié à un membre Discord (`/link`, ou `/add … member`). Ça sert à :
 
-- lancer `/history` ou `/profile` sans rien taper : le bot prend ton compte ;
+- lancer `/history`, `/profile` ou `/goal` sans rien taper : le bot prend ton compte ;
+- se fixer un objectif de rang (obligatoire) ;
 - afficher qui est qui dans `/list`.
 
-Les messages du bot citent les membres sans leur envoyer de notification.
+Les messages du bot citent les membres sans leur envoyer de notification, sauf l'alerte « objectif atteint » ou « tout proche ».
 
 ## Langue
 

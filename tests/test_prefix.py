@@ -130,8 +130,31 @@ async def test_messages_ignores(prefix) -> None:
 
 def test_decoupage_des_arguments(prefix) -> None:
     history = prefix.bot.tree.get_command("history")
-    assert split_arguments(history, "Hide on bush#KR1") == ["Hide on bush", "KR1"]
-    assert split_arguments(history, '"Hide on bush" KR1') == ["Hide on bush", "KR1"]
-    assert split_arguments(history, "Faker T1") == ["Faker", "T1"]
+    assert split_arguments(history, "Hide on bush#KR1") == {"riot_id": "Hide on bush", "tag": "KR1"}
+    assert split_arguments(history, '"Hide on bush" KR1') == {"riot_id": "Hide on bush", "tag": "KR1"}
+    assert split_arguments(history, "Faker T1") == {"riot_id": "Faker", "tag": "T1"}
+    goal_set = prefix.bot.tree.get_command("goal").get_command("set")
+    assert split_arguments(goal_set, "gold II Faker#T1") == {
+        "rang": "gold",
+        "division": "II",
+        "riot_id": "Faker",
+        "tag": "T1",
+    }
+    assert usage(goal_set) == "$goal set <rank> [division] [deadline] [Pseudo#TAG]"
     assert usage(prefix.bot.tree.get_command("link")) == "$link <Pseudo#TAG> [member]"
     assert usage(prefix.bot.tree.get_command("history")) == "$history [Pseudo#TAG]"
+
+
+async def test_sous_commandes_goal(prefix, db) -> None:
+    db.link_discord(PA, GUILD_ID, USER_ID)  # Alice : Gold I 50 LP chez Riot
+    (reply,) = await send(prefix, "$goal set platinum III 31/12/2099")
+    assert reply["content"].startswith(
+        "🎯 Objectif fixé pour **Alice#EUW** : **Platinum III** avant le 31 décembre."
+    )
+
+    (reply,) = await send(prefix, "$goal remove")
+    assert reply["content"].startswith("🏳️ **Alice#EUW** abandonne son objectif **Platinum III**")
+
+    (reply,) = await send(prefix, "$goal")
+    assert reply["content"].startswith("Utilisation : `$goal set <rank> [division] [deadline] [Pseudo#TAG]`")
+    assert "`$goal show [Pseudo#TAG]`" in reply["content"]
