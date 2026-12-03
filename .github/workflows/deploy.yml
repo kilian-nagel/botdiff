@@ -54,17 +54,17 @@ jobs:
              docker compose up -d --build --remove-orphans
              docker image prune -f"
 
-      # Annonce dans le salon #news (webhook Discord) ; un échec ici ne fait pas échouer le déploiement.
+      # Annonce dans le salon #github (webhook Discord) ; un échec ici ne fait pas échouer le déploiement.
       - uses: actions/checkout@v7
         if: github.event_name == 'push'
         with:
           fetch-depth: 0
 
-      - name: Annoncer la mise à jour dans #news
+      - name: Annoncer la mise à jour dans #github
         if: github.event_name == 'push'
         continue-on-error: true
         env:
-          DISCORD_NEWS_WEBHOOK: ${{ secrets.DISCORD_NEWS_WEBHOOK }}
+          DISCORD_GITHUB_WEBHOOK: ${{ secrets.DISCORD_GITHUB_WEBHOOK }}
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.sha }}
-        run: python3 .github/scripts/news.py "$BEFORE" "$AFTER"
+        run: python3 .github/scripts/announce.py "$BEFORE" "$AFTER"

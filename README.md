@@ -53,9 +53,9 @@ Secrets à créer dans l'environnement GitHub `production` (Settings → Environ
 | `VPS_APP_DIR`     | chemin du dépôt cloné sur le VPS                               |
 | `VPS_SSH_KEY`     | clé privée dédiée au déploiement                               |
 | `VPS_KNOWN_HOSTS` | sortie de `ssh-keyscan -p <port> <host>`, lancée depuis ta machine |
-| `DISCORD_NEWS_WEBHOOK` | URL du webhook du salon #news (facultatif)                |
+| `DISCORD_GITHUB_WEBHOOK` | URL du webhook du salon #github (facultatif)                |
 
-Après chaque déploiement, la liste des changements (titre des pull requests mergées, ou message des commits poussés directement) est postée dans le salon #news via `DISCORD_NEWS_WEBHOOK` (`.github/scripts/news.py`). Pour créer le webhook : Paramètres du salon → Intégrations → Webhooks → Nouveau webhook → Copier l'URL.
+Après chaque déploiement, la liste des changements (titre des pull requests mergées, ou message des commits poussés directement) est postée dans le salon #github via `DISCORD_GITHUB_WEBHOOK` (`.github/scripts/announce.py`). Pour créer le webhook : Paramètres du salon → Intégrations → Webhooks → Nouveau webhook → Copier l'URL.
 
 ## Commandes
 

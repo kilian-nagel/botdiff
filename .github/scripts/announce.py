@@ -1,15 +1,15 @@
-"""Annonce une mise à jour du bot dans le salon #news, via un webhook Discord.
+"""Annonce une mise à jour du bot dans le salon #github, via un webhook Discord.
 
 Lancé par le workflow de déploiement, après un déploiement réussi :
-    python .github/scripts/news.py <sha avant> <sha après>
+    python .github/scripts/announce.py <sha avant> <sha après>
 
 Liste les changements arrivés sur main entre les deux commits : le titre de chaque
 pull request mergée, ou le message de chaque commit poussé directement.
 
 Variables d'environnement :
-    DISCORD_NEWS_WEBHOOK  URL du webhook du salon (sans elle, rien n'est envoyé)
+    DISCORD_GITHUB_WEBHOOK  URL du webhook du salon (sans elle, rien n'est envoyé)
     GITHUB_REPOSITORY     owner/dépôt, pour les liens (fourni par GitHub Actions)
-    NEWS_DRY_RUN=1        affiche le message au lieu de l'envoyer
+    ANNOUNCE_DRY_RUN=1        affiche le message au lieu de l'envoyer
 """
 
 from __future__ import annotations
@@ -99,17 +99,17 @@ def main(before: str, after: str) -> None:
         print("Aucun changement à annoncer.")
         return
     payload = build_payload(lines, after)
-    if os.environ.get("NEWS_DRY_RUN"):
+    if os.environ.get("ANNOUNCE_DRY_RUN"):
         print(json.dumps(payload, ensure_ascii=False, indent=2))
         return
-    webhook = os.environ.get("DISCORD_NEWS_WEBHOOK")
+    webhook = os.environ.get("DISCORD_GITHUB_WEBHOOK")
     if not webhook:
-        print("DISCORD_NEWS_WEBHOOK absent : annonce ignorée.")
+        print("DISCORD_GITHUB_WEBHOOK absent : annonce ignorée.")
         return
     request = urllib.request.Request(
         webhook,
         data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json", "User-Agent": "botdiff-news"},
+        headers={"Content-Type": "application/json", "User-Agent": "botdiff-announce"},
     )
     with urllib.request.urlopen(request, timeout=15) as response:
         print(f"Annonce envoyée ({response.status}).")
