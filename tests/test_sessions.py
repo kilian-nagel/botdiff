@@ -206,3 +206,14 @@ async def test_duree_enregistree_avec_le_resultat(tracked_bot, tracking, riot, d
     await tracking.run_cycle()
     (game,) = db.games_after(PA, GUILD_ID, 0)
     assert (game.match_id, game.duration, game.champion) == ("EUW1_200", 1800, "Ahri")
+
+
+def test_les_verdicts_ne_repetent_pas_le_pseudo() -> None:
+    """Le pseudo est déjà dans le titre du récap (« Fin de session pour … »)."""
+    from i18n import MESSAGE_VARIANTS
+
+    for key, texts in MESSAGE_VARIANTS.items():
+        if key.startswith("session_"):
+            for lang, variants in texts.items():
+                for text in variants:
+                    assert "{player}" not in text, (key, lang, text)
