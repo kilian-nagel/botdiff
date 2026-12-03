@@ -1037,6 +1037,10 @@ COMMAND_TEXTS_FR = {
     "Simulate an end-of-game alert (to check how it looks).": (
         "Simuler une alerte de fin de partie (pour tester le rendu)."
     ),
+    "alert": "alerte",
+    "Alert to simulate (end of game by default)": "Alerte à simuler (fin de partie par défaut)",
+    "End of game": "Fin de partie",
+    "Session recap": "Récap de session",
     "Show a player's last 5 games.": "Afficher les 5 dernières parties d'un joueur.",
     "Show a player's full profile and stats.": "Afficher le profil complet et les statistiques d'un joueur.",
     "Change the bot's language on this server.": "Changer la langue du bot sur ce serveur.",

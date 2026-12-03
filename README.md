@@ -53,7 +53,7 @@ Puis, sur Discord : `/setup_channel` dans le salon des alertes, et `/add Faker T
 | `/goal` | `$goal set platinum IV 31/12` | Objectifs de rang : se fixer, voir (`show`), tout le serveur (`all`), abandonner (`remove`) |
 | `/setup_channel` 🔒 | `$setup_channel` | Choisir le salon des alertes |
 | `/language` 🔒 | `$language en` | Langue du bot sur le serveur |
-| `/test_alert` 🔒 | `$test_alert Faker#T1` | Tester le rendu d'une alerte |
+| `/test_alert` 🔒 | `$test_alert Faker#T1 session` | Tester le rendu d'une alerte (fin de partie ou récap de session) |
 
 🔒 : réservé aux membres qui ont la permission « Gérer le serveur ». **Toutes** les commandes marchent avec `$`.
 
