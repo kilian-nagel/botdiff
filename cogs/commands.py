@@ -31,6 +31,7 @@ AUTOCOMPLETE_LIMIT = 25  # maximum imposé par Discord
 
 RIOT_ID_DESC = "Nom Riot du joueur (ex : Faker)"
 TAG_DESC = "Tagline (ex : T1)"
+TAG_OPTIONAL_DESC = "Tagline (facultatif si le pseudo est suivi et unique sur le serveur)"
 
 
 class CommandsCog(commands.Cog):
@@ -66,9 +67,10 @@ class CommandsCog(commands.Cog):
 
     @app_commands.guild_only()
     @app_commands.command(name="remove", description="Retirer un joueur de la surveillance.")
-    @app_commands.describe(riot_id=RIOT_ID_DESC, tag=TAG_DESC)
-    async def remove(self, interaction: discord.Interaction, riot_id: str, tag: str) -> None:
+    @app_commands.describe(riot_id=RIOT_ID_DESC, tag=TAG_OPTIONAL_DESC)
+    async def remove(self, interaction: discord.Interaction, riot_id: str, tag: str | None = None) -> None:
         assert interaction.guild_id is not None
+        tag = self._tracked_tag(interaction.guild_id, riot_id, tag)
         if self.bot.db.remove_player(riot_id, tag, interaction.guild_id):
             await interaction.response.send_message(f"🗑️ **{riot_id}#{tag}** a été retiré de la surveillance.")
         else:
@@ -152,8 +154,10 @@ class CommandsCog(commands.Cog):
     # ── Consultation ────────────────────────────────────────
     @app_commands.guild_only()
     @app_commands.command(name="history", description="Afficher les 5 dernières parties d'un joueur.")
-    @app_commands.describe(riot_id=RIOT_ID_DESC, tag=TAG_DESC)
-    async def history(self, interaction: discord.Interaction, riot_id: str, tag: str) -> None:
+    @app_commands.describe(riot_id=RIOT_ID_DESC, tag=TAG_OPTIONAL_DESC)
+    async def history(self, interaction: discord.Interaction, riot_id: str, tag: str | None = None) -> None:
+        assert interaction.guild_id is not None
+        tag = self._tracked_tag(interaction.guild_id, riot_id, tag)
         await interaction.response.defer(thinking=True)
         player = await resolve_player(self.bot.riot, riot_id, tag)
         embeds, files, view = await load_history(self.bot.riot, player)
@@ -163,12 +167,30 @@ class CommandsCog(commands.Cog):
     @app_commands.command(
         name="profile", description="Afficher le profil complet et les statistiques d'un joueur."
     )
-    @app_commands.describe(riot_id=RIOT_ID_DESC, tag=TAG_DESC)
-    async def profile(self, interaction: discord.Interaction, riot_id: str, tag: str) -> None:
+    @app_commands.describe(riot_id=RIOT_ID_DESC, tag=TAG_OPTIONAL_DESC)
+    async def profile(self, interaction: discord.Interaction, riot_id: str, tag: str | None = None) -> None:
+        assert interaction.guild_id is not None
+        tag = self._tracked_tag(interaction.guild_id, riot_id, tag)
         await interaction.response.defer(thinking=True)
         player = await resolve_player(self.bot.riot, riot_id, tag)
         embeds, files, view = await load_profile(self.bot.riot, self.bot.platform, player)
         await interaction.followup.send(embeds=embeds, files=files, view=view)
+
+    def _tracked_tag(self, guild_id: int, riot_id: str, tag: str | None) -> str:
+        """Tag donné, sinon celui du joueur suivi de ce pseudo s'il est le seul."""
+        if tag:
+            return tag
+        tags = list(
+            dict.fromkeys(
+                p.tag for p in self.bot.db.list_players(guild_id) if p.riot_id.lower() == riot_id.lower()
+            )
+        )
+        if len(tags) == 1:
+            return tags[0]
+        if not tags:
+            raise UserFacingError(f"**{riot_id}** n'est pas suivi sur ce serveur : précise son tag.")
+        options = ", ".join(f"#{t}" for t in tags)
+        raise UserFacingError(f"Plusieurs joueurs suivis s'appellent **{riot_id}** ({options}) : précise le tag.")
 
     # ── Autocomplétion : joueurs suivis sur le serveur ─────
     @remove.autocomplete("riot_id")

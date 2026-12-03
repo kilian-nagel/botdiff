@@ -92,7 +92,26 @@ def test_autocompletion_sur_remove_history_profile(cmds) -> None:
     for command in (cmds.remove, cmds.history, cmds.profile):
         params = {p.name: p for p in command.parameters}
         assert params["riot_id"].autocomplete and params["tag"].autocomplete, command.name
-        assert params["riot_id"].required and params["tag"].required
+        assert params["riot_id"].required and not params["tag"].required
+
+
+async def test_tag_deduit_du_pseudo_suivi(tracked_bot, cmds, db) -> None:
+    it = FakeInteraction(tracked_bot)
+    await invoke(cmds, cmds.remove, it, "Bob")
+    assert it.sent[0]["content"] == "🗑️ **Bob#EUW** a été retiré de la surveillance."
+    assert [p.puuid for p in db.list_players(GUILD_ID)] == [PA]
+
+
+async def test_tag_ambigu_ou_inconnu(tracked_bot, cmds, db) -> None:
+    db.add_player("Alice", "KR1", "puuid-A2", GUILD_ID)
+    it = FakeInteraction(tracked_bot)
+    await invoke(cmds, cmds.history, it, "Alice")
+    assert it.sent[0]["content"] == (
+        "❌ Plusieurs joueurs suivis s'appellent **Alice** (#EUW, #KR1) : précise le tag."
+    )
+    it = FakeInteraction(tracked_bot)
+    await invoke(cmds, cmds.profile, it, "Inconnu")
+    assert it.sent[0]["content"] == "❌ **Inconnu** n'est pas suivi sur ce serveur : précise son tag."
 
 
 async def test_list_vide(bot, cmds) -> None:
