@@ -14,3 +14,6 @@ requirements-dev.txt
 .pytest_cache/
 ruff.toml
 .ruff_cache/
+docs/
+tools/
+README.md

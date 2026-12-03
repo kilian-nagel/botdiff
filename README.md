@@ -4,6 +4,27 @@ Bot Discord qui suit des comptes League of Legends. À la fin de chaque partie, 
 
 Les commandes marchent en slash (`/history`) ou avec le préfixe `$`, comme Mudae (`$history Faker#T1`). Le bot parle français ou anglais (`/language`).
 
+## Aperçu
+
+<p align="center"><img src="docs/images/alerte.png" alt="Alerte de fin de partie" width="560"></p>
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/images/profile.png" alt="/profile"><br><code>/profile</code></td>
+    <td align="center"><img src="docs/images/history.png" alt="/history"><br><code>/history</code></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/leaderboard.png" alt="/leaderboard"><br><code>/leaderboard</code></td>
+    <td align="center"><img src="docs/images/goals.png" alt="/goals"><br><code>/goals</code></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/details.png" alt="Bouton Détails"><br>Bouton 📊 Détails</td>
+    <td align="center"><img src="docs/images/rang.png" alt="Changement de rang"><br>Changement de rang</td>
+  </tr>
+</table>
+
+<sub>Rendus générés par le code du bot avec des joueurs fictifs (<code>python -m tools.apercus</code>).</sub>
+
 ## Démarrage rapide
 
 ```bash

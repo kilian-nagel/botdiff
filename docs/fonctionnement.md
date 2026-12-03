@@ -26,6 +26,8 @@ Chaque carte contient :
 - une image avec les objets et les sorts d'invocateur ;
 - la file de jeu et la durée.
 
+<img src="images/alerte.png" alt="Alerte de fin de partie" width="560">
+
 Sous l'alerte, des boutons :
 
 - **👤 Profil** : affiche le profil du joueur (comme `/profile`) ;
@@ -33,6 +35,8 @@ Sous l'alerte, des boutons :
 - **DPM.LOL** : lien vers la page du joueur.
 
 Les boutons marchent encore après un redémarrage du bot.
+
+<img src="images/details.png" alt="Bouton Détails" width="520">
 
 ## Rangs
 
@@ -42,11 +46,15 @@ Le rang Solo/Duo n'est vérifié qu'après une **partie classée Solo/Duo**. Qua
 - 🏆 changement de tier vers le haut (Gold I → Platinum IV), avec une bannière image ;
 - 📉 rank down, 💀 descente de tier, avec un petit mot de soutien.
 
+<img src="images/rang.png" alt="Changement de tier" width="520">
+
 Les LP sont comparés en cumulé, donc une montée de division compte bien comme un gain (Gold II 90 LP → Gold I 10 LP = +20 LP).
 
 ## Alerte tilt
 
-À la **4ᵉ défaite d'affilée**, le bot poste une alerte tilt (« quelqu'un lui prend son clavier »). Une seule fois par série : pas de nouvelle alerte à la 5ᵉ, 6ᵉ… Les remakes ne comptent ni dans les séries ni dans le tilt.
+À la **4ᵉ défaite d'affilée**, le bot poste une alerte tilt (« quelqu'un lui prend son clavier »). Une seule fois par série : pas de nouvelle alerte à la 5ᵉ, 6ᵉ…
+
+<img src="images/tilt.png" alt="Alerte tilt" width="560"> Les remakes ne comptent ni dans les séries ni dans le tilt.
 
 ## Classement de la semaine
 
