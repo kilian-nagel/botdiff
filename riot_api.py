@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import time
 from collections import OrderedDict, deque
+from collections.abc import Awaitable, Callable
 from typing import Any
 from urllib.parse import quote
 
@@ -210,6 +212,9 @@ class RiotAPI:
         self.account_region = ACCOUNT_REGIONS.get(region, region)
         self.limiter = RateLimiter(DEFAULT_RATE_LIMITS if rate_limits is None else rate_limits)
         self.stats = RiotStats()
+        # Données récentes réutilisables par les commandes (alimentées aussi par la boucle de suivi)
+        self._ids_cache: dict[str, tuple[float, list[str], float]] = {}  # (instant, ids, nb couverts)
+        self._ttl_cache: dict[tuple[str, ...], tuple[float, Any]] = {}
         self._session: aiohttp.ClientSession | None = None
         self._match_cache: OrderedDict[str, Match] = OrderedDict()
         self._match_pending: dict[str, asyncio.Future[Match]] = {}
@@ -322,9 +327,49 @@ class RiotAPI:
             self._match_cache.popitem(last=False)
         return match
 
-    async def get_recent_matches(self, puuid: str, count: int) -> list[Match]:
+    # ── Données récentes en cache ───────────────────────────
+    # max_age = 0 : toujours interroger Riot (et mettre à jour le cache) ; c'est le cas de la boucle de suivi.
+    # Les commandes passent max_age > 0 et réutilisent ce que la boucle vient de récupérer.
+
+    async def recent_match_ids(self, puuid: str, count: int, max_age: float = 0.0) -> list[str]:
+        """Les `count` derniers matchs (du plus récent au plus ancien)."""
+        now = time.monotonic()
+        hit = self._ids_cache.get(puuid)
+        if max_age and hit and now - hit[0] <= max_age and hit[2] >= count:
+            return hit[1][:count]
+        ids = await self.get_match_ids(puuid, count=count)
+        # Moins de matchs que demandé : la liste est complète, elle répond à toute demande
+        covers = len(ids) if len(ids) >= count else math.inf
+        known = hit[1] if hit else []
+        if covers != math.inf and ids and ids[-1] in known:
+            # la nouvelle liste recouvre l'ancienne : on garde les plus anciens déjà connus au-delà
+            older = [mid for mid in known[known.index(ids[-1]) + 1 :] if mid not in ids]
+            ids = ids + older
+            covers = len(ids) if hit[2] != math.inf else math.inf
+        self._ids_cache[puuid] = (time.monotonic(), ids, covers)
+        return ids[:count]
+
+    async def _cached(self, key: tuple[str, ...], max_age: float, fetch: Callable[[], Awaitable[Any]]) -> Any:
+        hit = self._ttl_cache.get(key)
+        if max_age and hit and time.monotonic() - hit[0] <= max_age:
+            return hit[1]
+        value = await fetch()
+        self._ttl_cache[key] = (time.monotonic(), value)
+        return value
+
+    async def league_entries(self, platform: str, puuid: str, max_age: float = 0.0) -> list[dict[str, Any]]:
+        return await self._cached(
+            ("league", platform, puuid), max_age, lambda: self.get_league_entries_by_puuid(platform, puuid)
+        )
+
+    async def summoner(self, platform: str, puuid: str, max_age: float = 0.0) -> dict[str, Any]:
+        return await self._cached(
+            ("summoner", platform, puuid), max_age, lambda: self.get_summoner_by_puuid(platform, puuid)
+        )
+
+    async def get_recent_matches(self, puuid: str, count: int, max_age: float = 0.0) -> list[Match]:
         """Les `count` dernières parties d'un joueur (celles en erreur sont ignorées)."""
-        match_ids = await self.get_match_ids(puuid, count=count)
+        match_ids = await self.recent_match_ids(puuid, count, max_age)
         results = await asyncio.gather(*(self.get_match(mid) for mid in match_ids), return_exceptions=True)
         matches = []
         for mid, res in zip(match_ids, results, strict=True):

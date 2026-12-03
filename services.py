@@ -16,6 +16,8 @@ from riot_api import RiotAPI, RiotAPIError
 logger = logging.getLogger("botdiff.services")
 
 PROFILE_MATCH_COUNT = 10
+# Âge maximal des données Riot réutilisées par les commandes (la boucle de suivi les rafraîchit toutes les 2 min)
+COMMAND_CACHE_S = 150
 HISTORY_MATCH_COUNT = 5
 
 Message = tuple[list[discord.Embed], list[discord.File], discord.ui.View]
@@ -65,16 +67,16 @@ async def load_profile(
     riot: RiotAPI, platform: str, player: PlayerRef, lang: str = DEFAULT_LANGUAGE
 ) -> Message:
     summoner, league_entries, matches = await asyncio.gather(
-        riot.get_summoner_by_puuid(platform, player.puuid),
-        riot.get_league_entries_by_puuid(platform, player.puuid),
-        riot.get_recent_matches(player.puuid, PROFILE_MATCH_COUNT),
+        riot.summoner(platform, player.puuid, COMMAND_CACHE_S),
+        riot.league_entries(platform, player.puuid, COMMAND_CACHE_S),
+        riot.get_recent_matches(player.puuid, PROFILE_MATCH_COUNT, COMMAND_CACHE_S),
     )
     embed, files, view = await build_profile_embed(player, summoner, league_entries, matches, lang)
     return [embed], files, view
 
 
 async def load_history(riot: RiotAPI, player: PlayerRef, lang: str = DEFAULT_LANGUAGE) -> Message:
-    matches = await riot.get_recent_matches(player.puuid, HISTORY_MATCH_COUNT)
+    matches = await riot.get_recent_matches(player.puuid, HISTORY_MATCH_COUNT, COMMAND_CACHE_S)
     if not matches:
         raise UserFacingError("no_recent_games", player=player.display)
     return await build_history_embed(player, matches, lang)
