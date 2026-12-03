@@ -1,14 +1,16 @@
-"""Embed du classement hebdomadaire."""
+"""Embeds du classement hebdomadaire et des awards de la semaine."""
 
 from __future__ import annotations
 
 import discord
 
-from database import PlayerResults
+from database import PlayedGame, PlayerResults
 from i18n import DEFAULT_LANGUAGE, format_day, plural, t
-from leaderboard import Week, rank_by_games, rank_by_wins
+from leaderboard import MIN_GAMES_AVERAGE, MIN_GAMES_DUO, Week, compute_awards, rank_by_games, rank_by_wins
 
 from .utils import COLOR_INFO
+
+COLOR_AWARDS = 0xFFD700
 
 MAX_LINES = 10
 MEDALS = ("🥇", "🥈", "🥉")
@@ -69,3 +71,26 @@ def build_leaderboard_embed(
         )
     embed.set_footer(text=t(lang, "leaderboard_footer"))
     return embed
+
+
+def build_awards_embed(lines: list[str], lang: str = DEFAULT_LANGUAGE) -> discord.Embed | None:
+    """Awards de la semaine, ou None si aucun n'a de gagnant."""
+    if not lines:
+        return None
+    embed = discord.Embed(title=t(lang, "awards_title"), description="\n".join(lines), color=COLOR_AWARDS)
+    embed.set_footer(text=t(lang, "awards_footer", average=MIN_GAMES_AVERAGE, duo=MIN_GAMES_DUO))
+    return embed
+
+
+def build_week_embeds(
+    results: list[PlayerResults],
+    games: list[PlayedGame],
+    week: Week,
+    title: str,
+    lang: str = DEFAULT_LANGUAGE,
+) -> list[discord.Embed]:
+    """Classement de la semaine, suivi des awards s'il y en a."""
+    embeds = [build_leaderboard_embed(results, week, title, lang)]
+    if awards := build_awards_embed(compute_awards(games, lang), lang):
+        embeds.append(awards)
+    return embeds

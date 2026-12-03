@@ -14,7 +14,7 @@ from discord.ext import commands
 
 from database import TrackedPlayer
 from embeds.goals import build_goals_embed
-from embeds.leaderboard import build_leaderboard_embed
+from embeds.leaderboard import build_week_embeds
 from embeds.match import build_match_embed
 from embeds.utils import COLOR_INFO
 from goals import (
@@ -223,10 +223,12 @@ class CommandsCog(commands.Cog):
         assert interaction.guild_id is not None
         weeks_ago = semaine.value if semaine else 0
         week = Week.containing(datetime.now(TIMEZONE), weeks_ago=weeks_ago)
-        results = self.bot.db.results_between(interaction.guild_id, week.start, week.end)
+        db = self.bot.db
+        results = db.results_between(interaction.guild_id, week.start, week.end)
+        games = db.games_between(interaction.guild_id, week.start, week.end)
         lang = self.lang(interaction)
         title = t(lang, "leaderboard_current" if weeks_ago == 0 else "leaderboard_last")
-        await interaction.response.send_message(embed=build_leaderboard_embed(results, week, title, lang))
+        await interaction.response.send_message(embeds=build_week_embeds(results, games, week, title, lang))
 
     # ── Administration ──────────────────────────────────────
     @app_commands.guild_only()

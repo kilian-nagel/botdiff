@@ -201,6 +201,44 @@ MESSAGES: dict[str, dict[str, str]] = {
         "fr": "Parties classées et normales, hors remakes",
         "en": "Ranked and normal games, remakes excluded",
     },
+    # ── Awards de la semaine ───────────────────────────────
+    "awards_title": {"fr": "🏅  Les Awards de la semaine", "en": "🏅  Awards of the week"},
+    "awards_footer": {
+        "fr": "Moyennes à partir de {average} parties, duos à partir de {duo} parties ensemble",
+        "en": "Averages from {average} games, duos from {duo} games together",
+    },
+    "award_climber": {
+        "fr": "📈 **Plus gros grimpeur** : {name} ({lp})",
+        "en": "📈 **Biggest climber**: {name} ({lp})",
+    },
+    "award_faller": {
+        "fr": "📉 **Plus grosse chute** : {name} ({lp})",
+        "en": "📉 **Biggest fall**: {name} ({lp})",
+    },
+    "award_best_duo": {
+        "fr": "🤝 **Meilleur duo** : {names} ({wins}V / {losses}D ensemble)",
+        "en": "🤝 **Best duo**: {names} ({wins}W / {losses}L together)",
+    },
+    "award_cursed_duo": {
+        "fr": "💔 **Duo maudit** : {names} ({wins}V / {losses}D ensemble)",
+        "en": "💔 **Cursed duo**: {names} ({wins}W / {losses}L together)",
+    },
+    "award_kda": {
+        "fr": "🎯 **Meilleur KDA** : {name} ({kda:.2f} KDA sur {games} parties)",
+        "en": "🎯 **Best KDA**: {name} ({kda:.2f} KDA over {games} games)",
+    },
+    "award_deaths": {
+        "fr": "💀 **Le plus de morts** : {name} ({deaths} morts en {games} parties)",
+        "en": "💀 **Most deaths**: {name} ({deaths} deaths in {games} games)",
+    },
+    "award_vision": {
+        "fr": "🙈 **Pire vision** : {name} ({vision:.1f} de vision par partie)",
+        "en": "🙈 **Worst vision**: {name} ({vision:.1f} vision per game)",
+    },
+    "award_spam": {
+        "fr": "🔁 **Champion le plus spammé** : {name} ({games} parties sur {champion})",
+        "en": "🔁 **Most spammed champion**: {name} ({games} games on {champion})",
+    },
     # ── Rangs et tilt ──────────────────────────────────────
     "tier_up": {
         "fr": "🏆 {name} vient de **MONTER de division** ! {old} ➔ **{new}** 🎉",

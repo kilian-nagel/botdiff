@@ -57,14 +57,21 @@ class Rank:
         return (TIER_ORDER.get(tier, 0) * 4 + division) * LP_PER_DIVISION + self.lp
 
 
+def lp_delta(old: Rank | None, new: Rank | None) -> int | None:
+    """LP gagnés (positif) ou perdus (négatif) entre deux rangs, None si inconnu."""
+    if old is None or new is None or old.total_lp is None or new.total_lp is None:
+        return None
+    return new.total_lp - old.total_lp
+
+
 def lp_line(old: Rank | None, new: Rank) -> str:
     """Ligne « LP » de la carte d'une partie classée : variation et rang actuel."""
     if new.lp is None:
         return ""
     current = f"{new.label} ({new.lp} LP)"
-    if old is None or old.total_lp is None or new.total_lp is None:
+    delta = lp_delta(old, new)
+    if delta is None:
         return f"🏅 {current}\n"
-    delta = new.total_lp - old.total_lp
     if delta > 0:
         return f"📈 **+{delta} LP**  •  {current}\n"
     if delta < 0:
