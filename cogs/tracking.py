@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-import zlib
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
@@ -22,7 +21,7 @@ from embeds.goals import build_goals_embed
 from embeds.leaderboard import build_week_embeds
 from embeds.match import build_match_embed
 from goals import Goal, GoalStatus, State, evaluate, player_rank, target_label, total_lp
-from i18n import DEFAULT_LANGUAGE, t, variant, variant_count
+from i18n import DEFAULT_LANGUAGE, t, variant
 from leaderboard import TIMEZONE, Week, counts_for_leaderboard
 from models import Match, match_sort_key
 from ranks import Rank, RankChange, detect_rank_change, find_solo_queue, lp_delta, lp_line
@@ -88,17 +87,6 @@ class CycleCache:
 class TrackingCog(commands.Cog):
     def __init__(self, bot: BotDiff) -> None:
         self.bot = bot
-        # Dernière formulation utilisée par serveur et par message, pour ne pas répéter la même deux fois de suite.
-        self._last_variants: dict[tuple[int, str], int] = {}
-
-    def _variant_index(self, guild_id: int, lang: str, key: str, seed: str) -> int:
-        """Formulation tirée de `seed` (la partie, le joueur…), différente de la précédente sur ce serveur."""
-        count = variant_count(lang, key)
-        index = zlib.crc32(f"{seed}:{key}".encode()) % count
-        if count > 1 and self._last_variants.get((guild_id, key)) == index:
-            index = (index + 1) % count
-        self._last_variants[(guild_id, key)] = index
-        return index
 
     async def cog_load(self) -> None:
         self.check_matches.start()
@@ -190,7 +178,9 @@ class TrackingCog(commands.Cog):
                 entries.append((player, progress))
 
             lang = db.get_language(guild_id)
-            embed = build_goals_embed(entries, t(lang, "goal_reminder_title"), lang, daily=True)
+            embed = build_goals_embed(
+                entries, t(lang, "goal_reminder_title"), lang, daily=True, picker=self.bot.variants
+            )
             try:
                 await channel.send(embed=embed)
                 log_event("goal_reminder", guild_id=guild_id, players=len(entries))
@@ -372,9 +362,7 @@ class TrackingCog(commands.Cog):
         )
         names = ", ".join(f"**{r.display}**" for r in refs)
         key = "game_finished" if len(refs) == 1 else "game_finished_many"
-        intro = variant(
-            lang, key, self._variant_index(players[0].guild_id, lang, key, match.match_id), names=names
-        )
+        intro = self.bot.variants.pick(players[0].guild_id, lang, key, names=names)
         try:
             await channel.send(
                 content=intro,
@@ -395,7 +383,7 @@ class TrackingCog(commands.Cog):
 
         for player in tilted:
             try:
-                index = self._variant_index(player.guild_id, lang, "tilt", f"{player.puuid}:{match.match_id}")
+                index = self.bot.variants.index(player.guild_id, lang, "tilt")
                 await channel.send(tilt_message(player, lang, index))
             except discord.HTTPException as exc:
                 logger.error("Impossible d'envoyer l'alerte tilt : %s", exc)
@@ -410,7 +398,7 @@ class TrackingCog(commands.Cog):
 
         change = detect_rank_change(player.ref, old, new)
         if change is not None:
-            index = self._variant_index(player.guild_id, lang, change.key, f"{player.puuid}:{new.label}")
+            index = self.bot.variants.index(player.guild_id, lang, change.key)
             await self._send_rank_change(change, channel, lang, index)
 
         if old != new:
@@ -445,10 +433,10 @@ class TrackingCog(commands.Cog):
         db.update_goal(player.puuid, player.guild_id, **updates)
         if key is None:
             return
-        message = variant(
+        message = self.bot.variants.pick(
+            player.guild_id,
             lang,
             key,
-            progress.rotation(key),
             who=f"<@{player.discord_id}>" if player.discord_id else "",
             player=player.ref.display,
             target=target_label(goal.target_tier, goal.target_division),
@@ -462,14 +450,14 @@ class TrackingCog(commands.Cog):
             logger.error("Impossible d'envoyer l'alerte d'objectif : %s", exc)
 
     async def _send_rank_change(
-        self, change: RankChange, channel: Any, lang: str = DEFAULT_LANGUAGE, rotation: int = 0
+        self, change: RankChange, channel: Any, lang: str = DEFAULT_LANGUAGE, index: int = 0
     ) -> None:
         banner = change.banner()
         try:
             if banner is None:
-                await channel.send(change.message(lang, rotation))
+                await channel.send(change.message(lang, index))
             else:
-                embed = discord.Embed(description=change.message(lang, rotation), color=RANK_BANNER_COLOR)
+                embed = discord.Embed(description=change.message(lang, index), color=RANK_BANNER_COLOR)
                 embed.set_image(url="attachment://rank_change.png")
                 await channel.send(embed=embed, file=discord.File(banner, filename="rank_change.png"))
         except discord.HTTPException as exc:
@@ -482,8 +470,8 @@ def _stored_rank(player: TrackedPlayer) -> Rank | None:
     return Rank(player.solo_tier, player.solo_rank, player.solo_lp)
 
 
-def tilt_message(player: TrackedPlayer, lang: str = DEFAULT_LANGUAGE, rotation: int = 0) -> str:
-    return variant(lang, "tilt", rotation, player=player.ref.display, count=TILT_STREAK)
+def tilt_message(player: TrackedPlayer, lang: str = DEFAULT_LANGUAGE, index: int = 0) -> str:
+    return variant(lang, "tilt", index, player=player.ref.display, count=TILT_STREAK)
 
 
 async def setup(bot: BotDiff) -> None:

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import random
 import string
 import time
-from dataclasses import replace
 from datetime import date, datetime
 
 import pytest
@@ -16,16 +16,17 @@ from goals import (
     State,
     evaluate,
     parse_deadline,
-    rotation,
     set_comment_key,
     target_label,
     total_lp,
 )
-from i18n import LANGUAGES, MESSAGE_VARIANTS, variant
+from i18n import LANGUAGES, MESSAGE_VARIANTS, VariantPicker
 from leaderboard import TIMEZONE
 from ranks import Rank
 
-from .conftest import GUILD_ID, OTHER_USER_ID, PA, PB, USER_ID, FakeInteraction, embeds_of, invoke
+from .conftest import GUILD_2, GUILD_ID, OTHER_USER_ID, PA, PB, USER_ID, FakeInteraction, embeds_of, invoke
+
+OTHER_GUILD = GUILD_2
 
 NOW = datetime(2026, 12, 3, 19, 0, tzinfo=TIMEZONE)
 GOLD_II_40 = 3 * 400 + 2 * 100 + 40  # 1440
@@ -434,19 +435,69 @@ def test_variantes_completes_dans_chaque_langue() -> None:
                 assert _fields(text) <= reference, (key, lang, text)
 
 
-def test_jamais_la_meme_phrase_deux_jours_de_suite() -> None:
-    goal = make_goal(start_lp=1000, last_lp=1000)
-    previous = None
-    for offset in range(30):
-        day = datetime.fromordinal(NOW.toordinal() + offset).replace(hour=19, tzinfo=TIMEZONE)
-        progress = evaluate(replace(goal, last_played_at=int(day.timestamp())), Rank("GOLD", "III", 50), day)
-        key = "goal_state_on_track"
-        text = variant("fr", key, progress.rotation(key), wins="13 victoires")
-        assert text != previous
-        previous = text
+def test_tirage_sans_repetition_recente() -> None:
+    picker = VariantPicker(random.Random(1))
+    key, count = "goal_state_on_track", len(MESSAGE_VARIANTS["goal_state_on_track"]["fr"])
+    indexes = [picker.index(GUILD_ID, "fr", key) for _ in range(200)]
+    window = count // 2 + 1
+    # Jamais une formulation reprise parmi les dernières (la moitié de la liste).
+    for i in range(len(indexes) - window + 1):
+        assert len(set(indexes[i : i + window])) == window
+    assert set(indexes) == set(range(count))  # toutes finissent par sortir
+    assert indexes[:20] != [indexes[0]] * 20  # et pas dans un ordre figé
+    assert len({tuple(indexes[i : i + count]) for i in range(0, 60, count)}) > 1
 
 
-def test_joueurs_decales() -> None:
-    day = NOW.date()
-    rotations = {rotation(f"puuid-{i}", day, "goal_state_far") % 6 for i in range(20)}
-    assert len(rotations) > 1  # tout le monde n'a pas la même phrase le même jour
+def test_historique_par_serveur() -> None:
+    picker = VariantPicker(random.Random(2))
+    picker.index(GUILD_ID, "fr", "goal_state_far")
+    # Un autre serveur n'est pas gêné par l'historique du premier : toutes les phrases restent possibles.
+    seen = {
+        VariantPicker(random.Random(seed)).index(OTHER_GUILD, "fr", "goal_state_far") for seed in range(50)
+    }
+    assert len(seen) == len(MESSAGE_VARIANTS["goal_state_far"]["fr"])
+
+
+async def test_deux_objectifs_fixes_a_la_suite_ont_des_commentaires_differents(tracked_bot, cmds, db) -> None:
+    # Alice (Gold I 50) vise Platinum III, Bob (Silver II 50) vise Gold III : 150 et 250 LP, « raisonnable ».
+    db.link_discord(PA, GUILD_ID, USER_ID)
+    db.link_discord(PB, GUILD_ID, OTHER_USER_ID)
+    comments = []
+    for user, tier, division in ((USER_ID, "PLATINUM", "III"), (OTHER_USER_ID, "GOLD", "III")):
+        it = FakeInteraction(tracked_bot, user_id=user)
+        await invoke(cmds, cmds.goal, it, action("set"), choice(tier), choice(division), None, None, None)
+        comments.append(it.sent[0]["content"].split("\n")[-1])
+    alice, bob = comments
+    params = {"current": "", "days": 1}
+    alice_n = _variant_number(
+        alice, "goal_set_reasonable", target="Platinum III", wins="8 victoires", **params
+    )
+    bob_n = _variant_number(bob, "goal_set_reasonable", target="Gold III", wins="13 victoires", **params)
+    # Même niveau, mais pas la même formulation : le bot ne reprend pas la phrase qu'il vient d'utiliser.
+    assert alice_n != bob_n
+
+
+async def test_point_quotidien_phrases_differentes_pour_le_meme_etat(
+    tracked_bot, tracking, db, channel
+) -> None:
+    now = int(NOW.timestamp())
+    db.update_rank(PA, GUILD_ID, "GOLD", "II", 40)
+    db.update_rank(PB, GUILD_ID, "GOLD", "II", 40)
+    db.set_goal(PA, GUILD_ID, "PLATINUM", "IV", 1440, None, now)
+    db.set_goal(PB, GUILD_ID, "PLATINUM", "IV", 1440, None, now)
+
+    await tracking.post_goal_reminders(now=NOW)
+
+    alice, bob = embeds_of(channel.sent[0])[0].description.split("\n\n")
+    alice_state, bob_state = alice.split("\n")[-1], bob.split("\n")[-1]
+    assert {alice_state, bob_state} <= one_of("goal_state_far", wins="8 victoires")
+    assert alice_state != bob_state
+
+
+def _variant_number(text: str, key: str, **params) -> int:
+    """Numéro de la formulation de `key` qui a produit `text`."""
+    matches = [
+        i for i, template in enumerate(MESSAGE_VARIANTS[key]["fr"]) if template.format(**params) == text
+    ]
+    assert len(matches) == 1, text
+    return matches[0]

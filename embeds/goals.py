@@ -17,7 +17,7 @@ from goals import (
     rank_label,
     target_label,
 )
-from i18n import format_day, plural, t, variant
+from i18n import VariantPicker, format_day, plural, t
 from leaderboard import TIMEZONE
 
 from .utils import COLOR_INFO
@@ -35,11 +35,11 @@ def _target(progress: Progress) -> str:
     return target_label(progress.goal.target_tier, progress.goal.target_division)
 
 
-def _state_message(progress: Progress, lang: str) -> str:
+def _state_message(progress: Progress, lang: str, picker: VariantPicker) -> str:
     goal, target = progress.goal, _target(progress)
     if goal.status == GoalStatus.FAILED:
         key = "goal_state_failed"
-        return variant(lang, key, progress.rotation(key), target=target)
+        return picker.pick(progress.goal.guild_id, lang, key, target=target)
     if goal.status == GoalStatus.ACHIEVED or progress.state is State.REACHED:
         message = t(lang, "goal_state_reached")
         if goal.achieved_at:
@@ -48,20 +48,22 @@ def _state_message(progress: Progress, lang: str) -> str:
         return message
     if progress.state is State.UNRANKED:
         key = "goal_state_unranked"
-        return variant(lang, key, progress.rotation(key))
+        return picker.pick(progress.goal.guild_id, lang, key)
     if progress.state is State.BELOW_START:
         assert progress.current is not None
         key = "goal_state_below_start"
-        return variant(lang, key, progress.rotation(key), target=target, current=rank_label(progress.current))
+        return picker.pick(
+            progress.goal.guild_id, lang, key, target=target, current=rank_label(progress.current)
+        )
     wins = plural(lang, progress.wins_needed, "goal_win")
     if progress.state is State.CLOSE:
         key = "goal_state_close"
-        return variant(lang, key, progress.rotation(key), remaining=progress.remaining_lp, wins=wins)
+        return picker.pick(progress.goal.guild_id, lang, key, remaining=progress.remaining_lp, wins=wins)
     if progress.days_left is not None and progress.days_left <= DEADLINE_WARNING_DAYS:
         key = "goal_state_rush"
-        return variant(lang, key, progress.rotation(key), wins=wins, days=max(progress.days_left, 1))
+        return picker.pick(progress.goal.guild_id, lang, key, wins=wins, days=max(progress.days_left, 1))
     key = "goal_state_on_track" if progress.state is State.ON_TRACK else "goal_state_far"
-    return variant(lang, key, progress.rotation(key), wins=wins)
+    return picker.pick(progress.goal.guild_id, lang, key, wins=wins)
 
 
 def _details(progress: Progress, lang: str, daily: bool) -> list[str]:
@@ -88,17 +90,26 @@ def _details(progress: Progress, lang: str, daily: bool) -> list[str]:
     return details
 
 
-def goal_entry(player: TrackedPlayer, progress: Progress, lang: str, daily: bool = False) -> str:
+def goal_entry(
+    player: TrackedPlayer,
+    progress: Progress,
+    lang: str,
+    daily: bool = False,
+    picker: VariantPicker | None = None,
+) -> str:
+    picker = picker or VariantPicker()
     current = rank_label(progress.current) if progress.current else t(lang, "unranked")
     lines = [f"**{player.ref.display}** — {current} → **{_target(progress)}**"]
     if details := _details(progress, lang, daily):
         lines.append("  •  ".join(details))
-    lines.append(_state_message(progress, lang))
+    lines.append(_state_message(progress, lang, picker))
     active = progress.goal.status == GoalStatus.ACTIVE and progress.state is not State.REACHED
     if active and progress.inactive_days >= INACTIVE_DAYS:
         key = "goal_inactive"
         lines.append(
-            variant(lang, key, progress.rotation(key), days=progress.inactive_days, target=_target(progress))
+            picker.pick(
+                progress.goal.guild_id, lang, key, days=progress.inactive_days, target=_target(progress)
+            )
         )
     return "\n".join(lines)
 
@@ -112,12 +123,20 @@ def _sort_key(progress: Progress) -> tuple[int, float]:
 
 
 def build_goals_embed(
-    entries: list[tuple[TrackedPlayer, Progress]], title: str | None, lang: str, daily: bool = False
+    entries: list[tuple[TrackedPlayer, Progress]],
+    title: str | None,
+    lang: str,
+    daily: bool = False,
+    picker: VariantPicker | None = None,
 ) -> discord.Embed:
+    """Une entrée par objectif. `picker` : celui du bot, pour varier les phrases d'un message à l'autre."""
+    picker = picker or VariantPicker()
     entries = sorted(entries, key=lambda e: _sort_key(e[1]))[:MAX_ENTRIES]
     embed = discord.Embed(
         title=title,
-        description="\n\n".join(goal_entry(player, progress, lang, daily) for player, progress in entries),
+        description="\n\n".join(
+            goal_entry(player, progress, lang, daily, picker) for player, progress in entries
+        ),
         color=COLOR_INFO,
     )
     embed.set_footer(text=t(lang, "goal_footer", lp=LP_PER_WIN))

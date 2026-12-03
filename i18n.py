@@ -7,6 +7,9 @@ de chaque membre : texte de base en anglais, traduit en français par CommandTra
 
 from __future__ import annotations
 
+import random
+from collections import defaultdict, deque
+from collections.abc import Hashable
 from datetime import date
 
 import discord
@@ -785,11 +788,38 @@ def variant_count(lang: str, key: str) -> int:
     return len(texts.get(lang) or texts[DEFAULT_LANGUAGE])
 
 
-def variant(lang: str, key: str, rotation: int, **kwargs: object) -> str:
-    """Une des formulations de `key` : la n° `rotation` (modulo leur nombre)."""
+def variant(lang: str, key: str, index: int, **kwargs: object) -> str:
+    """Une des formulations de `key` : la n° `index` (modulo leur nombre)."""
     texts = MESSAGE_VARIANTS[key]
     options = texts.get(lang) or texts[DEFAULT_LANGUAGE]
-    return options[rotation % len(options)].format(**kwargs)
+    return options[index % len(options)].format(**kwargs)
+
+
+class VariantPicker:
+    """Tire une formulation au hasard, sans reprendre celles utilisées récemment au même endroit.
+
+    L'historique est tenu par « portée » (en pratique, le serveur Discord) et par message :
+    la moitié des formulations d'un message, les plus récentes, sont exclues du tirage.
+    Deux messages de suite sont donc toujours différents, et avec 6 formulations,
+    trois messages de suite aussi.
+    """
+
+    def __init__(self, rng: random.Random | None = None) -> None:
+        self._rng = rng or random.Random()
+        self._recent: dict[tuple[Hashable, str], deque[int]] = defaultdict(deque)
+
+    def index(self, scope: Hashable, lang: str, key: str) -> int:
+        count = variant_count(lang, key)
+        recent = self._recent[(scope, key)]
+        candidates = [i for i in range(count) if i not in recent] or list(range(count))
+        index = self._rng.choice(candidates)
+        recent.append(index)
+        while len(recent) > count // 2:
+            recent.popleft()
+        return index
+
+    def pick(self, scope: Hashable, lang: str, key: str, **kwargs: object) -> str:
+        return variant(lang, key, self.index(scope, lang, key), **kwargs)
 
 
 def has(key: str) -> bool:

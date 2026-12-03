@@ -263,15 +263,14 @@ async def test_alerte_tilt_une_seule_fois_par_serie(tracked_bot, tracking, riot,
     assert players_by_puuid(tracked_bot)[PB].streak == -5
 
 
-def test_formulation_jamais_repetee_deux_fois_de_suite(tracking) -> None:
-    # Même graine (même partie) : la formulation change quand même d'un appel à l'autre.
-    indexes = [tracking._variant_index(GUILD_ID, "fr", "game_finished", "EUW1_100") for _ in range(10)]
-    assert all(a != b for a, b in zip(indexes, indexes[1:], strict=False))
-    # Chaque serveur a son propre historique.
-    first = tracking._variant_index(GUILD_2, "fr", "game_finished", "EUW1_100")
-    assert first == indexes[0]
+async def test_deux_alertes_de_suite_ont_des_phrases_differentes(
+    tracked_bot, tracking, riot, channel
+) -> None:
+    await tracking.run_cycle()
+    riot.match_ids[PB] = ["EUW1_301", "EUW1_300", "EUW1_100"]  # deux parties de Bob
 
+    await tracking.run_cycle()
 
-def test_formulations_variees_selon_la_partie(tracking) -> None:
-    indexes = {tracking._variant_index(GUILD_ID, "fr", "tilt", f"puuid:EUW1_{i}") for i in range(30)}
-    assert len(indexes) > 3
+    first, second = (m["content"] for m in channel.sent if m.get("view") is not None)
+    assert first != second
+    assert {first, second} <= variants_of("game_finished", names="**Bob#EUW**")
