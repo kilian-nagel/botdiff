@@ -13,6 +13,8 @@ from aiohttp import web
 import riot_api
 from riot_api import RateLimiter, RiotAPI, RiotAPIError, parse_rate_limits, region_for_platform
 
+from .conftest import FakeRiot
+
 
 @pytest.fixture
 async def server() -> Any:
@@ -204,3 +206,42 @@ def test_region_for_platform_inconnue() -> None:
 def test_account_v1_jamais_sur_sea() -> None:
     assert RiotAPI("K", region="europe").account_region == "europe"
     assert RiotAPI("K", region="sea").account_region == "asia"
+
+
+# ── Cache des parties ───────────────────────────────────────
+async def test_partie_en_cache_une_seule_requete() -> None:
+    riot = FakeRiot()
+    first = await riot.get_match("EUW1_200")
+    again = await riot.get_match("EUW1_200")
+    await riot.get_recent_matches("puuid-A", 1)  # EUW1_100, pas encore en cache
+    await riot.get_recent_matches("puuid-A", 1)
+
+    assert again is first
+    assert riot.calls["match_detail"] == 2
+
+
+async def test_demandes_simultanees_partagent_la_requete() -> None:
+    riot = FakeRiot()
+    results = await asyncio.gather(*(riot.get_match("EUW1_200") for _ in range(5)))
+
+    assert riot.calls["match_detail"] == 1
+    assert all(m is results[0] for m in results)
+
+
+async def test_erreur_non_mise_en_cache() -> None:
+    riot = FakeRiot()
+    for _ in range(2):
+        with pytest.raises(RiotAPIError):
+            await riot.get_match("EUW1_999")
+
+    assert riot.calls["match_detail"] == 2
+
+
+async def test_cache_limite_en_taille(monkeypatch) -> None:
+    riot = FakeRiot()
+    monkeypatch.setattr(riot, "MATCH_CACHE_SIZE", 2)
+    for match_id in ("EUW1_100", "EUW1_200", "EUW1_300"):
+        await riot.get_match(match_id)
+    await riot.get_match("EUW1_100")  # le plus ancien a été évincé
+
+    assert riot.calls["match_detail"] == 4
