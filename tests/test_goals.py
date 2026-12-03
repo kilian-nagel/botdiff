@@ -432,7 +432,7 @@ def test_tirage_sans_repetition_recente() -> None:
         assert len(set(indexes[i : i + window])) == window
     assert set(indexes) == set(range(count))  # toutes finissent par sortir
     assert indexes[:20] != [indexes[0]] * 20  # et pas dans un ordre figé
-    assert len({tuple(indexes[i : i + count]) for i in range(0, 60, count)}) > 1
+    assert len({tuple(indexes[i : i + count]) for i in range(0, 10 * count, count)}) > 1
 
 
 def test_historique_par_serveur() -> None:
