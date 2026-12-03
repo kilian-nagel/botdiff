@@ -72,7 +72,7 @@ def test_messages_de_changement(old, new, key) -> None:
     params = {"name": "**Alice#EUW**", "old": old.label, "new": new.label}
     expected = variants_of(key, **params)
     # Toutes les formulations sont atteignables, et toutes citent le nouveau rang.
-    assert {change.message(rotation=i) for i in range(len(expected))} == expected
+    assert {change.message(index=i) for i in range(len(expected))} == expected
     assert all(f"**{new.label}**" in text for text in expected)
 
 

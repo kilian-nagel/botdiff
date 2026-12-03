@@ -7,7 +7,6 @@ Les rangs sont comparés en LP cumulés depuis Iron IV (voir Rank.total_lp) : un
 from __future__ import annotations
 
 import math
-import zlib
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from enum import Enum
@@ -112,15 +111,6 @@ def rank_label(rank: Rank) -> str:
     return f"{target_label(rank.tier, rank.division)} {rank.lp or 0} LP"
 
 
-def rotation(puuid: str, day: date, key: str) -> int:
-    """Numéro de variante d'un message : avance d'un cran chaque jour, décalé selon le joueur.
-
-    Deux jours de suite donnent donc deux formulations différentes, et deux joueurs dans
-    le même état n'ont pas forcément la même phrase.
-    """
-    return day.toordinal() + zlib.crc32(f"{puuid}:{key}".encode())
-
-
 def set_comment_key(current_lp: int | None, target_lp: int, days_left: int | None) -> str:
     """Clé de la réaction à /goal set : distance, joueur non classé ou date limite intenable."""
     if current_lp is None:
@@ -158,10 +148,6 @@ class Progress:
     daily_delta: int | None  # variation depuis le dernier rappel
     inactive_days: int
     days_left: int | None  # None : pas de date limite
-    day: date  # jour de l'évaluation (fuseau du bot), pour choisir les formulations
-
-    def rotation(self, key: str) -> int:
-        return rotation(self.goal.puuid, self.day, key)
 
     @property
     def wins_needed(self) -> int:
@@ -179,7 +165,7 @@ def evaluate(goal: Goal, current: Rank | None, now: datetime) -> Progress:
 
     current_lp = total_lp(current)
     if current_lp is None:
-        return Progress(goal, None, State.UNRANKED, None, None, None, inactive_days, days_left, today)
+        return Progress(goal, None, State.UNRANKED, None, None, None, inactive_days, days_left)
 
     target = goal.target_lp
     start = goal.start_lp if goal.start_lp is not None else current_lp
@@ -197,4 +183,4 @@ def evaluate(goal: Goal, current: Rank | None, now: datetime) -> Progress:
         state = State.ON_TRACK
     else:
         state = State.FAR
-    return Progress(goal, current, state, remaining, percent, delta, inactive_days, days_left, today)
+    return Progress(goal, current, state, remaining, percent, delta, inactive_days, days_left)

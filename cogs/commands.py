@@ -5,7 +5,6 @@ from __future__ import annotations
 import logging
 import math
 import time
-import zlib
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -29,12 +28,11 @@ from goals import (
     parse_deadline,
     player_rank,
     rank_label,
-    rotation,
     set_comment_key,
     target_label,
     total_lp,
 )
-from i18n import LANGUAGES, format_day, plural, t, variant
+from i18n import LANGUAGES, format_day, plural, t
 from leaderboard import TIMEZONE, Week
 from models import PlayerRef
 from ranks import APEX_TIERS, Rank, find_solo_queue
@@ -277,8 +275,8 @@ class CommandsCog(commands.Cog):
         match = await self.bot.riot.get_match(match_ids[0])
         embeds, files, view = await build_match_embed(match, [player], lang=lang)
         await interaction.followup.send(
-            content=variant(
-                lang, "game_finished", zlib.crc32(match.match_id.encode()), names=f"**{player.display}**"
+            content=self.bot.variants.pick(
+                interaction.guild_id, lang, "game_finished", names=f"**{player.display}**"
             ),
             embeds=embeds,
             files=files,
@@ -418,10 +416,10 @@ class CommandsCog(commands.Cog):
         )
         days_left = (deadline - today).days if deadline else None
         key = set_comment_key(current_lp, target_lp, days_left)
-        comment = variant(
+        comment = self.bot.variants.pick(
+            interaction.guild_id,
             lang,
             key,
-            rotation(player.puuid, today, key),
             target=target,
             current=rank_label(current) if current else t(lang, "unranked"),
             wins=plural(lang, math.ceil(max(target_lp - (current_lp or 0), 0) / LP_PER_WIN), "goal_win"),
@@ -445,7 +443,9 @@ class CommandsCog(commands.Cog):
             if riot_id:
                 raise UserFacingError("goal_none", player=players[0].ref.display)
             raise UserFacingError("goal_none_self")
-        await interaction.response.send_message(embed=build_goals_embed(entries, None, lang))
+        await interaction.response.send_message(
+            embed=build_goals_embed(entries, None, lang, picker=self.bot.variants)
+        )
 
     async def _goal_remove(
         self, interaction: discord.Interaction, riot_id: str | None, tag: str | None
@@ -474,7 +474,7 @@ class CommandsCog(commands.Cog):
             await interaction.response.send_message(t(lang, "goals_empty"))
             return
         await interaction.response.send_message(
-            embed=build_goals_embed(entries, t(lang, "goals_title"), lang)
+            embed=build_goals_embed(entries, t(lang, "goals_title"), lang, picker=self.bot.variants)
         )
 
     def _goal_progress(

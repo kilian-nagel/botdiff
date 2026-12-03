@@ -65,7 +65,7 @@ Les messages qui reviennent souvent ont plusieurs formulations (5 à 6 chacun, e
 - l'alerte tilt ;
 - les messages des objectifs de rang.
 
-La formulation dépend de la partie ou du joueur, et le bot ne reprend jamais deux fois de suite la même sur un serveur. Les textes sont dans `MESSAGE_VARIANTS` (`i18n.py`) : pour en ajouter, il suffit de compléter une liste.
+La formulation est **tirée au hasard** à chaque message, en excluant les plus récentes sur le serveur (la moitié de la liste) : deux messages de suite ne sont jamais identiques, même pour deux joueurs différents. Par exemple, deux personnes qui fixent leur objectif l'une après l'autre ont deux commentaires différents, et dans le point quotidien, deux joueurs dans la même situation n'ont pas la même phrase. Les textes sont dans `MESSAGE_VARIANTS` (`i18n.py`) : pour en ajouter, il suffit de compléter une liste. Le tirage est fait par `VariantPicker`.
 
 ## Classement de la semaine
 

@@ -13,7 +13,7 @@ from audit import command_name, log_command
 from database import Database
 from embeds import utils as embed_utils
 from embeds.views import MatchDetailsButton, ProfileButton
-from i18n import CommandTranslator
+from i18n import CommandTranslator, VariantPicker
 from riot_api import RiotAPI
 
 logger = logging.getLogger("botdiff.bot")
@@ -37,6 +37,8 @@ class BotDiff(commands.Bot):
         self.riot = riot_api
         self.db = db
         self.platform = platform
+        # Formulations des messages : tirées au hasard, sans répéter les dernières (par serveur).
+        self.variants = VariantPicker()
 
     async def setup_hook(self) -> None:
         for extension in EXTENSIONS:

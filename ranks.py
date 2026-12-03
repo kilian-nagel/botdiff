@@ -99,12 +99,12 @@ class RankChange:
             return "tier_up" if self.tier_changed else "rank_up"
         return "tier_down" if self.tier_changed else "rank_down"
 
-    def message(self, lang: str = DEFAULT_LANGUAGE, rotation: int = 0) -> str:
-        """Message de montée / descente, formulation n° `rotation`."""
+    def message(self, lang: str = DEFAULT_LANGUAGE, index: int = 0) -> str:
+        """Message de montée / descente, formulation n° `index`."""
         return variant(
             lang,
             self.key,
-            rotation,
+            index,
             name=f"**{self.player.display}**",
             old=self.old.label,
             new=self.new.label,
