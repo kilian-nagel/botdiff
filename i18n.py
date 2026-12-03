@@ -220,6 +220,116 @@ MESSAGES: dict[str, dict[str, str]] = {
             "someone take their keyboard away ⌨️🔥"
         ),
     },
+    # ── Objectifs de rang ──────────────────────────────────
+    "unranked": {"fr": "Non classé", "en": "Unranked"},
+    "goal_win": {"fr": "victoire", "en": "win"},
+    "goal_need_link": {
+        "fr": "Pour fixer un objectif, lie d'abord ton compte LoL avec `/link` 🔗",
+        "en": "To set a goal, first link your LoL account with `/link` 🔗",
+    },
+    "goal_account_not_linked": {
+        "fr": "**{player}** n'est lié à aucun membre : lie-le d'abord avec `/link`.",
+        "en": "**{player}** is not linked to any member: link it first with `/link`.",
+    },
+    "goal_forbidden": {
+        "fr": (
+            "L'objectif de **{player}** appartient à <@{member}> : seul ce membre"
+            " ou un membre avec la permission « Gérer le serveur » peut le modifier."
+        ),
+        "en": (
+            "**{player}**'s goal belongs to <@{member}>: only that member"
+            " or a member with the Manage Server permission can change it."
+        ),
+    },
+    "goal_already_there": {
+        "fr": "**{player}** est déjà **{current}** : vise plus haut que {target} 😏",
+        "en": "**{player}** is already **{current}**: aim higher than {target} 😏",
+    },
+    "goal_bad_date": {
+        "fr": "Date invalide : utilise le format JJ/MM/AAAA (ex : 31/12/2026).",
+        "en": "Invalid date: use the DD/MM/YYYY format (e.g. 31/12/2026).",
+    },
+    "goal_past_date": {
+        "fr": "La date limite doit être aujourd'hui ou plus tard.",
+        "en": "The deadline must be today or later.",
+    },
+    "goal_set": {
+        "fr": "🎯 Objectif fixé pour **{player}** : **{target}**{deadline}.\nDépart : {start}. Point quotidien à 19 h !",
+        "en": "🎯 Goal set for **{player}**: **{target}**{deadline}.\nStarting from: {start}. Daily check at 7 pm!",
+    },
+    "goal_set_deadline": {"fr": " avant le {date}", "en": " by {date}"},
+    "goal_none": {
+        "fr": "**{player}** n'a pas d'objectif en cours. Fixe-en un avec `/goal set`.",
+        "en": "**{player}** has no goal yet. Set one with `/goal set`.",
+    },
+    "goal_none_self": {
+        "fr": "Tu n'as aucun objectif en cours. Fixe-en un avec `/goal set` 🎯",
+        "en": "You have no goal yet. Set one with `/goal set` 🎯",
+    },
+    "goals_empty": {
+        "fr": "🎯 Aucun objectif sur ce serveur pour l'instant. Lance-toi avec `/goal set` !",
+        "en": "🎯 No goals on this server yet. Get started with `/goal set`!",
+    },
+    "goal_removed": {
+        "fr": "🏳️ **{player}** abandonne son objectif **{target}**. On ne dira rien… ou presque.",
+        "en": "🏳️ **{player}** gives up on **{target}**. We won't say a word… almost.",
+    },
+    "goals_title": {"fr": "🎯  Objectifs du serveur", "en": "🎯  Server goals"},
+    "goal_reminder_title": {"fr": "🎯  Point objectifs du jour", "en": "🎯  Daily goal check"},
+    "goal_footer": {
+        "fr": "Estimation : ~{lp} LP par victoire  •  Solo/Duo uniquement",
+        "en": "Estimate: ~{lp} LP per win  •  Solo/Duo only",
+    },
+    # États (rappels et /goals)
+    "goal_state_unranked": {
+        "fr": "❔ Pas encore classé : les placements d'abord !",
+        "en": "❔ Not ranked yet: placements first!",
+    },
+    "goal_state_reached": {"fr": "✅ Objectif atteint !", "en": "✅ Goal reached!"},
+    "goal_state_below_start": {
+        "fr": "📉 Objectif {target}… et le voilà en {current}. Le goal, c'est vers le haut 💀",
+        "en": "📉 Aiming for {target}… and now down in {current}. The goal is *up* 💀",
+    },
+    "goal_state_close": {
+        "fr": "🔥 Plus que {remaining} LP, ~{wins} et c'est plié !",
+        "en": "🔥 Only {remaining} LP left, ~{wins} and it's done!",
+    },
+    "goal_state_on_track": {
+        "fr": "📈 En bonne voie, encore ~{wins}.",
+        "en": "📈 On track, ~{wins} to go.",
+    },
+    "goal_state_far": {
+        "fr": "🐢 Encore du chemin : ~{wins} nettes.",
+        "en": "🐢 Still a long way: ~{wins} net.",
+    },
+    "goal_state_rush": {
+        "fr": "⏳ Il va falloir accélérer : ~{wins} en {days} j.",
+        "en": "⏳ Time to speed up: ~{wins} in {days} days.",
+    },
+    "goal_state_failed": {
+        "fr": "💀 Date limite dépassée : {target} raté. Il reste les regrets.",
+        "en": "💀 Deadline passed: {target} missed. Only regrets remain.",
+    },
+    "goal_inactive": {
+        "fr": "😴 Aucune classée depuis {days} jours, le {target} ne viendra pas tout seul.",
+        "en": "😴 No ranked game for {days} days, {target} won't come by itself.",
+    },
+    "goal_delta_up": {"fr": "📈 +{lp} LP depuis hier", "en": "📈 +{lp} LP since yesterday"},
+    "goal_delta_down": {"fr": "📉 −{lp} LP depuis hier", "en": "📉 −{lp} LP since yesterday"},
+    "goal_delta_none": {"fr": "➖ 0 LP depuis hier", "en": "➖ 0 LP since yesterday"},
+    "goal_deadline_today": {"fr": "⏰ Dernier jour !", "en": "⏰ Last day!"},
+    "goal_deadline_soon": {"fr": "⏰ J-{days}", "en": "⏰ {days} days left"},
+    "goal_deadline_date": {"fr": "📅 avant le {date}", "en": "📅 by {date}"},
+    "goal_achieved_on": {"fr": "le {date}", "en": "on {date}"},
+    # Alertes immédiates (après une classée)
+    "goal_reached_alert": {
+        "fr": "🎉 {who} **{player}** a atteint son objectif **{target}** ! GG ! Prochain objectif ? `/goal set`",
+        "en": "🎉 {who} **{player}** reached their goal: **{target}**! GG! Next goal? `/goal set`",
+    },
+    "goal_close_alert": {
+        "fr": "🔥 {who} **{player}** n'est plus qu'à **{remaining} LP** de **{target}**, ne lâche rien !",
+        "en": "🔥 {who} **{player}** is only **{remaining} LP** away from **{target}**, keep going!",
+    },
     # ── Files de jeu ───────────────────────────────────────
     "queue_420": {"fr": "Classée Solo/Duo", "en": "Ranked Solo/Duo"},
     "queue_440": {"fr": "Classée Flex", "en": "Ranked Flex"},
@@ -283,6 +393,33 @@ COMMAND_TEXTS_FR = {
     "Language of the bot's messages": "Langue des messages du bot",
     "Riot name of the player (e.g. Faker)": "Nom Riot du joueur (ex : Faker)",
     "Riot name of the player (empty: your linked account)": "Nom Riot du joueur (vide : ton compte lié)",
+    "Rank goals: set yours and see where you stand.": "Objectifs de rang : fixe le tien et vois où tu en es.",
+    "Set your rank goal (Solo/Duo).": "Fixer ton objectif de rang (Solo/Duo).",
+    "Show where a player stands on their goal.": "Voir où un joueur en est de son objectif.",
+    "Give up a goal.": "Abandonner un objectif.",
+    "Every goal on this server and where everyone stands.": (
+        "Tous les objectifs du serveur et où chacun en est."
+    ),
+    "rank": "rang",
+    "Rank to reach": "Rang à atteindre",
+    "division": "division",
+    "Division to reach (IV by default, ignored for Master)": (
+        "Division à atteindre (IV par défaut, ignorée pour Master)"
+    ),
+    "deadline": "date_limite",
+    "Optional deadline, DD/MM/YYYY (e.g. 31/12/2026)": "Date limite facultative, JJ/MM/AAAA (ex : 31/12/2026)",
+    "Iron": "Iron",
+    "Bronze": "Bronze",
+    "Silver": "Silver",
+    "Gold": "Gold",
+    "Platinum": "Platinum",
+    "Emerald": "Emerald",
+    "Diamond": "Diamond",
+    "Master": "Master",
+    "IV": "IV",
+    "III": "III",
+    "II": "II",
+    "I": "I",
     "Tagline (e.g. T1)": "Tagline (ex : T1)",
     "Tagline (optional if the name is tracked and unique on the server)": (
         "Tagline (facultatif si le pseudo est suivi et unique sur le serveur)"

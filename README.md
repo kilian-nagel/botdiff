@@ -71,6 +71,10 @@ Après chaque déploiement, la liste des changements (titre des pull requests me
 | `/profile [riot_id] [tag]`    | Rangs, moyennes sur les 10 dernières parties, champions joués  |
 | `/history [riot_id] [tag]`    | 5 dernières parties                                            |
 | `/leaderboard [semaine]`      | Classement de la semaine : parties jouées et victoires         |
+| `/goal set <rang> [division] [date_limite]` | Fixe son objectif de rang Solo/Duo (compte lié requis) |
+| `/goal show [riot_id] [tag]`  | Où en est un joueur de son objectif (soi par défaut)           |
+| `/goal remove`                | Abandonne son objectif                                         |
+| `/goals`                      | Tous les objectifs du serveur                                  |
 | `/test_alert <riot_id> <tag>` | Envoie l'alerte de la dernière partie, pour tester le rendu    |
 
 Pendant la saisie, `/remove`, `/link`, `/unlink`, `/history` et `/profile` proposent les joueurs suivis sur le serveur. Le tag est facultatif pour un joueur suivi : il est retrouvé à partir du pseudo, sauf si plusieurs joueurs suivis portent le même. `/history` et `/profile` acceptent aussi n'importe quel autre Riot ID (avec son tag). Sans pseudo, ils affichent le compte lié à soi avec `/link` (s'il y en a plusieurs, il faut préciser le pseudo).
@@ -101,6 +105,16 @@ Chaque lundi à 10 h, le bot poste le classement de la semaine écoulée dans le
 
 Seules les parties détectées par le bot comptent : rien n'est récupéré d'avant l'ajout d'un joueur, et si un joueur enchaîne plus de 5 parties pendant un arrêt du bot, seules les 5 dernières sont comptées. Retirer un joueur efface ses résultats.
 
+## Objectifs de rang
+
+Chacun fixe un rang Solo/Duo à atteindre avec `/goal set`, jusqu'à Master, avec une date limite facultative. Il faut d'abord avoir lié son compte avec `/link`. Un membre avec « Gérer le serveur » peut gérer l'objectif d'un autre compte, à condition que ce compte soit lié.
+
+La distance se calcule en LP cumulés : une division vaut 100 LP. Le nombre de victoires restantes est estimé à environ 20 LP par victoire. La progression part du rang au moment où l'objectif est fixé ; pour un joueur non classé, elle part de sa première classée.
+
+- **Chaque jour à 19 h**, le bot poste un point sur les objectifs en cours, sans mentionner personne : progression, LP gagnés ou perdus depuis la veille, compte à rebours si la date limite approche. Le ton dépend de la situation : tout proche, en bonne voie, encore loin, non classé, retombé sous son rang de départ, aucune classée depuis 3 jours.
+- **Après une classée**, le membre lié est mentionné quand il atteint son objectif, et une seule fois quand il passe à moins d'une division.
+- **Date limite dépassée** : l'objectif est annoncé comme raté au point suivant, puis clos.
+
 ## Structure
 
 ```
@@ -113,6 +127,7 @@ riot_api.py         client de l'API Riot, limiteur de débit
 models.py           données d'un match (Match, Participant, PlayerRef)
 ranks.py            comparaison des rangs, messages de montée / descente
 leaderboard.py      classement hebdomadaire : bornes de la semaine, tri
+goals.py            objectifs de rang : distance, progression, état
 database.py         stockage SQLite et migrations
 embeds/             rendu Discord : cartes de partie, profil, images, boutons
 tests/              tests pytest
