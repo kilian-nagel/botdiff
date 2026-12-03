@@ -67,6 +67,8 @@ Secrets à créer dans l'environnement GitHub `production` (Settings → Environ
 | `/leaderboard [semaine]`      | Classement de la semaine : parties jouées et victoires         |
 | `/test_alert <riot_id> <tag>` | Envoie l'alerte de la dernière partie, pour tester le rendu    |
 
+Pendant la saisie, `/remove` et `/history` proposent les joueurs suivis sur le serveur. `/history` accepte aussi n'importe quel autre Riot ID.
+
 `/setup_channel` et `/test_alert` sont réservées par défaut aux membres qui ont la permission « Gérer le serveur ». Les permissions de chaque commande se changent dans Paramètres du serveur > Intégrations.
 
 ## Fonctionnement
