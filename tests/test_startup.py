@@ -16,11 +16,13 @@ async def test_chargement_des_extensions(bot) -> None:
             "history",
             "language",
             "leaderboard",
+            "link",
             "list",
             "profile",
             "remove",
             "setup_channel",
             "test_alert",
+            "unlink",
         ]
         assert bot.get_cog("TrackingCog").check_matches.is_running()
         assert bot.get_cog("TrackingCog").weekly_recap.is_running()

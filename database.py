@@ -1,7 +1,7 @@
 """Couche de persistance SQLite pour BotDiff.
 
 Tables :
-  • tracked_players  – joueurs suivis (riot_id, tag, puuid, guild, dernier match, streak, rang, LP)
+  • tracked_players  – joueurs suivis (riot_id, tag, puuid, guild, dernier match, streak, rang, LP, membre Discord lié)
   • config           – paramètres par serveur (salon d'alerte)
   • match_results    – résultat de chaque partie détectée, pour le classement hebdomadaire
   • guild_settings   – langue des messages de chaque serveur
@@ -35,6 +35,7 @@ class TrackedPlayer:
     solo_tier: str | None = None
     solo_rank: str | None = None
     solo_lp: int | None = None
+    discord_id: int | None = None  # membre Discord lié au compte
 
     @property
     def ref(self) -> PlayerRef:
@@ -125,7 +126,11 @@ def _migration_4_solo_lp(conn: sqlite3.Connection) -> None:
     conn.execute("ALTER TABLE tracked_players ADD COLUMN solo_lp INTEGER")
 
 
-def _migration_5_guild_settings(conn: sqlite3.Connection) -> None:
+def _migration_5_discord_link(conn: sqlite3.Connection) -> None:
+    conn.execute("ALTER TABLE tracked_players ADD COLUMN discord_id INTEGER")
+
+
+def _migration_6_guild_settings(conn: sqlite3.Connection) -> None:
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS guild_settings (
@@ -142,10 +147,13 @@ MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [
     _migration_2_streak_and_rank,
     _migration_3_match_results,
     _migration_4_solo_lp,
-    _migration_5_guild_settings,
+    _migration_5_discord_link,
+    _migration_6_guild_settings,
 ]
 
-_PLAYER_COLUMNS = "riot_id, tag, puuid, guild_id, last_match_id, streak, solo_tier, solo_rank, solo_lp"
+_PLAYER_COLUMNS = (
+    "riot_id, tag, puuid, guild_id, last_match_id, streak, solo_tier, solo_rank, solo_lp, discord_id"
+)
 
 
 class Database:
@@ -205,6 +213,23 @@ class Database:
             (guild_id,),
         ).fetchall()
         return [TrackedPlayer(**dict(r)) for r in rows]
+
+    def find_player(self, riot_id: str, tag: str, guild_id: int) -> TrackedPlayer | None:
+        """Joueur suivi sur ce serveur (Riot ID insensible à la casse)."""
+        row = self.conn.execute(
+            f"SELECT {_PLAYER_COLUMNS} FROM tracked_players"
+            " WHERE LOWER(riot_id)=LOWER(?) AND LOWER(tag)=LOWER(?) AND guild_id=?",
+            (riot_id, tag, guild_id),
+        ).fetchone()
+        return TrackedPlayer(**dict(row)) if row else None
+
+    def link_discord(self, puuid: str, guild_id: int, discord_id: int | None) -> None:
+        """Lie le compte à un membre Discord (None pour délier)."""
+        with self.conn:
+            self.conn.execute(
+                "UPDATE tracked_players SET discord_id=? WHERE puuid=? AND guild_id=?",
+                (discord_id, puuid, guild_id),
+            )
 
     def get_all_players(self) -> list[TrackedPlayer]:
         rows = self.conn.execute(f"SELECT {_PLAYER_COLUMNS} FROM tracked_players ORDER BY rowid").fetchall()

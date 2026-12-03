@@ -39,6 +39,45 @@ MESSAGES: dict[str, dict[str, str]] = {
     },
     "list_title": {"fr": "📋  Joueurs surveillés", "en": "📋  Tracked players"},
     "list_footer": {"fr": "{count} joueur(s)", "en": "{count} player(s)"},
+    "list_footer_linked": {
+        "fr": ", {count} lié(s) à un membre Discord",
+        "en": ", {count} linked to a Discord member",
+    },
+    "linked_to": {"fr": "🔗 Lié à <@{member}>.", "en": "🔗 Linked to <@{member}>."},
+    "linked": {
+        "fr": "🔗 **{player}** est maintenant lié à <@{member}>.",
+        "en": "🔗 **{player}** is now linked to <@{member}>.",
+    },
+    "unlinked": {
+        "fr": "✂️ **{player}** n'est plus lié à <@{member}>.",
+        "en": "✂️ **{player}** is no longer linked to <@{member}>.",
+    },
+    "not_linked": {
+        "fr": "**{player}** n'est lié à aucun membre.",
+        "en": "**{player}** is not linked to any member.",
+    },
+    "unlink_forbidden": {
+        "fr": (
+            "**{player}** est lié à <@{member}> : seul ce membre"
+            " ou un membre avec la permission « Gérer le serveur » peut le délier."
+        ),
+        "en": (
+            "**{player}** is linked to <@{member}>: only that member"
+            " or a member with the “Manage Server” permission can unlink it."
+        ),
+    },
+    "link_others_forbidden": {
+        "fr": "Seuls les membres avec la permission « Gérer le serveur » peuvent lier un compte à quelqu'un d'autre.",
+        "en": "Only members with the “Manage Server” permission can link an account to someone else.",
+    },
+    "already_linked": {
+        "fr": "**{player}** est déjà lié à <@{member}>.",
+        "en": "**{player}** is already linked to <@{member}>.",
+    },
+    "not_tracked": {
+        "fr": "**{player}** n'est pas suivi sur ce serveur : ajoute-le avec `/add`.",
+        "en": "**{player}** is not tracked on this server: add them with `/add`.",
+    },
     "leaderboard_current": {"fr": "🏆  Classement de la semaine", "en": "🏆  This week's leaderboard"},
     "leaderboard_last": {
         "fr": "📅  Classement de la semaine dernière",
@@ -227,6 +266,11 @@ COMMAND_TEXTS_FR = {
     "Show a player's last 5 games.": "Afficher les 5 dernières parties d'un joueur.",
     "Show a player's full profile and stats.": "Afficher le profil complet et les statistiques d'un joueur.",
     "Change the bot's language on this server.": "Changer la langue du bot sur ce serveur.",
+    "Link a tracked LoL account to a Discord member.": "Lier un compte LoL suivi à un membre Discord.",
+    "Unlink a tracked LoL account from its Discord member.": "Délier un compte LoL suivi de son membre Discord.",
+    "member": "membre",
+    "Discord member to link (defaults to you)": "Membre Discord à lier (par défaut, toi)",
+    "Discord member to link (optional)": "Membre Discord à lier (facultatif)",
     "language": "langue",
     "Language of the bot's messages": "Langue des messages du bot",
     "Riot name of the player (e.g. Faker)": "Nom Riot du joueur (ex : Faker)",
