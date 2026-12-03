@@ -82,7 +82,7 @@ Seules les parties détectées par le bot comptent. Retirer un joueur efface ses
 
 ## Objectifs de rang
 
-Chacun peut se fixer un rang Solo/Duo à atteindre (`/goal set`), jusqu'à Master, avec une date limite facultative. Il faut d'abord avoir lié son compte avec `/link`.
+Chacun peut se fixer un rang Solo/Duo à atteindre (`/goal`, action « Fixer mon objectif »), jusqu'à Master, avec une date limite facultative. Il faut d'abord avoir lié son compte avec `/link`.
 
 - **Distance** : calculée en LP cumulés (une division = 100 LP). Le nombre de victoires restantes est estimé à environ **20 LP par victoire**.
 - **Progression** : part du rang au moment où l'objectif est fixé ; pour un joueur non classé, de sa première classée.

@@ -40,7 +40,7 @@ embeds/               rendu Discord
   history.py          /history
   profile.py          /profile
   leaderboard.py      /leaderboard et récap du lundi
-  goals.py            objectifs (/goal show, /goals, point quotidien)
+  goals.py            objectifs (/goal, point quotidien)
   views.py            boutons Profil / Détails / DPM.LOL
   images.py           images (objets, champions, bannière de rang)
   utils.py            couleurs, noms des files, session HTTP, version Data Dragon
@@ -62,7 +62,7 @@ Relance-le quand l'affichage d'un message change, et commite les images.
 
 ## Ajouter une commande
 
-1. Écris-la dans `cogs/commands.py` avec `@app_commands.command` (ou dans un `app_commands.Group` pour des sous-commandes, comme `/goal`). Elle marchera **automatiquement** avec `$` aussi (`cogs/prefix.py` réutilise les commandes slash).
+1. Écris-la dans `cogs/commands.py` avec `@app_commands.command` (pour plusieurs actions, préférer un paramètre à choix comme `action` de `/goal` plutôt qu'un `app_commands.Group` : chaque sous-commande apparaîtrait comme une entrée de plus dans la liste de Discord). Elle marchera **automatiquement** avec `$` aussi (`cogs/prefix.py` réutilise les commandes slash).
 2. Description et paramètres **en anglais**, entourés de `_()` (`from discord.app_commands import locale_str as _`), et leur traduction française dans `COMMAND_TEXTS_FR` (`i18n.py`). Un test échoue s'il en manque une.
 3. Les messages envoyés passent par `t(lang, "clé")` (voir ci-dessous), avec `lang = self.lang(interaction)`.
 4. Pour une commande réservée : `@app_commands.default_permissions(manage_guild=True)`. La version `$` vérifie la même permission.

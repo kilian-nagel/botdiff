@@ -7,9 +7,16 @@ from datetime import UTC, date, datetime
 
 from discord import app_commands
 
-from database import Database, PlayerResults
-from embeds.leaderboard import build_leaderboard_embed
-from leaderboard import TIMEZONE, Week, counts_for_leaderboard, rank_by_games, rank_by_wins
+from database import Database, GameStats, PlayedGame, PlayerResults
+from embeds.leaderboard import build_awards_embed, build_leaderboard_embed
+from leaderboard import (
+    TIMEZONE,
+    Week,
+    compute_awards,
+    counts_for_leaderboard,
+    rank_by_games,
+    rank_by_wins,
+)
 from models import Match
 
 from .conftest import (
@@ -202,3 +209,104 @@ async def test_recap_du_lundi(tracked_bot, tracking, db, channel, channel_2) -> 
     assert "Bob" not in embed.fields[0].value
     # Personne n'a joué sur le serveur 2 : pas de message.
     assert channel_2.sent == []
+
+
+# ── Awards de la semaine ────────────────────────────────────
+def game(
+    name: str,
+    match_id: str,
+    win: bool,
+    k: int = 5,
+    d: int = 5,
+    a: int = 5,
+    vision: int = 20,
+    champ: str = "Ahri",
+    team: int = 100,
+    lp: int | None = None,
+) -> PlayedGame:
+    return PlayedGame(name, "EUW", f"puuid-{name}", match_id, win, k, d, a, vision, champ, team, lp)
+
+
+def test_awards_toutes_categories() -> None:
+    games = [
+        # Alice & Bob en duo : 2 victoires, 1 défaite.
+        game("Alice", "M1", True, k=10, d=1, a=10, champ="Yasuo", lp=20),
+        game("Bob", "M1", True, d=8, vision=5, champ="Garen"),
+        game("Alice", "M2", True, k=8, d=2, a=6, champ="Yasuo", lp=22),
+        game("Bob", "M2", True, d=9, vision=4, champ="Darius"),
+        game("Alice", "M3", False, k=2, d=4, a=3, champ="Yasuo", lp=-18),
+        game("Bob", "M3", False, d=10, vision=6, champ="Teemo"),
+        # Bob & Chloé : 0V / 2D ensemble. Chloé perd des LP.
+        game("Bob", "M4", False, d=3, vision=3, champ="Lux", team=200),
+        game("Chloé", "M4", False, vision=40, team=200, lp=-20),
+        game("Bob", "M5", False, d=2, vision=2, champ="Zed"),
+        game("Chloé", "M5", False, vision=40, lp=-19),
+        # Dan joue contre Alice : pas un duo.
+        game("Dan", "M3", True, team=200),
+    ]
+
+    assert compute_awards(games) == [
+        "📈 **Plus gros grimpeur** : **Alice#EUW** (+24 LP)",
+        "📉 **Plus grosse chute** : **Chloé#EUW** (−39 LP)",
+        "🤝 **Meilleur duo** : **Alice#EUW** & **Bob#EUW** (2V / 1D ensemble)",
+        "💔 **Duo maudit** : **Bob#EUW** & **Chloé#EUW** (0V / 2D ensemble)",
+        "🎯 **Meilleur KDA** : **Alice#EUW** (5.57 KDA sur 3 parties)",
+        "💀 **Le plus de morts** : **Bob#EUW** (32 morts en 5 parties)",
+        "🙈 **Pire vision** : **Bob#EUW** (4.0 de vision par partie)",
+        "🔁 **Champion le plus spammé** : **Alice#EUW** (3 parties sur Yasuo)",
+    ]
+
+
+def test_awards_sans_assez_de_parties() -> None:
+    games = [game("Alice", "M1", True), game("Alice", "M2", False, champ="Lux")]
+    # 2 parties : ni KDA, ni vision, ni champion spammé, ni LP ; seules les morts comptent.
+    assert compute_awards(games) == ["💀 **Le plus de morts** : **Alice#EUW** (10 morts en 2 parties)"]
+
+
+def test_awards_ignorent_les_parties_sans_stats() -> None:
+    old = PlayedGame("Alice", "EUW", "puuid-Alice", "M1", True, None, None, None, None, None, None, None)
+    assert compute_awards([old]) == []
+
+
+def test_embed_awards() -> None:
+    assert build_awards_embed([]) is None
+    embed = build_awards_embed(["🎯 **Meilleur KDA** : **Alice#EUW** (5.29 KDA sur 3 parties)"])
+    assert embed.title == "🏅  Les Awards de la semaine"
+
+
+async def test_stats_et_lp_enregistres_par_la_boucle(tracked_bot, tracking, riot, db) -> None:
+    await tracking.run_cycle()
+    riot.match_ids[PA] = ["EUW1_200", "EUW1_100"]
+    riot.match_ids[PB] = ["EUW1_200", "EUW1_100"]
+    riot.lps[PA] = 71
+
+    await tracking.run_cycle()
+
+    now = int(time.time())
+    games = {g.puuid: g for g in db.games_between(GUILD_ID, now - 60, now + 60)}
+    alice = games[PA]
+    assert (alice.kills, alice.deaths, alice.assists, alice.vision) == (5, 2, 7, 20)
+    assert (alice.champion, alice.team_id, alice.lp_delta) == ("Ahri", 100, 21)
+    assert games[PB].champion == "Lux" and games[PB].lp_delta == 0
+
+
+async def test_recap_avec_awards(tracked_bot, tracking, db, channel) -> None:
+    when = ts(2026, 12, 3, 21, 0)
+    for i in range(3):
+        stats = GameStats(kills=4, deaths=2, assists=6, vision=15, champion="Ahri", team_id=100)
+        db.record_match_result(PA, GUILD_ID, f"EUW1_{i}", True, when + i, stats=stats, lp_delta=20)
+
+    await tracking.post_weekly_recap(now=paris(2026, 12, 7, 10, 0))
+
+    leaderboard, awards = embeds_of(channel.sent[0])
+    assert leaderboard.title == "📅  Classement de la semaine dernière"
+    assert awards.description.split("\n")[0] == "📈 **Plus gros grimpeur** : **Alice#EUW** (+60 LP)"
+    assert "🔁 **Champion le plus spammé** : **Alice#EUW** (3 parties sur Ahri)" in awards.description
+
+
+def test_awards_en_anglais() -> None:
+    games = [game("Alice", "M1", False, d=6), game("Alice", "M2", False, d=4)]
+    assert compute_awards(games, "en") == ["💀 **Most deaths**: **Alice#EUW** (10 deaths in 2 games)"]
+    embed = build_awards_embed(compute_awards(games, "en"), "en")
+    assert embed.title == "🏅  Awards of the week"
+    assert embed.footer.text == "Averages from 3 games, duos from 2 games together"
