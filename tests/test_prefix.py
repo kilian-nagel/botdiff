@@ -164,3 +164,9 @@ async def test_sous_commandes_goal(prefix, db) -> None:
 
     (reply,) = await send(prefix, "$goal all")
     assert reply["content"].startswith("🎯 Aucun objectif")
+
+
+async def test_test_alert_session_en_prefixe(prefix, riot) -> None:
+    riot.match_ids[PA] = ["EUW1_100"]  # partie sans horodatage : pas de session
+    (reply,) = await send(prefix, "$test_alert Alice#EUW session", author=member(USER_ID, manage_guild=True))
+    assert reply["content"] == "❌ Aucune partie récente pour **Alice#EUW**."

@@ -12,7 +12,10 @@ Le verdict raconte la soirée à partir de l'ordre des victoires et des défaite
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Container
 from dataclasses import dataclass
+
+from models import Match
 
 SESSION_GAP = 2 * 60 * 60  # 2 h sans partie : la session est finie
 MIN_GAMES = 1  # en dessous, pas de récap
@@ -175,3 +178,25 @@ def finished_sessions(games: list[SessionGame], now: float) -> list[Session]:
 
 def worth_a_recap(session: Session, now: float) -> bool:
     return session.count >= MIN_GAMES and now - session.ended_at <= MAX_AGE
+
+
+def games_from_matches(matches: list[Match], puuid: str, counted_queues: Container[int]) -> list[SessionGame]:
+    """Parties d'un joueur reconstruites à partir des matchs Riot (pour /test_alert), sans les LP."""
+    games = []
+    for match in matches:
+        p = match.participant(puuid)
+        if p is None or match.ended_at is None or match.queue_id not in counted_queues or match.is_remake(p):
+            continue
+        games.append(
+            SessionGame(
+                match_id=match.match_id,
+                win=p.win,
+                ended_at=match.ended_at,
+                duration=match.duration,
+                champion=p.champion,
+                kills=p.kills,
+                deaths=p.deaths,
+                assists=p.assists,
+            )
+        )
+    return games
