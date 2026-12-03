@@ -1,0 +1,216 @@
+"""Commandes préfixées : « $list », « $history Faker#T1 »… font comme les commandes slash.
+
+Le message est converti en appel de la commande slash du même nom : même code, mêmes
+réponses (postées dans le salon), mêmes erreurs. Nécessite l'intent « Message Content ».
+
+Riot ID : « $history Hide on bush#KR1 » ou « $history Faker T1 ». Les guillemets
+regroupent un argument : « $add "Hide on bush" KR1 ».
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+import shlex
+import types
+from typing import TYPE_CHECKING, Any
+
+import discord
+from discord import AppCommandOptionType, app_commands
+from discord.ext import commands
+
+from i18n import COMMAND_TEXTS_FR, t
+
+if TYPE_CHECKING:
+    from bot import BotDiff
+
+logger = logging.getLogger("botdiff.prefix")
+
+PREFIX = "$"
+MENTION = re.compile(r"<@!?(\d+)>")
+
+
+class PrefixError(Exception):
+    """Message mal formé : la réponse explique comment utiliser la commande."""
+
+    def __init__(self, key: str, **params: Any) -> None:
+        super().__init__(key)
+        self.key = key
+        self.params = params
+
+
+class MessageInteraction:
+    """Ce qu'utilisent les commandes slash d'une Interaction, construit à partir d'un message."""
+
+    def __init__(self, bot: BotDiff, message: discord.Message, command: app_commands.Command) -> None:
+        assert message.guild is not None
+        self.client = bot
+        self.message = message
+        self.guild = message.guild
+        self.guild_id = message.guild.id
+        self.channel = message.channel
+        self.channel_id = message.channel.id
+        self.user = message.author
+        self.permissions = getattr(message.author, "guild_permissions", discord.Permissions.none())
+        self.command = command
+        self.namespace = types.SimpleNamespace()
+        self._replied = False
+        self._deferred = False
+        self.response = _Response(self)
+        self.followup = _Followup(self)
+
+    async def send(self, content: str | None = None, **kwargs: Any) -> None:
+        kwargs.pop("ephemeral", None)  # pas d'éphémère hors des commandes slash
+        kwargs.setdefault("reference", self.message)
+        kwargs.setdefault("mention_author", False)
+        self._replied = True
+        await self.channel.send(content, **kwargs)
+
+
+class _Response:
+    def __init__(self, interaction: MessageInteraction) -> None:
+        self._it = interaction
+
+    def is_done(self) -> bool:
+        return self._it._replied or self._it._deferred
+
+    async def defer(self, **_: Any) -> None:
+        self._it._deferred = True
+        try:
+            await self._it.channel.typing()
+        except (discord.HTTPException, AttributeError, TypeError):
+            pass
+
+    async def send_message(self, content: str | None = None, **kwargs: Any) -> None:
+        await self._it.send(content, **kwargs)
+
+
+class _Followup:
+    def __init__(self, interaction: MessageInteraction) -> None:
+        self._it = interaction
+
+    async def send(self, content: str | None = None, **kwargs: Any) -> None:
+        await self._it.send(content, **kwargs)
+
+
+# ── Analyse des arguments ───────────────────────────────────
+def usage(command: app_commands.Command) -> str:
+    parts = [f"{PREFIX}{command.name}"]
+    names = [p.name for p in command.parameters]
+    if names[:2] == ["riot_id", "tag"]:
+        parts.append("<Pseudo#TAG>" if command.parameters[0].required else "[Pseudo#TAG]")
+        params = command.parameters[2:]
+    else:
+        params = command.parameters
+    for p in params:
+        parts.append(f"<{p.display_name}>" if p.required else f"[{p.display_name}]")
+    return " ".join(parts)
+
+
+def split_arguments(command: app_commands.Command, text: str) -> list[str]:
+    names = [p.name for p in command.parameters]
+    if names[:2] == ["riot_id", "tag"] and "#" in text:
+        name, _, rest = text.partition("#")
+        rest_tokens = rest.split()
+        return [name.strip(), *rest_tokens[:1], *_tokens(" ".join(rest_tokens[1:]))]
+    tokens = _tokens(text)
+    if len(tokens) > len(names) and names:
+        # Trop de mots : le dernier paramètre prend le reste (« $leaderboard last week »).
+        keep = len(names) - 1
+        tokens = [*tokens[:keep], " ".join(tokens[keep:])]
+    return tokens
+
+
+def _tokens(text: str) -> list[str]:
+    try:
+        return shlex.split(text)
+    except ValueError:  # guillemet non fermé
+        return text.split()
+
+
+def _choice_labels(choice: app_commands.Choice) -> set[str]:
+    name = choice._locale_name.message if choice._locale_name else choice.name
+    labels = {str(choice.value), choice.name, name, COMMAND_TEXTS_FR.get(name, name)}
+    return {label.lower() for label in labels}
+
+
+async def convert(guild: discord.Guild, param: app_commands.Parameter, raw: str) -> Any:
+    if param.choices:
+        for choice in param.choices:
+            if raw.lower() in _choice_labels(choice):
+                return choice
+        options = ", ".join(f"`{c.value}`" for c in param.choices)
+        raise PrefixError("prefix_bad_choice", param=param.display_name, choices=options)
+    if param.type in (AppCommandOptionType.user, AppCommandOptionType.mentionable):
+        member = None
+        if match := MENTION.fullmatch(raw) or re.fullmatch(r"(\d+)", raw):
+            member_id = int(match[1])
+            member = guild.get_member(member_id)
+            if member is None:
+                try:
+                    member = await guild.fetch_member(member_id)
+                except discord.HTTPException:
+                    member = None
+        else:
+            member = guild.get_member_named(raw)
+        if member is None:
+            raise PrefixError("prefix_bad_member", member=raw)
+        return member
+    if param.type is AppCommandOptionType.integer:
+        try:
+            return int(raw)
+        except ValueError:
+            raise PrefixError("prefix_bad_value", param=param.display_name) from None
+    return raw
+
+
+async def parse_arguments(guild: discord.Guild, command: app_commands.Command, text: str) -> list[Any]:
+    tokens = split_arguments(command, text)
+    params = command.parameters
+    if any(p.required for p in params[len(tokens) :]):
+        raise PrefixError("prefix_usage")
+    return [await convert(guild, param, raw) for param, raw in zip(params, tokens, strict=False)]
+
+
+class PrefixCog(commands.Cog):
+    def __init__(self, bot: BotDiff) -> None:
+        self.bot = bot
+
+    @commands.Cog.listener()
+    async def on_message(self, message: discord.Message) -> None:
+        if message.author.bot or message.guild is None or not message.content.startswith(PREFIX):
+            return
+        name, _, text = message.content[len(PREFIX) :].strip().partition(" ")
+        command = self.bot.tree.get_command(name.lower())
+        if not isinstance(command, app_commands.Command):
+            return  # pas une commande du bot (ou un « $ » sans rapport)
+        await self.run(message, command, text.strip())
+
+    async def run(self, message: discord.Message, command: app_commands.Command, text: str) -> None:
+        interaction = MessageInteraction(self.bot, message, command)
+        lang = self.bot.db.get_language(interaction.guild_id)
+        required = command.default_permissions
+        if required is not None and not interaction.permissions.is_superset(required):
+            await interaction.send(t(lang, "prefix_forbidden"))
+            return
+        try:
+            args = await parse_arguments(interaction.guild, command, text)
+        except PrefixError as exc:
+            message_text = t(lang, exc.key, **exc.params) if exc.key != "prefix_usage" else ""
+            hint = t(lang, "prefix_usage", usage=usage(command))
+            await interaction.send(f"{message_text}\n{hint}".strip())
+            return
+
+        cog = command.binding
+        try:
+            await command.callback(cog, interaction, *args)  # type: ignore[arg-type]
+        except Exception as exc:
+            handler = getattr(cog, "cog_app_command_error", None)
+            if handler is None:
+                logger.exception("Erreur dans %s%s", PREFIX, command.name)
+                return
+            await handler(interaction, app_commands.CommandInvokeError(command, exc))
+
+
+async def setup(bot: BotDiff) -> None:
+    await bot.add_cog(PrefixCog(bot))

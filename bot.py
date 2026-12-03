@@ -16,12 +16,22 @@ from riot_api import RiotAPI
 
 logger = logging.getLogger("botdiff.bot")
 
-EXTENSIONS = ("cogs.tracking", "cogs.commands")
+EXTENSIONS = ("cogs.tracking", "cogs.commands", "cogs.prefix")
 
 
 class BotDiff(commands.Bot):
-    def __init__(self, riot_api: RiotAPI, db: Database, platform: str = "euw1", **kwargs: Any) -> None:
-        super().__init__(command_prefix=commands.when_mentioned, intents=discord.Intents.default(), **kwargs)
+    def __init__(
+        self,
+        riot_api: RiotAPI,
+        db: Database,
+        platform: str = "euw1",
+        message_content: bool = True,
+        **kwargs: Any,
+    ) -> None:
+        intents = discord.Intents.default()
+        # Commandes « $list » : intent privilégié, à activer sur le portail développeur Discord.
+        intents.message_content = message_content
+        super().__init__(command_prefix=commands.when_mentioned, intents=intents, **kwargs)
         self.riot = riot_api
         self.db = db
         self.platform = platform
