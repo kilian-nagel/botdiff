@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 import discord
 
+from i18n import DEFAULT_LANGUAGE, t
 from models import PlayerRef
 
 from .utils import dpm_url
@@ -26,10 +27,10 @@ class ProfileButton(
     discord.ui.DynamicItem[discord.ui.Button],
     template=r"profile:(?P<puuid>[A-Za-z0-9_-]+)",
 ):
-    def __init__(self, puuid: str) -> None:
+    def __init__(self, puuid: str, lang: str = DEFAULT_LANGUAGE) -> None:
         super().__init__(
             discord.ui.Button(
-                label="Profil",
+                label=t(lang, "button_profile"),
                 style=discord.ButtonStyle.secondary,
                 emoji="👤",
                 custom_id=f"profile:{puuid}",
@@ -47,16 +48,17 @@ class ProfileButton(
         from services import load_profile, player_from_puuid, user_error_message
 
         bot: BotDiff = interaction.client  # type: ignore[assignment]
+        lang = bot.db.get_language(interaction.guild_id)
         await interaction.response.defer(thinking=True)
         try:
             player = await player_from_puuid(bot.riot, self.puuid)
-            embeds, files, view = await load_profile(bot.riot, bot.platform, player)
+            embeds, files, view = await load_profile(bot.riot, bot.platform, player, lang)
         except Exception as exc:
             logger.exception("Erreur du bouton Profil")
-            await interaction.followup.send(user_error_message(exc))
+            await interaction.followup.send(user_error_message(exc, lang))
             return
         await interaction.followup.send(
-            content=f"🕵️‍♂️ **{interaction.user.mention}** est en train de stalker en cachette...",
+            content=t(lang, "stalking", user=interaction.user.mention),
             embeds=embeds,
             files=files,
             view=view,
@@ -67,10 +69,10 @@ class MatchDetailsButton(
     discord.ui.DynamicItem[discord.ui.Button],
     template=r"details:(?P<match_id>[A-Za-z0-9]+_\d+)",
 ):
-    def __init__(self, match_id: str) -> None:
+    def __init__(self, match_id: str, lang: str = DEFAULT_LANGUAGE) -> None:
         super().__init__(
             discord.ui.Button(
-                label="Détails",
+                label=t(lang, "button_details"),
                 style=discord.ButtonStyle.secondary,
                 emoji="📊",
                 custom_id=f"details:{match_id}",
@@ -90,31 +92,32 @@ class MatchDetailsButton(
         from .match import build_team_details_embed
 
         bot: BotDiff = interaction.client  # type: ignore[assignment]
+        lang = bot.db.get_language(interaction.guild_id)
         try:
             match = await bot.riot.get_match(self.match_id)
         except Exception as exc:
             logger.exception("Impossible de charger le match %s", self.match_id)
-            await interaction.response.send_message(user_error_message(exc), ephemeral=True)
+            await interaction.response.send_message(user_error_message(exc, lang), ephemeral=True)
             return
 
         tracked: set[str] = set()
         if interaction.guild_id is not None:
             tracked = {p.puuid for p in bot.db.list_players(interaction.guild_id)}
         await interaction.response.send_message(
-            content=f"🤓 **{interaction.user.mention}** sort la calculatrice pour juger qui a fait le moins de dégâts...",
-            embed=build_team_details_embed(match, tracked),
+            content=t(lang, "calculator", user=interaction.user.mention),
+            embed=build_team_details_embed(match, tracked, lang),
         )
 
 
 class MatchDetailsView(discord.ui.View):
     """Profil (un par joueur suivi), Détails, puis liens DPM.LOL."""
 
-    def __init__(self, match_id: str, players: list[PlayerRef]) -> None:
+    def __init__(self, match_id: str, players: list[PlayerRef], lang: str = DEFAULT_LANGUAGE) -> None:
         super().__init__(timeout=None)
         for player in players:
-            self.add_item(ProfileButton(player.puuid))
+            self.add_item(ProfileButton(player.puuid, lang))
         if match_id:
-            self.add_item(MatchDetailsButton(match_id))
+            self.add_item(MatchDetailsButton(match_id, lang))
         for player in players:
             self.add_item(
                 discord.ui.Button(

@@ -4,6 +4,7 @@ Tables :
   • tracked_players  – joueurs suivis (riot_id, tag, puuid, guild, dernier match, streak, rang, LP)
   • config           – paramètres par serveur (salon d'alerte)
   • match_results    – résultat de chaque partie détectée, pour le classement hebdomadaire
+  • guild_settings   – langue des messages de chaque serveur
 
 Le schéma est versionné avec PRAGMA user_version (voir MIGRATIONS).
 """
@@ -16,6 +17,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from i18n import DEFAULT_LANGUAGE
 from models import PlayerRef
 
 DATA_DIR = Path(os.getenv("BOTDIFF_DATA_DIR", "/app/data"))
@@ -123,12 +125,24 @@ def _migration_4_solo_lp(conn: sqlite3.Connection) -> None:
     conn.execute("ALTER TABLE tracked_players ADD COLUMN solo_lp INTEGER")
 
 
+def _migration_5_guild_settings(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS guild_settings (
+            guild_id INTEGER PRIMARY KEY,
+            language TEXT    NOT NULL
+        )
+        """
+    )
+
+
 # L'index + 1 de chaque migration est la version de schéma qu'elle produit.
 MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [
     _migration_1_initial,
     _migration_2_streak_and_rank,
     _migration_3_match_results,
     _migration_4_solo_lp,
+    _migration_5_guild_settings,
 ]
 
 _PLAYER_COLUMNS = "riot_id, tag, puuid, guild_id, last_match_id, streak, solo_tier, solo_rank, solo_lp"
@@ -260,6 +274,25 @@ class Database:
     def get_channel(self, guild_id: int) -> int | None:
         row = self.conn.execute("SELECT channel_id FROM config WHERE guild_id=?", (guild_id,)).fetchone()
         return row["channel_id"] if row else None
+
+    # ── Langue ──────────────────────────────────────────────
+    def set_language(self, guild_id: int, language: str) -> None:
+        with self.conn:
+            self.conn.execute(
+                """
+                INSERT INTO guild_settings (guild_id, language) VALUES (?, ?)
+                ON CONFLICT(guild_id) DO UPDATE SET language=excluded.language
+                """,
+                (guild_id, language),
+            )
+
+    def get_language(self, guild_id: int | None) -> str:
+        if guild_id is None:
+            return DEFAULT_LANGUAGE
+        row = self.conn.execute(
+            "SELECT language FROM guild_settings WHERE guild_id=?", (guild_id,)
+        ).fetchone()
+        return row["language"] if row else DEFAULT_LANGUAGE
 
     def close(self) -> None:
         self.conn.close()

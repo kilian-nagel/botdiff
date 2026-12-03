@@ -59,6 +59,7 @@ Secrets à créer dans l'environnement GitHub `production` (Settings → Environ
 | Commande                      | Description                                                    |
 | ----------------------------- | -------------------------------------------------------------- |
 | `/setup_channel`              | Utilise le salon courant pour les alertes                      |
+| `/language <langue>`          | Langue des messages du bot sur le serveur (français, anglais)  |
 | `/add <riot_id> <tag>`        | Ajoute un joueur à suivre                                      |
 | `/remove <riot_id> [tag]`     | Retire un joueur                                               |
 | `/list`                       | Liste les joueurs suivis sur le serveur                        |
@@ -69,7 +70,9 @@ Secrets à créer dans l'environnement GitHub `production` (Settings → Environ
 
 Pendant la saisie, `/remove`, `/history` et `/profile` proposent les joueurs suivis sur le serveur. Le tag est facultatif pour un joueur suivi : il est retrouvé à partir du pseudo, sauf si plusieurs joueurs suivis portent le même. `/history` et `/profile` acceptent aussi n'importe quel autre Riot ID (avec son tag).
 
-`/setup_channel` et `/test_alert` sont réservées par défaut aux membres qui ont la permission « Gérer le serveur ». Les permissions de chaque commande se changent dans Paramètres du serveur > Intégrations.
+Les messages du bot sont en français par défaut ; `/language` les passe en anglais pour tout le serveur. Les descriptions des commandes suivent la langue du client Discord de chacun (français, sinon anglais).
+
+`/setup_channel`, `/language` et `/test_alert` sont réservées par défaut aux membres qui ont la permission « Gérer le serveur ». Les permissions de chaque commande se changent dans Paramètres du serveur > Intégrations.
 
 ## Fonctionnement
 
