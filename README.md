@@ -77,6 +77,8 @@ Pendant la saisie, `/remove`, `/link`, `/unlink`, `/history` et `/profile` propo
 
 Chacun peut lier un compte à soi-même. Lier un compte à quelqu'un d'autre, ou reprendre un compte déjà lié à un autre membre, demande la permission « Gérer le serveur ». Un membre peut avoir plusieurs comptes ; un compte n'est lié qu'à un membre par serveur. Les messages du bot citent les membres sans les notifier.
 
+Chaque commande marche aussi avec le préfixe `$`, comme sur Mudae : `$list`, `$history Faker#T1`, `$history Hide on bush#KR1`, `$leaderboard last week`, `$link Faker#T1 @membre`, `$language en`… Sans `#`, le tag est le mot suivant (`$add Faker T1`) ; les guillemets regroupent un argument (`$add "Hide on bush" KR1`). La réponse est postée dans le salon. Les commandes réservées (`$setup_channel`, `$language`, `$test_alert`) demandent la permission « Gérer le serveur ». Il faut activer l'intent **Message Content** du bot (portail développeur Discord → Bot → Privileged Gateway Intents).
+
 Les messages du bot sont en français par défaut ; `/language` les passe en anglais pour tout le serveur. Les descriptions des commandes suivent la langue du client Discord de chacun (français, sinon anglais).
 
 `/setup_channel`, `/language` et `/test_alert` sont réservées par défaut aux membres qui ont la permission « Gérer le serveur ». Les permissions de chaque commande se changent dans Paramètres du serveur > Intégrations.

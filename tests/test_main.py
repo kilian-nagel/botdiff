@@ -49,3 +49,18 @@ def test_serveur_inconnu(started, monkeypatch) -> None:
     monkeypatch.setenv("RIOT_PLATFORM", "euw")
     with pytest.raises(SystemExit, match="RIOT_PLATFORM invalide"):
         main.main()
+
+
+def test_sans_intent_message_content_le_bot_demarre_quand_meme(started, monkeypatch) -> None:
+    import discord
+
+    attempts = []
+
+    def run(self, *args, **kwargs):
+        attempts.append(self.intents.message_content)
+        if self.intents.message_content:
+            raise discord.PrivilegedIntentsRequired(None)
+
+    monkeypatch.setattr(main.BotDiff, "run", run)
+    main.main()
+    assert attempts == [True, False]

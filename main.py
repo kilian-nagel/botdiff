@@ -6,6 +6,7 @@ import logging
 import os
 import sys
 
+import discord
 from dotenv import load_dotenv
 
 from bot import BotDiff
@@ -44,15 +45,25 @@ def main() -> None:
         datefmt="%H:%M:%S",
     )
 
-    riot = RiotAPI(
-        api_key=riot_api_key,
-        region=region,
-        rate_limits=rate_limits,
-    )
-    bot = BotDiff(riot_api=riot, db=Database(), platform=platform)
+    def run(message_content: bool) -> None:
+        riot = RiotAPI(
+            api_key=riot_api_key,
+            region=region,
+            rate_limits=rate_limits,
+        )
+        bot = BotDiff(riot_api=riot, db=Database(), platform=platform, message_content=message_content)
+        bot.run(discord_token, log_handler=None)
 
     logging.info("Démarrage de BotDiff (serveur %s, région %s)…", platform, region)
-    bot.run(discord_token, log_handler=None)
+    try:
+        run(message_content=True)
+    except discord.PrivilegedIntentsRequired:
+        # Sans l'intent « Message Content », le bot tourne quand même, sans les commandes « $ ».
+        logging.error(
+            "Intent Message Content non activé sur le portail développeur Discord :"
+            " commandes « $ » désactivées, seules les commandes slash marchent."
+        )
+        run(message_content=False)
 
 
 if __name__ == "__main__":
