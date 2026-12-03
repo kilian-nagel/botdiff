@@ -1,7 +1,8 @@
 """Journal structuré des commandes et des événements du bot.
 
 Chaque commande exécutée (slash ou « $ ») produit une ligne `CMD {json}`, chaque événement notable
-(alerte de partie, récap, rappel d'objectifs) une ligne `EVT {json}`, sur le logger `botdiff.audit`.
+(alerte de partie, récap, rappel d'objectifs) une ligne `EVT {json}`, et chaque minute une ligne `RIOT {json}`
+résume l'utilisation de l'API Riot (requêtes, codes, quotas de la clé), sur le logger `botdiff.audit`.
 Le moniteur (botdiff-monitor) lit ces lignes dans les logs Docker pour l'historique des commandes.
 """
 
@@ -75,6 +76,11 @@ def log_command(
 def log_event(kind: str, **data: Any) -> None:
     payload = {"type": kind, **{k: _value(v) for k, v in data.items()}}
     logger.info("EVT %s", json.dumps(payload, ensure_ascii=False, separators=(",", ":"), default=str))
+
+
+def log_riot(payload: dict[str, Any]) -> None:
+    """Statistiques d'utilisation de l'API Riot sur la dernière minute (ligne RIOT {json})."""
+    logger.info("RIOT %s", json.dumps(payload, ensure_ascii=False, separators=(",", ":"), default=str))
 
 
 def command_name(command: Any) -> str:

@@ -53,6 +53,95 @@ def region_for_platform(platform: str) -> str:
 
 _RETRY = object()  # sentinelle interne : la requête doit être retentée
 
+_ENDPOINTS = (
+    ("/riot/account/v1/accounts/by-riot-id/", "account-v1 by-riot-id"),
+    ("/riot/account/v1/accounts/by-puuid/", "account-v1 by-puuid"),
+    ("/lol/summoner/v4/", "summoner-v4"),
+    ("/lol/league/v4/", "league-v4"),
+)
+
+
+def endpoint_name(url: str) -> str:
+    """Nom stable d'un endpoint Riot (sans identifiants), pour les statistiques."""
+    path = url.split("://", 1)[-1].split("/", 1)[-1]
+    path = "/" + path.split("?", 1)[0]
+    for prefix, name in _ENDPOINTS:
+        if path.startswith(prefix):
+            return name
+    if path.startswith("/lol/match/v5/matches/"):
+        return "match-v5 ids" if path.endswith("/ids") else "match-v5 match"
+    return "/".join(path.strip("/").split("/")[:3]) or "?"
+
+
+class RiotStats:
+    """Compteurs d'utilisation de l'API Riot, publiés puis remis à zéro à chaque `snapshot()`.
+
+    Les en-têtes de Riot donnent la limite de la clé et sa consommation courante :
+    X-App-Rate-Limit "20:1,100:120" et X-App-Rate-Limit-Count "3:1,45:120" (idem par méthode).
+    """
+
+    def __init__(self) -> None:
+        self.app_limit: str | None = None
+        self.app_count: str | None = None
+        self.method: dict[str, dict[str, str | None]] = {}
+        self._reset()
+
+    def _reset(self) -> None:
+        self.started = time.monotonic()
+        self.requests = 0
+        self.status: dict[str, int] = {}
+        self.endpoints: dict[str, dict[str, Any]] = {}
+        self.limiter_wait_s = 0.0
+        self.retry_after_s = 0
+        self.limit_types: dict[str, int] = {}
+
+    def record(self, endpoint: str, status: int, ms: float, headers: Any = None) -> None:
+        self.requests += 1
+        key = str(status)
+        self.status[key] = self.status.get(key, 0) + 1
+        ep = self.endpoints.setdefault(endpoint, {"n": 0, "errors": 0, "ms_total": 0.0})
+        ep["n"] += 1
+        ep["ms_total"] += ms
+        if status != 200:
+            ep["errors"] += 1
+        if headers is None:
+            return
+        if headers.get("X-App-Rate-Limit"):
+            self.app_limit = headers.get("X-App-Rate-Limit")
+            self.app_count = headers.get("X-App-Rate-Limit-Count")
+        if headers.get("X-Method-Rate-Limit"):
+            self.method[endpoint] = {
+                "limit": headers.get("X-Method-Rate-Limit"),
+                "count": headers.get("X-Method-Rate-Limit-Count"),
+            }
+        if status == 429:
+            kind = headers.get("X-Rate-Limit-Type", "service")
+            self.limit_types[kind] = self.limit_types.get(kind, 0) + 1
+            try:
+                self.retry_after_s += int(headers.get("Retry-After", 0))
+            except ValueError:
+                pass
+
+    def snapshot(self) -> dict[str, Any]:
+        """Statistiques depuis le dernier appel, puis remise à zéro (les limites connues sont gardées)."""
+        payload = {
+            "window_s": round(time.monotonic() - self.started),
+            "requests": self.requests,
+            "status": self.status,
+            "endpoints": {
+                name: {"n": e["n"], "errors": e["errors"], "avg_ms": round(e["ms_total"] / e["n"])}
+                for name, e in self.endpoints.items()
+            },
+            "app_limit": self.app_limit,
+            "app_count": self.app_count,
+            "method": self.method,
+            "limiter_wait_s": round(self.limiter_wait_s, 1),
+            "retry_after_s": self.retry_after_s,
+            "rate_limited": self.limit_types,
+        }
+        self._reset()
+        return payload
+
 
 class RiotAPIError(Exception):
     """Erreur renvoyée par l'API Riot (status 0 = erreur réseau)."""
@@ -80,7 +169,9 @@ class RateLimiter:
         self._lock = asyncio.Lock()
         self._max_window = max((w for _, w in limits), default=0.0)
 
-    async def acquire(self) -> None:
+    async def acquire(self) -> float:
+        """Attend une place dans les fenêtres ; renvoie le temps attendu (secondes)."""
+        waited = 0.0
         async with self._lock:
             while True:
                 now = time.monotonic()
@@ -94,9 +185,10 @@ class RateLimiter:
                         wait = max(wait, recent[-limit] + window - now)
                 if wait <= 0:
                     self._calls.append(now)
-                    return
+                    return waited
                 logger.debug("Limite de débit atteinte, pause de %.2fs", wait)
                 await asyncio.sleep(wait)
+                waited += wait
 
 
 class RiotAPI:
@@ -117,6 +209,7 @@ class RiotAPI:
         self.region = region
         self.account_region = ACCOUNT_REGIONS.get(region, region)
         self.limiter = RateLimiter(DEFAULT_RATE_LIMITS if rate_limits is None else rate_limits)
+        self.stats = RiotStats()
         self._session: aiohttp.ClientSession | None = None
         self._match_cache: OrderedDict[str, Match] = OrderedDict()
         self._match_pending: dict[str, asyncio.Future[Match]] = {}
@@ -135,11 +228,14 @@ class RiotAPI:
         session = await self._get_session()
         headers = {"X-Riot-Token": self.api_key}
 
+        endpoint = endpoint_name(url)
         for attempt in range(1, self.MAX_RETRIES + 1):
-            await self.limiter.acquire()
+            self.stats.limiter_wait_s += await self.limiter.acquire()
+            started = time.monotonic()
             try:
                 result = await self._get_once(session, url, headers, params, attempt)
             except (TimeoutError, aiohttp.ClientError) as exc:
+                self.stats.record(endpoint, 0, (time.monotonic() - started) * 1000)
                 raise RiotAPIError(0, f"Erreur réseau : {exc!r}") from exc
             if result is not _RETRY:
                 return result
@@ -154,7 +250,11 @@ class RiotAPI:
         params: dict[str, Any] | None,
         attempt: int,
     ) -> Any:
+        started = time.monotonic()
         async with session.get(url, headers=headers, params=params) as resp:
+            self.stats.record(
+                endpoint_name(url), resp.status, (time.monotonic() - started) * 1000, resp.headers
+            )
             if resp.status == 200:
                 return await resp.json()
             if resp.status == 429:

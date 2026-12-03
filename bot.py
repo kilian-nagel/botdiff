@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 
@@ -9,7 +10,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from audit import command_name, log_command
+from audit import command_name, log_command, log_riot
 from database import Database
 from embeds import utils as embed_utils
 from embeds.views import MatchDetailsButton, ProfileButton
@@ -19,6 +20,7 @@ from riot_api import RiotAPI
 logger = logging.getLogger("botdiff.bot")
 
 EXTENSIONS = ("cogs.tracking", "cogs.commands", "cogs.prefix")
+RIOT_STATS_INTERVAL_S = 60
 
 
 class BotDiff(commands.Bot):
@@ -48,6 +50,17 @@ class BotDiff(commands.Bot):
         await self.tree.set_translator(CommandTranslator())
         await self.tree.sync()
         logger.info("Commandes slash synchronisées.")
+        self._riot_stats_task = asyncio.create_task(self._publish_riot_stats())
+
+    async def _publish_riot_stats(self) -> None:
+        """Toutes les minutes : une ligne RIOT {json} (utilisation de l'API et quotas de la clé)."""
+        limits = ",".join(f"{n}:{int(w) if w == int(w) else w}" for n, w in self.riot.limiter.limits)
+        while True:
+            await asyncio.sleep(RIOT_STATS_INTERVAL_S)
+            try:
+                log_riot({**self.riot.stats.snapshot(), "local_limits": limits})
+            except Exception:  # la publication ne doit jamais arrêter le bot
+                logger.exception("Statistiques API Riot non publiées")
 
     async def on_app_command_completion(
         self, interaction: discord.Interaction, command: app_commands.Command | app_commands.ContextMenu
@@ -58,6 +71,9 @@ class BotDiff(commands.Bot):
         logger.info("Connecté en tant que %s (ID: %s)", self.user, self.user and self.user.id)
 
     async def close(self) -> None:
+        task = getattr(self, "_riot_stats_task", None)
+        if task is not None:
+            task.cancel()
         await super().close()  # décharge les cogs (arrête la boucle de suivi)
         await self.riot.close()
         await embed_utils.close_session()
