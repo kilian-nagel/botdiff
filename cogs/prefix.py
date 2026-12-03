@@ -94,31 +94,60 @@ class _Followup:
 
 
 # ── Analyse des arguments ───────────────────────────────────
-def usage(command: app_commands.Command) -> str:
-    parts = [f"{PREFIX}{command.name}"]
+RIOT_PARAMS = ("riot_id", "tag")
+
+
+def _has_riot_id(command: app_commands.Command) -> bool:
     names = [p.name for p in command.parameters]
-    if names[:2] == ["riot_id", "tag"]:
-        parts.append("<Pseudo#TAG>" if command.parameters[0].required else "[Pseudo#TAG]")
-        params = command.parameters[2:]
-    else:
-        params = command.parameters
-    for p in params:
-        parts.append(f"<{p.display_name}>" if p.required else f"[{p.display_name}]")
+    return all(name in names for name in RIOT_PARAMS)
+
+
+def usage(command: app_commands.Command) -> str:
+    parts = [f"{PREFIX}{command.qualified_name}"]
+    for p in command.parameters:
+        if p.name == "tag" and _has_riot_id(command):
+            continue
+        if p.name == "riot_id" and _has_riot_id(command):
+            parts.append("<Pseudo#TAG>" if p.required else "[Pseudo#TAG]")
+        else:
+            parts.append(f"<{p.display_name}>" if p.required else f"[{p.display_name}]")
     return " ".join(parts)
 
 
-def split_arguments(command: app_commands.Command, text: str) -> list[str]:
-    names = [p.name for p in command.parameters]
-    if names[:2] == ["riot_id", "tag"] and "#" in text:
-        name, _, rest = text.partition("#")
-        rest_tokens = rest.split()
-        return [name.strip(), *rest_tokens[:1], *_tokens(" ".join(rest_tokens[1:]))]
-    tokens = _tokens(text)
-    if len(tokens) > len(names) and names:
+def group_usage(group: app_commands.Group) -> str:
+    return " · ".join(f"`{usage(c)}`" for c in group.commands if isinstance(c, app_commands.Command))
+
+
+def split_arguments(command: app_commands.Command, text: str) -> dict[str, str]:
+    """Texte brut de chaque paramètre, par nom.
+
+    Un Riot ID s'écrit « Pseudo#TAG » (n'importe où, espaces permis s'il vient en premier)
+    ou « Pseudo TAG » ; les autres arguments se lisent dans l'ordre des paramètres.
+    """
+    params = [p.name for p in command.parameters]
+    values: dict[str, str] = {}
+    if _has_riot_id(command) and "#" in text:
+        if params[0] == "riot_id":
+            name, _, rest = text.partition("#")
+            rest_tokens = rest.split()
+            values = {"riot_id": name.strip(), "tag": rest_tokens[0] if rest_tokens else ""}
+            tokens = _tokens(" ".join(rest_tokens[1:]))
+        else:
+            tokens = _tokens(text)
+            riot = next(tok for tok in tokens if "#" in tok) if any("#" in tok for tok in tokens) else None
+            if riot is not None:
+                tokens.remove(riot)
+                name, _, tag = riot.partition("#")
+                values = {"riot_id": name, "tag": tag}
+        params = [name for name in params if name not in values]
+    else:
+        tokens = _tokens(text)
+    if len(tokens) > len(params) and params:
         # Trop de mots : le dernier paramètre prend le reste (« $leaderboard last week »).
-        keep = len(names) - 1
+        keep = len(params) - 1
         tokens = [*tokens[:keep], " ".join(tokens[keep:])]
-    return tokens
+    values.update(zip(params, tokens, strict=False))
+    return {name: raw for name, raw in values.items() if raw}
 
 
 def _tokens(text: str) -> list[str]:
@@ -164,12 +193,20 @@ async def convert(guild: discord.Guild, param: app_commands.Parameter, raw: str)
     return raw
 
 
-async def parse_arguments(guild: discord.Guild, command: app_commands.Command, text: str) -> list[Any]:
-    tokens = split_arguments(command, text)
-    params = command.parameters
-    if any(p.required for p in params[len(tokens) :]):
+async def parse_arguments(guild: discord.Guild, command: app_commands.Command, text: str) -> dict[str, Any]:
+    """Arguments de la commande, par nom de paramètre Python."""
+    raw = split_arguments(command, text)
+    if any(p.required and p.name not in raw for p in command.parameters):
         raise PrefixError("prefix_usage")
-    return [await convert(guild, param, raw) for param, raw in zip(params, tokens, strict=False)]
+    return {p.name: await convert(guild, p, raw[p.name]) for p in command.parameters if p.name in raw}
+
+
+def required_permissions(command: app_commands.Command) -> discord.Permissions | None:
+    """Permissions par défaut de la commande, ou de son groupe."""
+    if command.default_permissions is not None:
+        return command.default_permissions
+    parent = command.root_parent
+    return parent.default_permissions if parent is not None else None
 
 
 class PrefixCog(commands.Cog):
@@ -182,6 +219,19 @@ class PrefixCog(commands.Cog):
             return
         name, _, text = message.content[len(PREFIX) :].strip().partition(" ")
         command = self.bot.tree.get_command(name.lower())
+        if isinstance(command, app_commands.Group):
+            # « $goal set … » : la sous-commande est le mot suivant.
+            sub, _, text = text.strip().partition(" ")
+            subcommand = command.get_command(sub.lower()) if sub else None
+            if not isinstance(subcommand, app_commands.Command):
+                lang = self.bot.db.get_language(message.guild.id)
+                await message.channel.send(
+                    t(lang, "prefix_usage_group", usage=group_usage(command)),
+                    reference=message,
+                    mention_author=False,
+                )
+                return
+            command = subcommand
         if not isinstance(command, app_commands.Command):
             return  # pas une commande du bot (ou un « $ » sans rapport)
         await self.run(message, command, text.strip())
@@ -189,12 +239,12 @@ class PrefixCog(commands.Cog):
     async def run(self, message: discord.Message, command: app_commands.Command, text: str) -> None:
         interaction = MessageInteraction(self.bot, message, command)
         lang = self.bot.db.get_language(interaction.guild_id)
-        required = command.default_permissions
+        required = required_permissions(command)
         if required is not None and not interaction.permissions.is_superset(required):
             await interaction.send(t(lang, "prefix_forbidden"))
             return
         try:
-            args = await parse_arguments(interaction.guild, command, text)
+            kwargs = await parse_arguments(interaction.guild, command, text)
         except PrefixError as exc:
             message_text = t(lang, exc.key, **exc.params) if exc.key != "prefix_usage" else ""
             hint = t(lang, "prefix_usage", usage=usage(command))
@@ -203,11 +253,11 @@ class PrefixCog(commands.Cog):
 
         cog = command.binding
         try:
-            await command.callback(cog, interaction, *args)  # type: ignore[arg-type]
+            await command.callback(cog, interaction, **kwargs)  # type: ignore[arg-type]
         except Exception as exc:
             handler = getattr(cog, "cog_app_command_error", None)
             if handler is None:
-                logger.exception("Erreur dans %s%s", PREFIX, command.name)
+                logger.exception("Erreur dans %s%s", PREFIX, command.qualified_name)
                 return
             await handler(interaction, app_commands.CommandInvokeError(command, exc))
 
