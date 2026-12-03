@@ -10,7 +10,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from audit import command_name, log_command, log_riot
+from audit import command_name, log_command, log_riot, mark_received
 from database import Database
 from embeds import utils as embed_utils
 from embeds.views import MatchDetailsButton, ProfileButton
@@ -48,6 +48,7 @@ class BotDiff(commands.Bot):
         # Boutons persistants : fonctionnent encore après un redémarrage.
         self.add_dynamic_items(ProfileButton, MatchDetailsButton)
         await self.tree.set_translator(CommandTranslator())
+        self.tree.interaction_check = self._mark_received  # type: ignore[method-assign]
         await self.tree.sync()
         logger.info("Commandes slash synchronisées.")
         self._riot_stats_task = asyncio.create_task(self._publish_riot_stats())
@@ -61,6 +62,12 @@ class BotDiff(commands.Bot):
                 log_riot({**self.riot.stats.snapshot(), "local_limits": limits})
             except Exception:  # la publication ne doit jamais arrêter le bot
                 logger.exception("Statistiques API Riot non publiées")
+
+    @staticmethod
+    async def _mark_received(interaction: discord.Interaction) -> bool:
+        """Premier point de passage d'une commande slash : on note l'heure de réception (mesure des durées)."""
+        mark_received(interaction)
+        return True
 
     async def on_app_command_completion(
         self, interaction: discord.Interaction, command: app_commands.Command | app_commands.ContextMenu
