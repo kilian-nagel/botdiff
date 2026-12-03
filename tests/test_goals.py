@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import string
 import time
+from dataclasses import replace
 from datetime import date, datetime
 
 import pytest
 from discord import app_commands
 
-from goals import Goal, GoalStatus, State, evaluate, parse_deadline, target_label, total_lp
+from goals import Goal, GoalStatus, State, evaluate, parse_deadline, rotation, target_label, total_lp
+from i18n import LANGUAGES, MESSAGE_VARIANTS, variant
 from leaderboard import TIMEZONE
 from ranks import Rank
 
@@ -33,6 +36,11 @@ def make_goal(**overrides) -> Goal:
     )
     fields.update(overrides)
     return Goal(**fields)
+
+
+def one_of(key: str, lang: str = "fr", **params) -> set[str]:
+    """Toutes les formulations possibles d'un message (elles tournent d'un jour à l'autre)."""
+    return {text.format(**params) for text in MESSAGE_VARIANTS[key][lang]}
 
 
 def choice(value: str) -> app_commands.Choice[str]:
@@ -221,11 +229,9 @@ async def test_goal_show_et_goals(tracked_bot, cmds, db) -> None:
     it = FakeInteraction(tracked_bot)
     await invoke(cmds, cmds.goal_show, it, None, None)
     (embed,) = embeds_of(it.sent[0])
-    assert embed.description.split("\n") == [
-        "**Alice#EUW** — Gold II 40 LP → **Platinum IV**",
-        "`▓▓▓▓▓▓░░░░` 60%",
-        "📈 En bonne voie, encore ~8 victoires.",
-    ]
+    header, bar, state = embed.description.split("\n")
+    assert (header, bar) == ("**Alice#EUW** — Gold II 40 LP → **Platinum IV**", "`▓▓▓▓▓▓░░░░` 60%")
+    assert state in one_of("goal_state_on_track", wins="8 victoires")
 
     it = FakeInteraction(tracked_bot)
     await invoke(cmds, cmds.goal_show, it, "Bob", None)
@@ -264,8 +270,8 @@ async def test_objectif_atteint_apres_une_classee(tracked_bot, tracking, riot, d
     await tracking.run_cycle()
 
     goal_alert = channel.sent[-1]
-    assert goal_alert["content"] == (
-        "🎉 <@42> **Alice#EUW** a atteint son objectif **Platinum IV** ! GG ! Prochain objectif ? `/goal set`"
+    assert goal_alert["content"] in one_of(
+        "goal_reached_alert", who="<@42>", player="Alice#EUW", target="Platinum IV"
     )
     assert goal_alert["allowed_mentions"].users is True
     goal = Goal.from_row(db.get_goal(PA, GUILD_ID))
@@ -279,14 +285,15 @@ async def test_alerte_tout_proche_une_seule_fois(tracked_bot, tracking, riot, db
     riot.match_ids[PA] = ["EUW1_200", "EUW1_100"]
 
     await tracking.run_cycle()
-    assert channel.sent[-1]["content"] == (
-        "🔥 <@42> **Alice#EUW** n'est plus qu'à **50 LP** de **Platinum IV**, ne lâche rien !"
+    close_alerts = one_of(
+        "goal_close_alert", who="<@42>", player="Alice#EUW", remaining=50, target="Platinum IV"
     )
+    assert channel.sent[-1]["content"] in close_alerts
 
     sent = len(channel.sent)
     riot.match_ids[PA] = ["EUW1_400", "EUW1_200", "EUW1_100"]  # ARAM : pas de vérification
     await tracking.run_cycle()
-    assert not any("ne lâche rien" in (m["content"] or "") for m in channel.sent[sent:])
+    assert not any(m["content"] in close_alerts for m in channel.sent[sent:])
     goal = Goal.from_row(db.get_goal(PA, GUILD_ID))
     assert goal.close_alert_sent is True and goal.status == GoalStatus.ACTIVE
     assert goal.last_played_at > 0  # dernière classée enregistrée
@@ -320,17 +327,15 @@ async def test_point_quotidien(tracked_bot, tracking, db, channel) -> None:
     (embed,) = embeds_of(message)
     assert embed.title == "🎯  Point objectifs du jour"
     alice, bob = embed.description.split("\n\n")
-    assert alice.split("\n") == [
-        "**Alice#EUW** — Gold I 85 LP → **Platinum IV**",
-        "`▓▓▓▓▓▓▓▓▓░` 91%  •  📈 +45 LP depuis hier  •  ⏰ J-5",
-        "🔥 Plus que 15 LP, ~1 victoire et c'est plié !",
-    ]
-    assert bob.split("\n") == [
-        "**Bob#EUW** — Bronze I 20 LP → **Gold IV**",
-        "`░░░░░░░░░░` -140%  •  📉 −280 LP depuis hier",
-        "📉 Objectif Gold IV… et le voilà en Bronze I 20 LP. Le goal, c'est vers le haut 💀",
-        "😴 Aucune classée depuis 5 jours, le Gold IV ne viendra pas tout seul.",
-    ]
+    header, details, state = alice.split("\n")
+    assert header == "**Alice#EUW** — Gold I 85 LP → **Platinum IV**"
+    assert details == "`▓▓▓▓▓▓▓▓▓░` 91%  •  📈 +45 LP depuis hier  •  ⏰ J-5"
+    assert state in one_of("goal_state_close", remaining=15, wins="1 victoire")
+    header, details, state, inactive = bob.split("\n")
+    assert header == "**Bob#EUW** — Bronze I 20 LP → **Gold IV**"
+    assert details == "`░░░░░░░░░░` -140%  •  📉 −280 LP depuis hier"
+    assert state in one_of("goal_state_below_start", target="Gold IV", current="Bronze I 20 LP")
+    assert inactive in one_of("goal_inactive", days=5, target="Gold IV")
     # Les LP du jour servent de référence pour demain.
     assert Goal.from_row(db.get_goal(PA, GUILD_ID)).last_lp == 1585
     assert Goal.from_row(db.get_goal(PB, GUILD_ID)).last_lp == 720
@@ -343,7 +348,7 @@ async def test_point_quotidien_date_depassee(tracked_bot, tracking, db, channel)
     await tracking.post_goal_reminders(now=NOW)
 
     (embed,) = embeds_of(channel.sent[0])
-    assert "💀 Date limite dépassée : Platinum IV raté." in embed.description
+    assert embed.description.split("\n")[-1] in one_of("goal_state_failed", target="Platinum IV")
     assert Goal.from_row(db.get_goal(PA, GUILD_ID)).status == GoalStatus.FAILED
 
     await tracking.post_goal_reminders(now=NOW)  # plus d'objectif en cours : rien
@@ -353,3 +358,39 @@ async def test_point_quotidien_date_depassee(tracked_bot, tracking, db, channel)
 async def test_point_quotidien_sans_objectif(tracked_bot, tracking, channel) -> None:
     await tracking.post_goal_reminders(now=NOW)
     assert channel.sent == []
+
+
+# ── Variété des messages ────────────────────────────────────
+def _fields(text: str) -> set[str]:
+    return {name for _, name, _, _ in string.Formatter().parse(text) if name}
+
+
+def test_variantes_completes_dans_chaque_langue() -> None:
+    for key, texts in MESSAGE_VARIANTS.items():
+        assert set(texts) == set(LANGUAGES), key
+        reference = _fields(texts["fr"][0])
+        for lang, options in texts.items():
+            assert len(options) >= 5, (key, lang)
+            assert len(set(options)) == len(options), (key, lang)  # pas de doublon
+            assert _fields(options[0]) == reference, (key, lang)
+            for text in options:
+                # Une variante ne peut pas demander un paramètre que les autres n'ont pas.
+                assert _fields(text) <= reference, (key, lang, text)
+
+
+def test_jamais_la_meme_phrase_deux_jours_de_suite() -> None:
+    goal = make_goal(start_lp=1000, last_lp=1000)
+    previous = None
+    for offset in range(30):
+        day = datetime.fromordinal(NOW.toordinal() + offset).replace(hour=19, tzinfo=TIMEZONE)
+        progress = evaluate(replace(goal, last_played_at=int(day.timestamp())), Rank("GOLD", "III", 50), day)
+        key = "goal_state_on_track"
+        text = variant("fr", key, progress.rotation(key), wins="13 victoires")
+        assert text != previous
+        previous = text
+
+
+def test_joueurs_decales() -> None:
+    day = NOW.date()
+    rotations = {rotation(f"puuid-{i}", day, "goal_state_far") % 6 for i in range(20)}
+    assert len(rotations) > 1  # tout le monde n'a pas la même phrase le même jour

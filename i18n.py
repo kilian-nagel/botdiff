@@ -281,39 +281,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "Estimate: ~{lp} LP per win  •  Solo/Duo only",
     },
     # États (rappels et /goals)
-    "goal_state_unranked": {
-        "fr": "❔ Pas encore classé : les placements d'abord !",
-        "en": "❔ Not ranked yet: placements first!",
-    },
     "goal_state_reached": {"fr": "✅ Objectif atteint !", "en": "✅ Goal reached!"},
-    "goal_state_below_start": {
-        "fr": "📉 Objectif {target}… et le voilà en {current}. Le goal, c'est vers le haut 💀",
-        "en": "📉 Aiming for {target}… and now down in {current}. The goal is *up* 💀",
-    },
-    "goal_state_close": {
-        "fr": "🔥 Plus que {remaining} LP, ~{wins} et c'est plié !",
-        "en": "🔥 Only {remaining} LP left, ~{wins} and it's done!",
-    },
-    "goal_state_on_track": {
-        "fr": "📈 En bonne voie, encore ~{wins}.",
-        "en": "📈 On track, ~{wins} to go.",
-    },
-    "goal_state_far": {
-        "fr": "🐢 Encore du chemin : ~{wins} nettes.",
-        "en": "🐢 Still a long way: ~{wins} net.",
-    },
-    "goal_state_rush": {
-        "fr": "⏳ Il va falloir accélérer : ~{wins} en {days} j.",
-        "en": "⏳ Time to speed up: ~{wins} in {days} days.",
-    },
-    "goal_state_failed": {
-        "fr": "💀 Date limite dépassée : {target} raté. Il reste les regrets.",
-        "en": "💀 Deadline passed: {target} missed. Only regrets remain.",
-    },
-    "goal_inactive": {
-        "fr": "😴 Aucune classée depuis {days} jours, le {target} ne viendra pas tout seul.",
-        "en": "😴 No ranked game for {days} days, {target} won't come by itself.",
-    },
     "goal_delta_up": {"fr": "📈 +{lp} LP depuis hier", "en": "📈 +{lp} LP since yesterday"},
     "goal_delta_down": {"fr": "📉 −{lp} LP depuis hier", "en": "📉 −{lp} LP since yesterday"},
     "goal_delta_none": {"fr": "➖ 0 LP depuis hier", "en": "➖ 0 LP since yesterday"},
@@ -322,17 +290,187 @@ MESSAGES: dict[str, dict[str, str]] = {
     "goal_deadline_date": {"fr": "📅 avant le {date}", "en": "📅 by {date}"},
     "goal_achieved_on": {"fr": "le {date}", "en": "on {date}"},
     # Alertes immédiates (après une classée)
-    "goal_reached_alert": {
-        "fr": "🎉 {who} **{player}** a atteint son objectif **{target}** ! GG ! Prochain objectif ? `/goal set`",
-        "en": "🎉 {who} **{player}** reached their goal: **{target}**! GG! Next goal? `/goal set`",
-    },
-    "goal_close_alert": {
-        "fr": "🔥 {who} **{player}** n'est plus qu'à **{remaining} LP** de **{target}**, ne lâche rien !",
-        "en": "🔥 {who} **{player}** is only **{remaining} LP** away from **{target}**, keep going!",
-    },
     # ── Files de jeu ───────────────────────────────────────
     "queue_420": {"fr": "Classée Solo/Duo", "en": "Ranked Solo/Duo"},
     "queue_440": {"fr": "Classée Flex", "en": "Ranked Flex"},
+}
+
+
+# ── Variantes : plusieurs formulations, pour ne pas lire la même phrase chaque jour ──
+# Chaque variante n'utilise que des paramètres présents dans la première.
+MESSAGE_VARIANTS: dict[str, dict[str, tuple[str, ...]]] = {
+    "goal_state_unranked": {
+        "fr": (
+            "❔ Pas encore classé : les placements d'abord !",
+            "❔ Toujours unranked. Les placements ne vont pas se jouer tout seuls.",
+            "❔ Pas de rang, pas de progression : direction la file classée !",
+            "❔ Unranked… on attend toujours les placements 👀",
+            "❔ Un rang, ça commence par une classée. Juste une. Allez.",
+            "❔ Toujours pas de placements ? Le ladder t'attend.",
+        ),
+        "en": (
+            "❔ Not ranked yet: placements first!",
+            "❔ Still unranked. Placements won't play themselves.",
+            "❔ No rank, no progress: time to queue up for ranked!",
+            "❔ Unranked… still waiting on those placements 👀",
+            "❔ A rank starts with one ranked game. Just one. Go.",
+            "❔ Still no placements? The ladder is waiting.",
+        ),
+    },
+    "goal_state_below_start": {
+        "fr": (
+            "📉 Objectif {target}… et le voilà en {current}. Le goal, c'est vers le haut 💀",
+            "📉 {current} ? L'objectif c'était {target}, pas l'inverse 🙃",
+            "📉 Plus bas qu'au départ : {target} s'éloigne, {current} s'installe.",
+            "📉 Marche arrière enclenchée : {current}, alors qu'on visait {target} 🚗💨",
+            "📉 On visait {target}, on visite {current}. Joli détour.",
+            "📉 {current}… quelqu'un a confondu objectif et point de chute ?",
+        ),
+        "en": (
+            "📉 Aiming for {target}… and now down in {current}. The goal is *up* 💀",
+            "📉 {current}? The goal was {target}, not the other way around 🙃",
+            "📉 Lower than the start: {target} drifts away, {current} settles in.",
+            "📉 Reverse gear engaged: {current}, while aiming for {target} 🚗💨",
+            "📉 Aiming for {target}, sightseeing in {current}. Nice detour.",
+            "📉 {current}… did someone mix up the goal and the landing spot?",
+        ),
+    },
+    "goal_state_close": {
+        "fr": (
+            "🔥 Plus que {remaining} LP, ~{wins} et c'est plié !",
+            "🔥 {remaining} LP. C'est rien. ~{wins} et on fête ça.",
+            "🔥 Ça sent bon : plus que {remaining} LP (~{wins}).",
+            "🔥 Si proche… {remaining} LP, ~{wins}. Pas le moment de tilter.",
+            "🔥 Dernière ligne droite : {remaining} LP, soit ~{wins}.",
+            "🔥 {remaining} LP du but. On ne lâche RIEN.",
+        ),
+        "en": (
+            "🔥 Only {remaining} LP left, ~{wins} and it's done!",
+            "🔥 {remaining} LP. That's nothing. ~{wins} and we celebrate.",
+            "🔥 Smells good: just {remaining} LP left (~{wins}).",
+            "🔥 So close… {remaining} LP, ~{wins}. Not the time to tilt.",
+            "🔥 Final stretch: {remaining} LP, about ~{wins}.",
+            "🔥 {remaining} LP from the goal. Don't let go.",
+        ),
+    },
+    "goal_state_on_track": {
+        "fr": (
+            "📈 En bonne voie, encore ~{wins}.",
+            "📈 Plus de la moitié du chemin, encore ~{wins}.",
+            "📈 Ça avance bien : ~{wins} et c'est fait.",
+            "📈 Le plus dur est fait, reste ~{wins}.",
+            "📈 Bon rythme, garde le cap : ~{wins}.",
+            "📈 On y croit : encore ~{wins} à aller chercher.",
+        ),
+        "en": (
+            "📈 On track, ~{wins} to go.",
+            "📈 Over halfway there, ~{wins} to go.",
+            "📈 Going well: ~{wins} and it's done.",
+            "📈 The hardest part is done, ~{wins} left.",
+            "📈 Good pace, stay the course: ~{wins}.",
+            "📈 We believe: ~{wins} still to grab.",
+        ),
+    },
+    "goal_state_far": {
+        "fr": (
+            "🐢 Encore du chemin : ~{wins} nettes.",
+            "🐢 La route est longue : ~{wins} nettes.",
+            "🐢 ~{wins} nettes. On n'est pas pressés… si ?",
+            "🐢 Pas à pas : il reste ~{wins} nettes.",
+            "🐢 Le sommet est loin, ~{wins} nettes. Prévois des snacks.",
+            "🐢 Ça grimpe doucement : ~{wins} nettes à faire.",
+        ),
+        "en": (
+            "🐢 Still a long way: ~{wins} net.",
+            "🐢 Long road ahead: ~{wins} net.",
+            "🐢 ~{wins} net. We're not in a hurry… are we?",
+            "🐢 Step by step: ~{wins} net left.",
+            "🐢 The summit is far, ~{wins} net. Pack snacks.",
+            "🐢 Slowly climbing: ~{wins} net to go.",
+        ),
+    },
+    "goal_state_rush": {
+        "fr": (
+            "⏳ Il va falloir accélérer : ~{wins} en {days} j.",
+            "⏳ ~{wins} en {days} j. C'est le moment de spam la file.",
+            "⏳ Chrono lancé : ~{wins} à faire en {days} j.",
+            "⏳ {days} j pour ~{wins}. Annule tes plans.",
+            "⏳ Mode sprint : ~{wins} en {days} j, pas une de moins.",
+        ),
+        "en": (
+            "⏳ Time to speed up: ~{wins} in {days} days.",
+            "⏳ ~{wins} in {days} days. Time to spam the queue.",
+            "⏳ Clock is ticking: ~{wins} to get in {days} days.",
+            "⏳ {days} days for ~{wins}. Cancel your plans.",
+            "⏳ Sprint mode: ~{wins} in {days} days, not one less.",
+        ),
+    },
+    "goal_state_failed": {
+        "fr": (
+            "💀 Date limite dépassée : {target} raté. Il reste les regrets.",
+            "💀 Le temps est écoulé, {target} attendra. Une autre fois peut-être.",
+            "💀 {target} ? Ce sera pour la prochaine fois.",
+            "💀 Rideau : {target} n'est pas venu. On en reparle au prochain `/goal set`.",
+            "💀 Objectif {target} : raté. Mais on a passé de bons moments… non ?",
+        ),
+        "en": (
+            "💀 Deadline passed: {target} missed. Only regrets remain.",
+            "💀 Time's up, {target} will have to wait. Maybe next time.",
+            "💀 {target}? Maybe next time.",
+            "💀 Curtain: {target} never came. See you at the next `/goal set`.",
+            "💀 {target} goal: missed. But we had a good time… right?",
+        ),
+    },
+    "goal_inactive": {
+        "fr": (
+            "😴 Aucune classée depuis {days} jours, le {target} ne viendra pas tout seul.",
+            "😴 {days} jours sans classée. Le {target} commence à se sentir seul.",
+            "😴 Ça fait {days} jours… la file classée s'ennuie de toi.",
+            "😴 {days} jours de pause. Le {target}, ça se mérite.",
+            "😴 {days} jours sans classée. Vacances ou peur du ladder ?",
+            "😴 Le client LoL prend la poussière depuis {days} jours.",
+        ),
+        "en": (
+            "😴 No ranked game for {days} days, {target} won't come by itself.",
+            "😴 {days} days without ranked. {target} is getting lonely.",
+            "😴 It's been {days} days… the ranked queue misses you.",
+            "😴 {days} days off. {target} has to be earned.",
+            "😴 {days} days without ranked. Holidays or ladder anxiety?",
+            "😴 The LoL client has been gathering dust for {days} days.",
+        ),
+    },
+    "goal_reached_alert": {
+        "fr": (
+            "🎉 {who} **{player}** a atteint son objectif **{target}** ! GG ! Prochain objectif ? `/goal set`",
+            "🏆 {who} **{player}** est **{target}** ! Objectif rempli, respect. On vise plus haut ? `/goal set`",
+            "🎉 {who} Mission accomplie : **{player}** décroche **{target}** ! Qui paie sa tournée ?",
+            "🥳 {who} **{player}** l'a fait : **{target}** ! Le ladder tremble. Prochain objectif ? `/goal set`",
+            "🎉 {who} **{target}** pour **{player}** ! Ils disaient que c'était impossible (personne ne disait ça).",
+        ),
+        "en": (
+            "🎉 {who} **{player}** reached their goal: **{target}**! GG! Next goal? `/goal set`",
+            "🏆 {who} **{player}** is **{target}**! Goal done, respect. Aim higher? `/goal set`",
+            "🎉 {who} Mission accomplished: **{player}** gets **{target}**! Who's buying the next round?",
+            "🥳 {who} **{player}** did it: **{target}**! The ladder trembles. Next goal? `/goal set`",
+            "🎉 {who} **{target}** for **{player}**! They said it was impossible (nobody said that).",
+        ),
+    },
+    "goal_close_alert": {
+        "fr": (
+            "🔥 {who} **{player}** n'est plus qu'à **{remaining} LP** de **{target}**, ne lâche rien !",
+            "🔥 {who} **{target}** en ligne de mire : plus que **{remaining} LP** pour **{player}** !",
+            "🔥 {who} **{player}**, plus que **{remaining} LP** avant **{target}**. Pas de dodge, pas de tilt !",
+            "🔥 {who} **{remaining} LP**. C'est tout ce qui sépare **{player}** de **{target}**.",
+            "🔥 {who} **{player}** sent déjà l'odeur du **{target}** : **{remaining} LP** restants !",
+        ),
+        "en": (
+            "🔥 {who} **{player}** is only **{remaining} LP** away from **{target}**, keep going!",
+            "🔥 {who} **{target}** in sight: only **{remaining} LP** left for **{player}**!",
+            "🔥 {who} **{player}**, only **{remaining} LP** before **{target}**. No dodge, no tilt!",
+            "🔥 {who} **{remaining} LP**. That's all that separates **{player}** from **{target}**.",
+            "🔥 {who} **{player}** can already smell **{target}**: **{remaining} LP** left!",
+        ),
+    },
 }
 
 MONTHS = {
@@ -348,6 +486,13 @@ def t(lang: str, key: str, **kwargs: object) -> str:
     """Message `key` dans la langue `lang` (français si la langue ou la traduction manque)."""
     texts = MESSAGES[key]
     return texts.get(lang, texts[DEFAULT_LANGUAGE]).format(**kwargs)
+
+
+def variant(lang: str, key: str, rotation: int, **kwargs: object) -> str:
+    """Une des formulations de `key` : la n° `rotation` (modulo leur nombre)."""
+    texts = MESSAGE_VARIANTS[key]
+    options = texts.get(lang) or texts[DEFAULT_LANGUAGE]
+    return options[rotation % len(options)].format(**kwargs)
 
 
 def has(key: str) -> bool:

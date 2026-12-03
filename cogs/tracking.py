@@ -21,7 +21,7 @@ from embeds.goals import build_goals_embed
 from embeds.leaderboard import build_leaderboard_embed
 from embeds.match import build_match_embed
 from goals import Goal, GoalStatus, State, evaluate, player_rank, target_label, total_lp
-from i18n import DEFAULT_LANGUAGE, t
+from i18n import DEFAULT_LANGUAGE, t, variant
 from leaderboard import TIMEZONE, Week, counts_for_leaderboard
 from models import Match, match_sort_key
 from ranks import Rank, RankChange, detect_rank_change, find_solo_queue, lp_line
@@ -401,9 +401,10 @@ class TrackingCog(commands.Cog):
         db.update_goal(player.puuid, player.guild_id, **updates)
         if key is None:
             return
-        message = t(
+        message = variant(
             lang,
             key,
+            progress.rotation(key),
             who=f"<@{player.discord_id}>" if player.discord_id else "",
             player=player.ref.display,
             target=target_label(goal.target_tier, goal.target_division),

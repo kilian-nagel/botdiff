@@ -17,7 +17,7 @@ from goals import (
     rank_label,
     target_label,
 )
-from i18n import format_day, plural, t
+from i18n import format_day, plural, t, variant
 from leaderboard import TIMEZONE
 
 from .utils import COLOR_INFO
@@ -38,7 +38,8 @@ def _target(progress: Progress) -> str:
 def _state_message(progress: Progress, lang: str) -> str:
     goal, target = progress.goal, _target(progress)
     if goal.status == GoalStatus.FAILED:
-        return t(lang, "goal_state_failed", target=target)
+        key = "goal_state_failed"
+        return variant(lang, key, progress.rotation(key), target=target)
     if goal.status == GoalStatus.ACHIEVED or progress.state is State.REACHED:
         message = t(lang, "goal_state_reached")
         if goal.achieved_at:
@@ -46,17 +47,21 @@ def _state_message(progress: Progress, lang: str) -> str:
             message += f" ({t(lang, 'goal_achieved_on', date=format_day(lang, day))})"
         return message
     if progress.state is State.UNRANKED:
-        return t(lang, "goal_state_unranked")
+        key = "goal_state_unranked"
+        return variant(lang, key, progress.rotation(key))
     if progress.state is State.BELOW_START:
         assert progress.current is not None
-        return t(lang, "goal_state_below_start", target=target, current=rank_label(progress.current))
+        key = "goal_state_below_start"
+        return variant(lang, key, progress.rotation(key), target=target, current=rank_label(progress.current))
     wins = plural(lang, progress.wins_needed, "goal_win")
     if progress.state is State.CLOSE:
-        return t(lang, "goal_state_close", remaining=progress.remaining_lp, wins=wins)
+        key = "goal_state_close"
+        return variant(lang, key, progress.rotation(key), remaining=progress.remaining_lp, wins=wins)
     if progress.days_left is not None and progress.days_left <= DEADLINE_WARNING_DAYS:
-        return t(lang, "goal_state_rush", wins=wins, days=max(progress.days_left, 1))
+        key = "goal_state_rush"
+        return variant(lang, key, progress.rotation(key), wins=wins, days=max(progress.days_left, 1))
     key = "goal_state_on_track" if progress.state is State.ON_TRACK else "goal_state_far"
-    return t(lang, key, wins=wins)
+    return variant(lang, key, progress.rotation(key), wins=wins)
 
 
 def _details(progress: Progress, lang: str, daily: bool) -> list[str]:
@@ -91,7 +96,10 @@ def goal_entry(player: TrackedPlayer, progress: Progress, lang: str, daily: bool
     lines.append(_state_message(progress, lang))
     active = progress.goal.status == GoalStatus.ACTIVE and progress.state is not State.REACHED
     if active and progress.inactive_days >= INACTIVE_DAYS:
-        lines.append(t(lang, "goal_inactive", days=progress.inactive_days, target=_target(progress)))
+        key = "goal_inactive"
+        lines.append(
+            variant(lang, key, progress.rotation(key), days=progress.inactive_days, target=_target(progress))
+        )
     return "\n".join(lines)
 
 
