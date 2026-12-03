@@ -1,0 +1,98 @@
+# Développement
+
+## Lancer en local
+
+```bash
+pip install -r requirements-dev.txt
+BOTDIFF_DATA_DIR=./data python main.py   # avec un .env rempli (idéalement un bot Discord de test)
+```
+
+Pour essayer une branche sans toucher au bot de prod, crée un second bot sur le portail Discord, invite-le sur un serveur de test et mets son token dans ton `.env`.
+
+## Tests et lint
+
+```bash
+pytest                                # tous les tests, hors ligne
+ruff check . && ruff format --check .
+```
+
+Aucun test ne touche au réseau : l'API Riot, Discord et Data Dragon sont simulés (`tests/conftest.py`). La CI lance `ruff check .` et `pytest` sur chaque PR.
+
+## Architecture
+
+```
+main.py               point d'entrée : lit le .env, lance le bot
+bot.py                classe BotDiff : charge les cogs, boutons persistants, traduction des commandes
+i18n.py               tous les textes du bot (fr / en) et traduction des commandes slash
+cogs/commands.py      commandes slash
+cogs/prefix.py        commandes « $ » : convertit le message en appel de la commande slash
+cogs/tracking.py      boucle de suivi (toutes les 2 min), alertes, rangs, tilt, récap du lundi
+services.py           chargement profil / historique, erreurs montrées à l'utilisateur
+riot_api.py           client de l'API Riot : limiteur de débit, cache des parties
+models.py             données d'un match (Match, Participant, PlayerRef)
+ranks.py              comparaison des rangs, LP, messages de montée / descente
+leaderboard.py        classement hebdomadaire : bornes de la semaine, tri
+database.py           stockage SQLite et migrations
+embeds/               rendu Discord
+  cards.py            carte d'une partie (alerte)
+  match.py            alerte complète, tableau « Détails »
+  history.py          /history
+  profile.py          /profile
+  leaderboard.py      /leaderboard et récap du lundi
+  views.py            boutons Profil / Détails / DPM.LOL
+  images.py           images (objets, champions, bannière de rang)
+  utils.py            couleurs, noms des files, session HTTP, version Data Dragon
+.github/workflows/    CI et déploiement
+.github/scripts/      annonce des mises à jour dans #github
+tests/                tests pytest
+```
+
+## Ajouter une commande
+
+1. Écris-la dans `cogs/commands.py` avec `@app_commands.command`. Elle marchera **automatiquement** avec `$` aussi (`cogs/prefix.py` réutilise les commandes slash).
+2. Description et paramètres **en anglais**, entourés de `_()` (`from discord.app_commands import locale_str as _`), et leur traduction française dans `COMMAND_TEXTS_FR` (`i18n.py`). Un test échoue s'il en manque une.
+3. Les messages envoyés passent par `t(lang, "clé")` (voir ci-dessous), avec `lang = self.lang(interaction)`.
+4. Pour une commande réservée : `@app_commands.default_permissions(manage_guild=True)`. La version `$` vérifie la même permission.
+5. Ajoute son nom dans `tests/test_startup.py`, des tests dans `tests/`, et une ligne dans [commandes.md](commandes.md).
+
+## Textes et traductions
+
+Aucun texte destiné aux utilisateurs n'est écrit en dur : tout est dans `MESSAGES`, dans `i18n.py`.
+
+```python
+# i18n.py
+"added": {
+    "fr": "✅ **{player}** est maintenant surveillé !",
+    "en": "✅ **{player}** is now being tracked!",
+},
+
+# dans le code
+await interaction.followup.send(t(lang, "added", player=player.display))
+```
+
+- chaque clé doit exister en `fr` **et** en `en`, avec les **mêmes** `{paramètres}` (vérifié par `tests/test_i18n.py`) ;
+- les erreurs montrées à l'utilisateur : `raise UserFacingError("clé", param=...)` ;
+- les logs (`logger.info`…) restent en français, non traduits.
+
+## Base de données et migrations
+
+La base SQLite est versionnée avec `PRAGMA user_version`. Pour changer le schéma :
+
+1. ajoute une fonction `_migration_N_…` dans `database.py`, à la **fin** de la liste `MIGRATIONS` ;
+2. mets à jour `schema_version` dans `tests/test_database.py`.
+
+Les migrations s'appliquent toutes seules au démarrage. **Attention aux conflits** : si deux PRs ajoutent chacune une migration n°N, la seconde à merger doit renuméroter la sienne en N+1.
+
+| Table | Contenu |
+| --- | --- |
+| `tracked_players` | joueurs suivis par serveur : Riot ID, PUUID, dernier match, série, rang, LP, membre Discord lié |
+| `config` | salon d'alerte de chaque serveur |
+| `match_results` | résultat de chaque partie détectée (classement) |
+| `guild_settings` | langue de chaque serveur |
+
+## Contribuer
+
+1. Crée une branche depuis `main` : `git switch -c feat/ma-fonctionnalite`.
+2. Ouvre une PR. Son **titre** apparaîtra dans l'annonce #github : donne-lui un préfixe (`feat:`, `fix:`, `perf:`…) et une description claire, par exemple `feat: awards de la semaine`.
+3. Quand le check `tests` est vert, merge-la toi-même (aucune approbation n'est requise). Le bot est déployé automatiquement.
+4. Si `main` a bougé entre-temps (conflit), fais `git merge origin/main` dans ta branche et règle les conflits ; pense aux numéros de migration et aux nouveaux textes à mettre dans `i18n.py`.
