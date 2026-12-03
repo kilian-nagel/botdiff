@@ -129,4 +129,14 @@ EVT {"type":"match_alert","match_id":"EUW1_123","guild_id":1,"players":"['Bob#EU
 - `status` : `ok`, `user_error` (erreur expliquée à l'utilisateur, `error` contient la clé du message) ou `error` (bug, le détail est aussi dans les logs `ERROR`).
 - Événements : `match_alert` (alerte de partie envoyée), `weekly_recap` (classement hebdo), `goal_reminder` (point objectifs).
 
+Toutes les minutes, une ligne `RIOT {json}` résume l'utilisation de l'API Riot depuis la précédente :
+
+```
+RIOT {"window_s":60,"requests":42,"status":{"200":40,"404":2},"endpoints":{"match-v5 match":{"n":12,"errors":0,"avg_ms":180}},"app_limit":"20:1,100:120","app_count":"3:1,45:120","method":{},"limiter_wait_s":0.0,"retry_after_s":0,"rate_limited":{},"local_limits":"20:1,100:120"}
+```
+
+- `app_limit` / `app_count` : quotas de la clé et consommation renvoyés par Riot (en-têtes `X-App-Rate-Limit*`), par fenêtre « requêtes:secondes ».
+- `status` : codes de réponse (`429` : quota dépassé, `401`/`403` : clé invalide ou expirée, `0` : erreur réseau).
+- `limiter_wait_s` : temps passé à attendre le limiteur local, `rate_limited` : 429 par type (`application`, `method`, `service`).
+
 Ces lignes servent à suivre l'activité du bot (historique des commandes, erreurs, temps de réponse) depuis un outil de supervision.

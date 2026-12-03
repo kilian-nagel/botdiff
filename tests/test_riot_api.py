@@ -245,3 +245,60 @@ async def test_cache_limite_en_taille(monkeypatch) -> None:
     await riot.get_match("EUW1_100")  # le plus ancien a été évincé
 
     assert riot.calls["match_detail"] == 4
+
+
+# ── Statistiques d'utilisation (ligne RIOT du journal) ─────
+@pytest.mark.parametrize(
+    "url, name",
+    [
+        (
+            "https://europe.api.riotgames.com/riot/account/v1/accounts/by-riot-id/A/EUW",
+            "account-v1 by-riot-id",
+        ),
+        ("https://europe.api.riotgames.com/riot/account/v1/accounts/by-puuid/p", "account-v1 by-puuid"),
+        ("https://euw1.api.riotgames.com/lol/league/v4/entries/by-puuid/p", "league-v4"),
+        ("https://europe.api.riotgames.com/lol/match/v5/matches/by-puuid/p/ids?count=5", "match-v5 ids"),
+        ("https://europe.api.riotgames.com/lol/match/v5/matches/EUW1_1", "match-v5 match"),
+    ],
+)
+def test_endpoint_name(url, name) -> None:
+    assert riot_api.endpoint_name(url) == name
+
+
+def test_stats_quotas_et_remise_a_zero() -> None:
+    stats = riot_api.RiotStats()
+    headers = {
+        "X-App-Rate-Limit": "20:1,100:120",
+        "X-App-Rate-Limit-Count": "3:1,45:120",
+        "X-Method-Rate-Limit": "2000:10",
+        "X-Method-Rate-Limit-Count": "7:10",
+    }
+    stats.record("match-v5 match", 200, 120.0, headers)
+    stats.record("match-v5 match", 404, 80.0, {})
+    stats.record("league-v4", 429, 50.0, {"Retry-After": "3", "X-Rate-Limit-Type": "application"})
+    snap = stats.snapshot()
+    assert snap["requests"] == 3 and snap["status"] == {"200": 1, "404": 1, "429": 1}
+    assert snap["endpoints"]["match-v5 match"] == {"n": 2, "errors": 1, "avg_ms": 100}
+    assert (snap["app_limit"], snap["app_count"]) == ("20:1,100:120", "3:1,45:120")
+    assert snap["method"]["match-v5 match"] == {"limit": "2000:10", "count": "7:10"}
+    assert snap["rate_limited"] == {"application": 1} and snap["retry_after_s"] == 3
+    again = stats.snapshot()
+    assert again["requests"] == 0 and again["app_limit"] == "20:1,100:120"  # les quotas connus restent
+
+
+async def test_requetes_comptees(server, client) -> None:
+    await client._request(server["base"] + "/ok")
+    with pytest.raises(RiotAPIError):
+        await client._request(server["base"] + "/not-found")
+    snap = client.stats.snapshot()
+    assert snap["requests"] == 2 and snap["status"] == {"200": 1, "404": 1}
+
+
+async def test_attente_du_limiteur_comptee(server) -> None:
+    c = RiotAPI("KEY", rate_limits=[(1, 0.2)])
+    try:
+        await c._request(server["base"] + "/ok")
+        await c._request(server["base"] + "/ok")
+        assert c.stats.snapshot()["limiter_wait_s"] >= 0.1
+    finally:
+        await c.close()
