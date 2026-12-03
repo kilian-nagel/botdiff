@@ -115,9 +115,11 @@ async def test_history(bot, cmds, riot) -> None:
     it = FakeInteraction(bot)
     await invoke(cmds, cmds.history, it, "Alice", "EUW")
     msg = it.sent[0]
-    assert len(embeds_of(msg)) == 3  # bannière + une carte par partie
-    assert "dégâts" not in embeds_of(msg)[1].description
-    assert files_of(msg) == ["history_banner.png", "game_0.png", "game_1.png"]
+    assert len(embeds_of(msg)) == 1  # un seul embed compact
+    desc = embeds_of(msg)[0].description
+    assert desc.count("\n-# ") == 2  # une ligne (+ sous-ligne) par partie
+    assert "dégâts" not in desc
+    assert files_of(msg) == ["history_banner.png"]
     assert button_labels(msg["view"]) == ["DPM.LOL — Alice"]
 
 
