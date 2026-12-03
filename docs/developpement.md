@@ -26,6 +26,7 @@ bot.py                classe BotDiff : charge les cogs, boutons persistants, tra
 i18n.py               tous les textes du bot (fr / en) et traduction des commandes slash
 cogs/commands.py      commandes slash
 cogs/prefix.py        commandes « $ » : convertit le message en appel de la commande slash
+cogs/backup.py        sauvegarde de la base dans un salon Discord (4 h et au démarrage)
 cogs/tracking.py      boucle de suivi (toutes les 2 min), alertes, rangs, tilt, récap du lundi, point objectifs de 19 h
 services.py           chargement profil / historique, erreurs montrées à l'utilisateur
 riot_api.py           client de l'API Riot : limiteur de débit, cache des parties

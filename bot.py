@@ -19,7 +19,7 @@ from riot_api import RiotAPI
 
 logger = logging.getLogger("botdiff.bot")
 
-EXTENSIONS = ("cogs.tracking", "cogs.commands", "cogs.prefix")
+EXTENSIONS = ("cogs.tracking", "cogs.commands", "cogs.prefix", "cogs.backup")
 RIOT_STATS_INTERVAL_S = 60
 
 

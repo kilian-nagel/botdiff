@@ -31,6 +31,7 @@ Ensuite, sur le serveur Discord : `/setup_channel` dans le salon des alertes, pu
 | `RIOT_RATE_LIMITS` | `20:1,100:120` | Limites de débit de la clé (`requêtes:secondes`, séparées par des virgules) |
 | `BOTDIFF_DATA_DIR` | `/app/data` | Dossier de la base SQLite |
 | `BOTDIFF_TIMEZONE` | `Europe/Paris` | Fuseau des semaines du classement et de l'heure du récap du lundi |
+| `BACKUP_WEBHOOK` | | URL d'un webhook Discord pour les sauvegardes de la base (facultatif, voir plus bas) |
 
 ## Docker
 
@@ -41,6 +42,35 @@ git pull && docker compose up -d --build   # mettre à jour à la main
 ```
 
 La base SQLite est dans le volume `botdiff_data`. Le bot tourne sous un utilisateur sans droits root et redémarre tout seul s'il plante (`restart: unless-stopped`).
+
+## Sauvegardes de la base
+
+Toute la mémoire du bot est dans un fichier SQLite (`botdiff.db`, volume `botdiff_data`) : joueurs suivis, liaisons Discord, salons, langue, historique du classement, objectifs. Pour ne pas la perdre (volume supprimé, panne du VPS, migration ratée), le bot l'envoie dans un **salon Discord privé** (#saves sur le serveur de dev) :
+
+- **chaque nuit à 4 h**, et **à chaque démarrage** (donc après chaque déploiement) ;
+- copie cohérente (API de sauvegarde de SQLite, même pendant que le bot écrit), compressée : `botdiff-AAAA-MM-JJ-HHMM.db.gz` ;
+- avec un résumé : joueurs suivis, serveurs, objectifs en cours, parties enregistrées.
+
+Pour l'activer, ajoute dans le `.env` **du VPS** l'URL du webhook du salon, puis redémarre (`docker compose up -d`) :
+
+```
+BACKUP_WEBHOOK=https://discord.com/api/webhooks/...
+```
+
+⚠️ Cette URL permet à n'importe qui de poster dans le salon : ne la mets jamais dans le dépôt (il est public). Le salon doit rester privé, car la base contient les identifiants Discord des membres et les comptes Riot suivis.
+
+### Restaurer une sauvegarde
+
+Sur le VPS, dans le dossier du bot, après avoir téléchargé le fichier voulu depuis le salon :
+
+```bash
+gunzip botdiff-2026-12-03-0400.db.gz                            # → botdiff-2026-12-03-0400.db
+docker compose stop botdiff
+docker cp botdiff-2026-12-03-0400.db "$(docker compose ps -aq botdiff)":/app/data/botdiff.db
+docker compose start botdiff
+```
+
+Les droits du fichier sont remis en place au démarrage. Si la sauvegarde vient d'une version plus ancienne du bot, les migrations manquantes s'appliquent toutes seules. Avant de restaurer, garde une copie de la base actuelle : `docker cp "$(docker compose ps -aq botdiff)":/app/data/botdiff.db ./botdiff-avant-restauration.db`.
 
 ## Déploiement automatique (GitHub Actions)
 
