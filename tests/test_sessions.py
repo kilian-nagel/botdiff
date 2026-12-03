@@ -35,6 +35,9 @@ def games(results: str, end: int = NOW - 2 * SESSION_GAP, champion: str = "Ahri"
 @pytest.mark.parametrize(
     ("results", "key", "turning_point", "then"),
     [
+        ("V", "session_one_win", 0, (0, 0)),
+        ("D", "session_one_loss", 0, (0, 0)),
+        ("VV", "session_flawless", 0, (0, 0)),
         ("VVV", "session_flawless", 0, (0, 0)),
         ("DDDD", "session_disaster", 0, (0, 0)),
         # L'exemple type : 2 victoires puis 4 défaites → il fallait s'arrêter après 2.
@@ -63,6 +66,13 @@ def test_decoupage_en_sessions() -> None:
     sessions = split_sessions([*nuit, *soir])
     assert [s.count for s in sessions] == [3, 2]
     assert sessions[0].games == tuple(soir)
+
+
+def test_pause_d_une_heure_et_demie_meme_session() -> None:
+    first = SessionGame("1", True, NOW, GAME)
+    second = SessionGame("2", False, NOW + 90 * 60 + GAME, GAME)  # 1 h 30 de pause entre les deux
+    third = SessionGame("3", False, second.ended_at + 121 * 60 + GAME, GAME)  # 2 h 01 de pause
+    assert [s.count for s in split_sessions([first, second, third])] == [2, 1]
 
 
 def test_session_en_cours_pas_encore_terminee() -> None:
@@ -141,11 +151,11 @@ def record(db, puuid: str, session: list[SessionGame], lp: int | None = None) ->
         )
 
 
-async def test_recap_poste_une_fois_apres_une_heure(tracked_bot, tracking, db, channel) -> None:
+async def test_recap_poste_une_fois_apres_deux_heures(tracked_bot, tracking, db, channel) -> None:
     await tracking.run_cycle(now=NOW)  # premier passage : repère posé, rien à dire
     record(db, PA, games("VVDDDD", end=NOW + 60), lp=-10)
 
-    await tracking.run_cycle(now=NOW + 60 + SESSION_GAP - 120)  # 58 min après : peut-être pas fini
+    await tracking.run_cycle(now=NOW + 60 + SESSION_GAP - 120)  # 1 h 58 après : peut-être pas fini
     assert channel.sent == []
 
     await tracking.run_cycle(now=NOW + 60 + SESSION_GAP)
@@ -159,16 +169,19 @@ async def test_recap_poste_une_fois_apres_une_heure(tracked_bot, tracking, db, c
     assert len(channel.sent) == 1  # pas deux fois le même récap
 
 
-async def test_pas_de_recap_sous_trois_parties(tracked_bot, tracking, db, channel) -> None:
+async def test_une_seule_partie_suffit(tracked_bot, tracking, db, channel) -> None:
     await tracking.run_cycle(now=NOW)
-    record(db, PA, games("VD", end=NOW + 60))
-    await tracking.run_cycle(now=NOW + 2 * SESSION_GAP)
-    assert channel.sent == []
-    # La session à 2 parties est close : les parties suivantes forment une nouvelle session.
-    record(db, PA, games("DDD", end=NOW + 4 * SESSION_GAP))
-    await tracking.run_cycle(now=NOW + 6 * SESSION_GAP)
+    record(db, PA, games("D", end=NOW + 60))
+    await tracking.run_cycle(now=NOW + 60 + SESSION_GAP)
     (recap,) = channel.sent
-    assert "3 parties" in embeds_of(recap)[0].description
+    assert embeds_of(recap)[0].description.split("\n")[0] in variants_of(
+        "session_one_loss", player="Alice#EUW"
+    )
+    # La session est close : les parties suivantes forment une nouvelle session.
+    record(db, PA, games("VVV", end=NOW + 4 * SESSION_GAP))
+    await tracking.run_cycle(now=NOW + 6 * SESSION_GAP)
+    assert len(channel.sent) == 2
+    assert "3 parties" in embeds_of(channel.sent[1])[0].description
 
 
 async def test_parties_d_avant_le_deploiement_ignorees(tracked_bot, tracking, db, channel) -> None:

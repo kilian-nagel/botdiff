@@ -762,12 +762,44 @@ MESSAGE_VARIANTS: dict[str, dict[str, tuple[str, ...]]] = {
         ),
     },
     # ── Récap de session : verdict (voir sessions.verdict) ──
+    "session_one_win": {
+        "fr": (
+            "🎯 **{player}** : une game, une victoire, au lit. La discipline des champions.",
+            "🎯 **{player}** a gagné sa seule partie et s'est arrêté là. Personne ne fait ça. Respect.",
+            "🎯 Une victoire et on éteint : **{player}** a compris quelque chose que le serveur ignore.",
+            "🎯 **{player}** : 1 game, 1 win. Le ratio parfait, à encadrer.",
+            "🎯 **{player}** a pris ses LP et s'est enfui. Le braquage parfait.",
+        ),
+        "en": (
+            "🎯 **{player}**: one game, one win, bedtime. Champion discipline.",
+            "🎯 **{player}** won their only game and stopped there. Nobody does that. Respect.",
+            "🎯 One win and log off: **{player}** understood something the rest of the server didn't.",
+            "🎯 **{player}**: 1 game, 1 win. The perfect ratio, frame it.",
+            "🎯 **{player}** grabbed the LP and ran. The perfect heist.",
+        ),
+    },
+    "session_one_loss": {
+        "fr": (
+            "🚪 **{player}** a lancé une game, l'a perdue, et a fermé le jeu. Rage quit maîtrisé.",
+            "🚪 Une défaite et ciao : **{player}** a choisi la santé mentale.",
+            "🚪 **{player}** : 1 game, 1 défaite. Le jeu a parlé, il n'y avait rien à ajouter.",
+            "🚪 **{player}** : venu, battu, reparti. Court, mais intense.",
+            "🚪 Une seule partie pour **{player}**, et ce n'était pas la bonne. Revanche demain ?",
+        ),
+        "en": (
+            "🚪 **{player}** queued one game, lost it, and closed the client. Controlled rage quit.",
+            "🚪 One loss and gone: **{player}** chose mental health.",
+            "🚪 **{player}**: 1 game, 1 loss. The game has spoken, nothing to add.",
+            "🚪 **{player}** came, lost, and left. Short but intense.",
+            "🚪 Just one game for **{player}**, and it wasn't the right one. Rematch tomorrow?",
+        ),
+    },
     "session_flawless": {
         "fr": (
             "🏆 **{player}** : {games}, zéro défaite. Session parfaite, on ne touche plus à rien.",
             "🏆 Sans-faute pour **{player}** : {games}, toutes gagnées. Le smurf est démasqué ?",
             "🏆 **{player}** a tout gagné. Profite, ça n'arrivera plus jamais.",
-            "🏆 **{player}** : {games}, {games} gagnées (oui, toutes). Va te coucher sur cette note.",
+            "🏆 **{player}** : {games}, toutes gagnées (oui, toutes). Va te coucher sur cette note.",
             "🏆 Session immaculée pour **{player}**. Les mates ont dû être échangés à la naissance.",
             "🏆 **{player}** sort de {games} sans une défaite. Screenshot, encadre, accroche au mur.",
         ),
@@ -782,7 +814,7 @@ MESSAGE_VARIANTS: dict[str, dict[str, tuple[str, ...]]] = {
     },
     "session_disaster": {
         "fr": (
-            "💀 **{player}** : {games}, {games} perdues. On appelle ça une soirée blanche.",
+            "💀 **{player}** : {games}, toutes perdues. On appelle ça une soirée blanche.",
             "💀 **{player}** a perdu tout ce qu'il y avait à perdre ({games}). Et a quand même relancé.",
             "💀 Zéro victoire pour **{player}**. Le bouton « Jouer » n'était pas obligatoire.",
             "💀 **{player}** : {games}, aucune victoire. Le client LoL demande s'il peut se désinstaller lui-même.",

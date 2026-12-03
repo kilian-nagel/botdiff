@@ -2,8 +2,8 @@
 
 Une session est une suite de parties séparées par moins de SESSION_GAP d'inactivité
 (entre la fin d'une partie et le début de la suivante). Elle est terminée quand le joueur
-n'a rien relancé depuis SESSION_GAP ; le bot en poste alors le récap, à partir de
-MIN_GAMES parties.
+n'a rien relancé depuis SESSION_GAP ; le bot en poste alors le récap (dès MIN_GAMES
+partie).
 
 Le verdict raconte la soirée à partir de l'ordre des victoires et des défaites
 (« il fallait s'arrêter après 2 parties », « remontada »…), pas seulement du bilan.
@@ -14,8 +14,8 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass
 
-SESSION_GAP = 60 * 60  # 1 h sans partie : la session est finie
-MIN_GAMES = 3  # en dessous, pas de récap
+SESSION_GAP = 2 * 60 * 60  # 2 h sans partie : la session est finie
+MIN_GAMES = 1  # en dessous, pas de récap
 MAX_AGE = 12 * 60 * 60  # session finie depuis plus longtemps (bot arrêté) : pas de récap
 DEFAULT_GAME_DURATION = 30 * 60  # durée supposée des parties enregistrées sans durée
 MARATHON_GAMES = 8  # à partir de là, une ligne de plus sur l'endurance
@@ -114,6 +114,7 @@ def verdict(games: tuple[SessionGame, ...] | list[SessionGame]) -> Verdict:
     """Ce que raconte la session, d'après le bilan victoires − défaites partie après partie.
 
     Par ordre de priorité :
+      • une seule partie, gagnée ou perdue ;
       • que des victoires / que des défaites ;
       • il fallait s'arrêter : le bilan est retombé d'au moins 3 depuis son meilleur moment,
         alors qu'il était positif (2 V puis 4 D, 3 V puis 3 D…) ;
@@ -121,6 +122,8 @@ def verdict(games: tuple[SessionGame, ...] | list[SessionGame]) -> Verdict:
       • sinon, selon le bilan final : positif, nul, négatif.
     """
     wins = sum(g.win for g in games)
+    if len(games) == 1:
+        return Verdict("session_one_win" if wins else "session_one_loss")
     if wins == len(games):
         return Verdict("session_flawless")
     if wins == 0:

@@ -58,9 +58,10 @@ Les LP sont comparés en cumulé, donc une montée de division compte bien comme
 
 ## Récap de session
 
-Quand un joueur arrête de jouer, le bot raconte sa soirée. Une **session**, ce sont des parties enchaînées avec moins d'**1 h** de pause entre la fin de l'une et le début de la suivante. Une heure après la dernière partie, si la session compte **au moins 3 parties**, le bot poste un récap :
+Quand un joueur arrête de jouer, le bot raconte sa soirée. Une **session**, ce sont des parties enchaînées avec moins de **2 h** de pause entre la fin de l'une et le début de la suivante. Deux heures après la dernière partie, le bot poste un récap, **même pour une seule partie** :
 
 - un verdict, qui dépend de l'**ordre** des victoires et des défaites, pas seulement du bilan :
+  - 🎯 une seule partie gagnée (« une game, une victoire, au lit »), 🚪 une seule partie perdue ;
   - 🏆 que des victoires, 💀 que des défaites ;
   - 🛑 **il fallait s'arrêter** : le bilan victoires − défaites, positif à un moment, est retombé d'au moins 3 (2 V puis 4 D : « après 2 parties, il fallait s'arrêter là ») ;
   - 🔄 **remontada** : le bilan est remonté d'au moins 3 depuis son pire moment, pour finir positif (3 D puis 4 V) ;
