@@ -33,7 +33,7 @@ from embeds.leaderboard import build_leaderboard_embed
 from embeds.match import build_match_embed, build_team_details_embed
 from embeds.profile import build_profile_embed
 from goals import Goal, evaluate
-from i18n import t
+from i18n import t, variant
 from leaderboard import TIMEZONE, Week
 from models import Match, PlayerRef
 from ranks import Rank, RankChange, lp_line
@@ -289,7 +289,13 @@ async def main() -> None:
     embeds, files, view = await build_match_embed(
         MAIN, [K, M], streaks={K.puuid: 4, M.puuid: 2}, lp_lines=lp, lang=LANG
     )
-    page("alerte", t(LANG, "game_finished", names="**Kaelis#EUW**, **Mira#EUW**"), embeds, files, view)
+    page(
+        "alerte",
+        variant(LANG, "game_finished_many", 0, names="**Kaelis#EUW**, **Mira#EUW**"),
+        embeds,
+        files,
+        view,
+    )
 
     # 2. Bouton Détails.
     details = build_team_details_embed(MAIN, {K.puuid, M.puuid}, LANG)
@@ -385,7 +391,7 @@ async def main() -> None:
     page("rang", None, [embed], files)
 
     # 8. Alerte tilt.
-    page("tilt", t(LANG, "tilt", player="Tobi#EUW", count=4), [], [])
+    page("tilt", variant(LANG, "tilt", 0, player="Tobi#EUW", count=4), [], [])
 
     await eutils.close_session()
 
