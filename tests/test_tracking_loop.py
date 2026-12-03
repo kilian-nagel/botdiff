@@ -60,13 +60,16 @@ async def test_premade_un_seul_message_et_changements_de_rang(tracked_bot, track
 async def test_carte_de_partie(tracked_bot, tracking, riot, channel) -> None:
     await tracking.run_cycle()
     riot.match_ids[PA] = ["EUW1_200", "EUW1_100"]
+    riot.lps[PA] = 72
 
     await tracking.run_cycle()
 
     embed = embeds_of(channel.sent[0])[0]
     assert embed.description == (
-        "### 🏆 Ahri — Victoire\n**5 / 2 / 7**  (6.00 KDA)\nCS 160 (5.3/min)  •  20,000 dégâts  •  👁 20"
+        "### 🏆 Ahri — Victoire\n📈 **+22 LP**  •  Gold I (72 LP)\n"
+        "**5 / 2 / 7**  (6.00 KDA)\nCS 160 (5.3/min)  •  20,000 dégâts  •  👁 20"
     )
+    assert players_by_puuid(tracked_bot)[PA].solo_lp == 72
     assert embed.footer.text == "Classée Solo/Duo  •  30m 00s"
     assert embed.thumbnail.url.endswith("/99.1.1/img/champion/Ahri.png")
 
@@ -198,3 +201,61 @@ async def test_la_boucle_redemarre_apres_un_plantage(bot, tracking, monkeypatch)
     finally:
         tracking.check_matches.cancel()
     assert calls >= 3
+
+
+async def test_lp_perdus_meme_en_changeant_de_division(tracked_bot, tracking, riot, channel) -> None:
+    await tracking.run_cycle()  # Silver II, 50 LP
+    riot.match_ids[PB] = ["EUW1_300", "EUW1_100"]
+    riot.ranks[PB] = ("SILVER", "III")
+    riot.lps[PB] = 75
+
+    await tracking.run_cycle()
+
+    assert "📉 **−75 LP**  •  Silver III (75 LP)" in embeds_of(channel.sent[0])[0].description
+
+
+async def test_lp_seulement_sur_la_derniere_classee_du_cycle(tracked_bot, tracking, riot, channel) -> None:
+    await tracking.run_cycle()
+    riot.match_ids[PB] = ["EUW1_301", "EUW1_300", "EUW1_100"]
+    riot.lps[PB] = 10
+
+    await tracking.run_cycle()
+
+    alerts = [embeds_of(m)[0].description for m in channel.sent if m.get("view") is not None]
+    assert "LP" not in alerts[0]
+    assert "📉 **−40 LP**" in alerts[1]
+    assert riot.calls["league"] == 3  # 2 au premier passage, 1 pour Bob
+
+
+async def test_pas_de_lp_hors_classee_solo(tracked_bot, tracking, riot, channel) -> None:
+    await tracking.run_cycle()
+    riot.match_ids[PA] = ["EUW1_400", "EUW1_100"]  # ARAM
+
+    await tracking.run_cycle()
+
+    assert "LP" not in embeds_of(channel.sent[0])[0].description
+
+
+async def test_alerte_tilt_a_4_defaites(tracked_bot, tracking, riot, db, channel) -> None:
+    await tracking.run_cycle()
+    db.update_streak(PB, GUILD_ID, -3)
+    riot.match_ids[PB] = ["EUW1_300", "EUW1_100"]
+
+    await tracking.run_cycle()
+
+    alert, tilt = channel.sent
+    assert alert.get("view") is not None
+    assert tilt["content"] == (
+        "🚨 **Alerte tilt** : **Bob#EUW** enchaîne 4 défaites d'affilée, quelqu'un lui prend son clavier ⌨️🔥"
+    )
+
+
+async def test_alerte_tilt_une_seule_fois_par_serie(tracked_bot, tracking, riot, db, channel) -> None:
+    await tracking.run_cycle()
+    db.update_streak(PB, GUILD_ID, -4)
+    riot.match_ids[PB] = ["EUW1_300", "EUW1_100"]
+
+    await tracking.run_cycle()
+
+    assert not any("Alerte tilt" in (m["content"] or "") for m in channel.sent)
+    assert players_by_puuid(tracked_bot)[PB].streak == -5

@@ -16,17 +16,25 @@ async def build_match_embed(
     match: Match,
     players: list[PlayerRef],
     streaks: dict[str, int] | None = None,
+    lp_lines: dict[str, str] | None = None,
 ) -> tuple[list[discord.Embed], list[discord.File], discord.ui.View]:
     """Une carte par joueur suivi présent dans la partie, plus les boutons."""
     from .views import MatchDetailsView
 
     streaks = streaks or {}
+    lp_lines = lp_lines or {}
     present = [(pl, match.participant(pl.puuid)) for pl in players]
     present = [(pl, part) for pl, part in present if part is not None]
 
     cards = await asyncio.gather(
         *(
-            build_game_card(match, part, f"match_{i}.png", streak=streaks.get(pl.puuid, 0))
+            build_game_card(
+                match,
+                part,
+                f"match_{i}.png",
+                streak=streaks.get(pl.puuid, 0),
+                lp_line=lp_lines.get(pl.puuid, ""),
+            )
             for i, (pl, part) in enumerate(present)
         )
     )

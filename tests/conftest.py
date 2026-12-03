@@ -104,6 +104,7 @@ class FakeRiot(RiotAPI):
         super().__init__("fake-key", rate_limits=[])
         self.match_ids: dict[str, list[str]] = {PA: ["EUW1_100"], PB: ["EUW1_100"]}
         self.ranks: dict[str, tuple[str, str]] = {PA: ("GOLD", "I"), PB: ("SILVER", "II")}
+        self.lps: dict[str, int] = {}
         self.fail_match_ids: dict[str, Exception] = {}
         self.accounts = {PA: ("Alice", "EUW"), PB: ("Bob", "EUW")}
         self.calls: Counter[str] = Counter()
@@ -128,7 +129,7 @@ class FakeRiot(RiotAPI):
                 "queueType": "RANKED_SOLO_5x5",
                 "tier": tier,
                 "rank": rank,
-                "leaguePoints": 50,
+                "leaguePoints": self.lps.get(puuid, 50),
                 "wins": 10,
                 "losses": 8,
             }

@@ -21,6 +21,9 @@ TIER_ORDER = {
     "CHALLENGER": 9,
 }
 DIVISION_ORDER = {"IV": 0, "III": 1, "II": 2, "I": 3}
+# Master, Grandmaster et Challenger partagent une seule échelle de LP, sans division.
+APEX_TIERS = frozenset({"MASTER", "GRANDMASTER", "CHALLENGER"})
+LP_PER_DIVISION = 100
 
 
 def rank_value(tier: str, division: str) -> int:
@@ -35,10 +38,37 @@ def find_solo_queue(entries: list[dict[str, Any]]) -> dict[str, Any] | None:
 class Rank:
     tier: str
     division: str
+    lp: int | None = None
 
     @property
     def label(self) -> str:
         return f"{self.tier.title()} {self.division}"
+
+    @property
+    def total_lp(self) -> int | None:
+        """LP cumulés depuis Iron IV, pour comparer deux rangs même entre divisions."""
+        if self.lp is None:
+            return None
+        tier = self.tier.upper()
+        if tier in APEX_TIERS:
+            return TIER_ORDER["MASTER"] * 4 * LP_PER_DIVISION + self.lp
+        division = DIVISION_ORDER.get(self.division, 0)
+        return (TIER_ORDER.get(tier, 0) * 4 + division) * LP_PER_DIVISION + self.lp
+
+
+def lp_line(old: Rank | None, new: Rank) -> str:
+    """Ligne « LP » de la carte d'une partie classée : variation et rang actuel."""
+    if new.lp is None:
+        return ""
+    current = f"{new.label} ({new.lp} LP)"
+    if old is None or old.total_lp is None or new.total_lp is None:
+        return f"🏅 {current}\n"
+    delta = new.total_lp - old.total_lp
+    if delta > 0:
+        return f"📈 **+{delta} LP**  •  {current}\n"
+    if delta < 0:
+        return f"📉 **−{-delta} LP**  •  {current}\n"
+    return f"➖ **0 LP**  •  {current}\n"
 
 
 @dataclass(frozen=True)

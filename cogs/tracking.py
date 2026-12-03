@@ -20,7 +20,7 @@ from embeds.leaderboard import build_leaderboard_embed
 from embeds.match import build_match_embed
 from leaderboard import TIMEZONE, Week, counts_for_leaderboard
 from models import Match, match_sort_key
-from ranks import Rank, RankChange, detect_rank_change, find_solo_queue
+from ranks import Rank, RankChange, detect_rank_change, find_solo_queue, lp_line
 from riot_api import RiotAPIError
 
 if TYPE_CHECKING:
@@ -32,6 +32,8 @@ CHECK_INTERVAL_MINUTES = 2
 RECENT_MATCH_COUNT = 5
 RESTART_DELAY_SECONDS = 30
 RANK_BANNER_COLOR = 0xFFD700
+# Nombre de défaites d'affilée qui déclenche l'alerte tilt.
+TILT_STREAK = 4
 # Récap du classement de la semaine écoulée, chaque lundi à cette heure.
 WEEKLY_RECAP_TIME = dtime(hour=10, tzinfo=TIMEZONE)
 
@@ -64,7 +66,9 @@ class CycleCache:
         async def fetch() -> Rank | None:
             entries = await self.bot.riot.get_league_entries_by_puuid(self.bot.platform, puuid)
             solo = find_solo_queue(entries)
-            return Rank(solo.get("tier", ""), solo.get("rank", "")) if solo else None
+            if solo is None:
+                return None
+            return Rank(solo.get("tier", ""), solo.get("rank", ""), solo.get("leaguePoints"))
 
         return await self._get(("rank", puuid), fetch)
 
@@ -163,23 +167,41 @@ class TrackingCog(commands.Cog):
             except Exception:
                 logger.exception("Erreur inattendue pour %s", player.ref.display)
 
-        # 2. Une alerte par match, dans l'ordre chronologique.
-        played_ranked: dict[str, TrackedPlayer] = {}
+        # 2. Détail des matchs, dans l'ordre chronologique.
+        matches: list[Match] = []
         for match_id in sorted(new_matches, key=match_sort_key):
-            match_players = new_matches[match_id]
             try:
-                match = await cache.match(match_id)
-                await self._send_match_alert(match, match_players, channel)
+                matches.append(await cache.match(match_id))
             except RiotAPIError as exc:
                 logger.error("Impossible de récupérer le match %s : %s", match_id, exc)
-                continue
             except Exception:
                 logger.exception("Erreur inattendue pour le match %s", match_id)
+
+        # Les LP de Riot sont ceux d'après la dernière classée : on ne les affiche que sur celle-là.
+        last_ranked: dict[str, str] = {}
+        for match in matches:
+            for player in new_matches[match.match_id]:
+                participant = match.participant(player.puuid)
+                if match.is_ranked_solo and participant and not match.is_remake(participant):
+                    last_ranked[player.puuid] = match.match_id
+
+        # 3. Une alerte par match.
+        played_ranked: dict[str, TrackedPlayer] = {}
+        for match in matches:
+            match_players = new_matches[match.match_id]
+            lp_lines = {}
+            for player in match_players:
+                if last_ranked.get(player.puuid) == match.match_id:
+                    lp_lines[player.puuid] = await self._lp_line(player, cache)
+            try:
+                await self._send_match_alert(match, match_players, channel, lp_lines)
+            except Exception:
+                logger.exception("Erreur inattendue pour le match %s", match.match_id)
                 continue
             if match.is_ranked_solo:
                 played_ranked.update({p.puuid: p for p in match_players})
 
-        # 3. Le rang Solo/Duo ne peut changer qu'après une partie classée Solo/Duo.
+        # 4. Le rang Solo/Duo ne peut changer qu'après une partie classée Solo/Duo.
         for player in played_ranked.values():
             try:
                 await self._check_rank(player, channel, cache)
@@ -203,7 +225,7 @@ class TrackingCog(commands.Cog):
             except RiotAPIError:
                 rank = None
             if rank is not None:
-                db.update_rank(player.puuid, player.guild_id, rank.tier, rank.division)
+                db.update_rank(player.puuid, player.guild_id, rank.tier, rank.division, rank.lp)
             return []
 
         new = list(takewhile(lambda mid: mid != player.last_match_id, match_ids))
@@ -212,7 +234,23 @@ class TrackingCog(commands.Cog):
             player.last_match_id = match_ids[0]
         return new
 
-    async def _send_match_alert(self, match: Match, players: list[TrackedPlayer], channel: Any) -> None:
+    async def _lp_line(self, player: TrackedPlayer, cache: CycleCache) -> str:
+        """Variation de LP depuis le rang enregistré (vide si Riot ne répond pas)."""
+        try:
+            new = await cache.solo_rank(player.puuid)
+        except RiotAPIError as exc:
+            logger.error("Erreur récupération LP pour %s : %s", player.ref.display, exc)
+            return ""
+        return lp_line(_stored_rank(player), new) if new is not None else ""
+
+    async def _send_match_alert(
+        self,
+        match: Match,
+        players: list[TrackedPlayer],
+        channel: Any,
+        lp_lines: dict[str, str] | None = None,
+    ) -> None:
+        tilted: list[TrackedPlayer] = []
         for player in players:
             participant = match.participant(player.puuid)
             if participant is None or match.is_remake(participant):
@@ -229,11 +267,13 @@ class TrackingCog(commands.Cog):
                 player.streak = player.streak + 1 if player.streak > 0 else 1
             else:
                 player.streak = player.streak - 1 if player.streak < 0 else -1
+                if player.streak == -TILT_STREAK:
+                    tilted.append(player)
             self.bot.db.update_streak(player.puuid, player.guild_id, player.streak)
 
         refs = [p.ref for p in players]
         embeds, files, view = await build_match_embed(
-            match, refs, streaks={p.puuid: p.streak for p in players}
+            match, refs, streaks={p.puuid: p.streak for p in players}, lp_lines=lp_lines
         )
         names = ", ".join(f"**{r.display}**" for r in refs)
         try:
@@ -246,20 +286,27 @@ class TrackingCog(commands.Cog):
             logger.info("Alerte envoyée pour le match %s (serveur %s).", match.match_id, players[0].guild_id)
         except discord.HTTPException as exc:
             logger.error("Impossible d'envoyer l'alerte du match %s : %s", match.match_id, exc)
+            return
+
+        for player in tilted:
+            try:
+                await channel.send(tilt_message(player))
+            except discord.HTTPException as exc:
+                logger.error("Impossible d'envoyer l'alerte tilt : %s", exc)
 
     async def _check_rank(self, player: TrackedPlayer, channel: Any, cache: CycleCache) -> None:
         new = await cache.solo_rank(player.puuid)
         if new is None:
             return
-        old = Rank(player.solo_tier, player.solo_rank) if player.solo_tier and player.solo_rank else None
+        old = _stored_rank(player)
 
         change = detect_rank_change(player.ref, old, new)
         if change is not None:
             await self._send_rank_change(change, channel)
 
         if old != new:
-            self.bot.db.update_rank(player.puuid, player.guild_id, new.tier, new.division)
-            player.solo_tier, player.solo_rank = new.tier, new.division
+            self.bot.db.update_rank(player.puuid, player.guild_id, new.tier, new.division, new.lp)
+            player.solo_tier, player.solo_rank, player.solo_lp = new.tier, new.division, new.lp
 
     async def _send_rank_change(self, change: RankChange, channel: Any) -> None:
         banner = change.banner()
@@ -272,6 +319,19 @@ class TrackingCog(commands.Cog):
                 await channel.send(embed=embed, file=discord.File(banner, filename="rank_change.png"))
         except discord.HTTPException as exc:
             logger.error("Impossible d'envoyer le changement de rang : %s", exc)
+
+
+def _stored_rank(player: TrackedPlayer) -> Rank | None:
+    if not (player.solo_tier and player.solo_rank):
+        return None
+    return Rank(player.solo_tier, player.solo_rank, player.solo_lp)
+
+
+def tilt_message(player: TrackedPlayer) -> str:
+    return (
+        f"🚨 **Alerte tilt** : **{player.ref.display}** enchaîne {TILT_STREAK} défaites d'affilée, "
+        "quelqu'un lui prend son clavier ⌨️🔥"
+    )
 
 
 async def setup(bot: BotDiff) -> None:
