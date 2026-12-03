@@ -31,14 +31,8 @@ def _game_line(match: Match, p: Participant) -> str:
 async def build_history_embed(
     player: PlayerRef, matches: list[Match]
 ) -> tuple[list[discord.Embed], list[discord.File], discord.ui.View]:
-    lines = [
-        _game_line(m, part)
-        for m in matches
-        if (part := m.participant(player.puuid)) is not None
-    ]
-    embed = discord.Embed(
-        title=f"📜  {player.display}", description="\n".join(lines), color=COLOR_INFO
-    )
+    lines = [_game_line(m, part) for m in matches if (part := m.participant(player.puuid)) is not None]
+    embed = discord.Embed(title=f"📜  {player.display}", description="\n".join(lines), color=COLOR_INFO)
 
     files: list[discord.File] = []
     if BANNER_PATH.exists():
