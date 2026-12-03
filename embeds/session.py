@@ -24,7 +24,6 @@ def verdict_text(player: TrackedPlayer, session: Session, lang: str, picker: Var
         player.guild_id,
         lang,
         verdict.key,
-        player=player.ref.display,
         games=plural(lang, session.count, "game"),
         wins=session.wins,
         losses=session.losses,
