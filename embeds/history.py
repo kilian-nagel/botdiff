@@ -6,6 +6,7 @@ from pathlib import Path
 
 import discord
 
+from i18n import DEFAULT_LANGUAGE
 from models import Match, Participant, PlayerRef
 
 from .utils import COLOR_INFO, dpm_url, format_duration, queue_name
@@ -13,7 +14,7 @@ from .utils import COLOR_INFO, dpm_url, format_duration, queue_name
 BANNER_PATH = Path(__file__).parent.parent / "assets" / "history_banner.png"
 
 
-def _game_line(match: Match, p: Participant) -> str:
+def _game_line(match: Match, p: Participant, lang: str) -> str:
     if match.is_remake(p):
         emoji = "🏳️"
     elif p.win:
@@ -24,14 +25,14 @@ def _game_line(match: Match, p: Participant) -> str:
     return (
         f"{emoji} **{p.champion}** · {p.kills}/{p.deaths}/{p.assists} ({p.kda:.2f})"
         f" · {p.cs} CS ({cs_per_min:.1f}/min)\n"
-        f"-# {queue_name(match.queue_id)} · {format_duration(match.duration)}"
+        f"-# {queue_name(match.queue_id, lang)} · {format_duration(match.duration)}"
     )
 
 
 async def build_history_embed(
-    player: PlayerRef, matches: list[Match]
+    player: PlayerRef, matches: list[Match], lang: str = DEFAULT_LANGUAGE
 ) -> tuple[list[discord.Embed], list[discord.File], discord.ui.View]:
-    lines = [_game_line(m, part) for m in matches if (part := m.participant(player.puuid)) is not None]
+    lines = [_game_line(m, part, lang) for m in matches if (part := m.participant(player.puuid)) is not None]
     embed = discord.Embed(title=f"📜  {player.display}", description="\n".join(lines), color=COLOR_INFO)
 
     files: list[discord.File] = []

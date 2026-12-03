@@ -59,6 +59,7 @@ Secrets à créer dans l'environnement GitHub `production` (Settings → Environ
 | Commande                      | Description                                                    |
 | ----------------------------- | -------------------------------------------------------------- |
 | `/setup_channel`              | Utilise le salon courant pour les alertes                      |
+| `/language <langue>`          | Langue des messages du bot sur le serveur (français, anglais)  |
 | `/add <riot_id> <tag> [membre]` | Ajoute un joueur à suivre, et le lie à un membre Discord     |
 | `/remove <riot_id> [tag]`     | Retire un joueur                                               |
 | `/link <riot_id> [tag] [membre]` | Lie un joueur suivi à un membre Discord (par défaut, soi) |
@@ -73,7 +74,9 @@ Pendant la saisie, `/remove`, `/link`, `/unlink`, `/history` et `/profile` propo
 
 Chacun peut lier un compte à soi-même. Lier un compte à quelqu'un d'autre, ou reprendre un compte déjà lié à un autre membre, demande la permission « Gérer le serveur ». Un membre peut avoir plusieurs comptes ; un compte n'est lié qu'à un membre par serveur. Les messages du bot citent les membres sans les notifier.
 
-`/setup_channel` et `/test_alert` sont réservées par défaut aux membres qui ont la permission « Gérer le serveur ». Les permissions de chaque commande se changent dans Paramètres du serveur > Intégrations.
+Les messages du bot sont en français par défaut ; `/language` les passe en anglais pour tout le serveur. Les descriptions des commandes suivent la langue du client Discord de chacun (français, sinon anglais).
+
+`/setup_channel`, `/language` et `/test_alert` sont réservées par défaut aux membres qui ont la permission « Gérer le serveur ». Les permissions de chaque commande se changent dans Paramètres du serveur > Intégrations.
 
 ## Fonctionnement
 

@@ -11,6 +11,7 @@ from discord.ext import commands
 from database import Database
 from embeds import utils as embed_utils
 from embeds.views import MatchDetailsButton, ProfileButton
+from i18n import CommandTranslator
 from riot_api import RiotAPI
 
 logger = logging.getLogger("botdiff.bot")
@@ -30,6 +31,7 @@ class BotDiff(commands.Bot):
             await self.load_extension(extension)
         # Boutons persistants : fonctionnent encore après un redémarrage.
         self.add_dynamic_items(ProfileButton, MatchDetailsButton)
+        await self.tree.set_translator(CommandTranslator())
         await self.tree.sync()
         logger.info("Commandes slash synchronisées.")
 

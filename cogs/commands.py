@@ -8,12 +8,14 @@ from typing import TYPE_CHECKING
 
 import discord
 from discord import app_commands
+from discord.app_commands import locale_str as _
 from discord.ext import commands
 
 from database import TrackedPlayer
 from embeds.leaderboard import build_leaderboard_embed
 from embeds.match import build_match_embed
 from embeds.utils import COLOR_INFO
+from i18n import LANGUAGES, t
 from leaderboard import TIMEZONE, Week
 from services import (
     UserFacingError,
@@ -30,10 +32,11 @@ logger = logging.getLogger("botdiff.commands")
 
 AUTOCOMPLETE_LIMIT = 25  # maximum imposé par Discord
 
-RIOT_ID_DESC = "Nom Riot du joueur (ex : Faker)"
-TAG_DESC = "Tagline (ex : T1)"
-TAG_OPTIONAL_DESC = "Tagline (facultatif si le pseudo est suivi et unique sur le serveur)"
-MEMBER_DESC = "Membre Discord à lier (par défaut, toi)"
+# Textes des commandes : en anglais, traduits pour les clients Discord en français (i18n.CommandTranslator).
+RIOT_ID_DESC = _("Riot name of the player (e.g. Faker)")
+TAG_DESC = _("Tagline (e.g. T1)")
+TAG_OPTIONAL_DESC = _("Tagline (optional if the name is tracked and unique on the server)")
+MEMBER_DESC = _("Discord member to link (defaults to you)")
 
 # Les messages citent des membres sans les notifier.
 NO_PING = discord.AllowedMentions.none()
@@ -48,6 +51,9 @@ class CommandsCog(commands.Cog):
     def __init__(self, bot: BotDiff) -> None:
         self.bot = bot
 
+    def lang(self, interaction: discord.Interaction) -> str:
+        return self.bot.db.get_language(interaction.guild_id)
+
     async def cog_app_command_error(
         self, interaction: discord.Interaction, error: app_commands.AppCommandError
     ) -> None:
@@ -56,7 +62,7 @@ class CommandsCog(commands.Cog):
             logger.error(
                 "Erreur dans /%s", interaction.command and interaction.command.name, exc_info=original
             )
-        message = user_error_message(original)
+        message = user_error_message(original, self.lang(interaction))
         if interaction.response.is_done():
             await interaction.followup.send(message, allowed_mentions=NO_PING)
         else:
@@ -64,8 +70,9 @@ class CommandsCog(commands.Cog):
 
     # ── Gestion des joueurs suivis ──────────────────────────
     @app_commands.guild_only()
-    @app_commands.command(name="add", description="Ajouter un joueur LoL à la surveillance.")
-    @app_commands.describe(riot_id=RIOT_ID_DESC, tag=TAG_DESC, membre="Membre Discord à lier (facultatif)")
+    @app_commands.command(name="add", description=_("Track a LoL player."))
+    @app_commands.rename(membre=_("member"))
+    @app_commands.describe(riot_id=RIOT_ID_DESC, tag=TAG_DESC, membre=_("Discord member to link (optional)"))
     async def add(
         self,
         interaction: discord.Interaction,
@@ -78,32 +85,30 @@ class CommandsCog(commands.Cog):
             self._check_can_link(interaction, None, membre.id)
         await interaction.response.defer(thinking=True)
         player = await resolve_player(self.bot.riot, riot_id, tag)
-        if self.bot.db.add_player(player.riot_id, player.tag, player.puuid, interaction.guild_id):
-            message = f"✅ **{player.display}** est maintenant surveillé !"
-        else:
-            message = f"⚠️ **{player.display}** est déjà dans la liste de surveillance."
+        lang = self.lang(interaction)
+        added = self.bot.db.add_player(player.riot_id, player.tag, player.puuid, interaction.guild_id)
+        message = t(lang, "added" if added else "already_tracked", player=player.display)
         if membre is not None:
             tracked = self.bot.db.find_player(player.riot_id, player.tag, interaction.guild_id)
             assert tracked is not None
             self._check_can_link(interaction, tracked, membre.id)
             self.bot.db.link_discord(tracked.puuid, interaction.guild_id, membre.id)
-            message += f"\n🔗 Lié à <@{membre.id}>."
+            message += "\n" + t(lang, "linked_to", member=membre.id)
         await interaction.followup.send(message, allowed_mentions=NO_PING)
 
     @app_commands.guild_only()
-    @app_commands.command(name="remove", description="Retirer un joueur de la surveillance.")
+    @app_commands.command(name="remove", description=_("Stop tracking a player."))
     @app_commands.describe(riot_id=RIOT_ID_DESC, tag=TAG_OPTIONAL_DESC)
     async def remove(self, interaction: discord.Interaction, riot_id: str, tag: str | None = None) -> None:
         assert interaction.guild_id is not None
         tag = self._tracked_tag(interaction.guild_id, riot_id, tag)
-        if self.bot.db.remove_player(riot_id, tag, interaction.guild_id):
-            await interaction.response.send_message(f"🗑️ **{riot_id}#{tag}** a été retiré de la surveillance.")
-        else:
-            await interaction.response.send_message(f"⚠️ **{riot_id}#{tag}** n'est pas dans la liste.")
+        key = "removed" if self.bot.db.remove_player(riot_id, tag, interaction.guild_id) else "not_in_list"
+        await interaction.response.send_message(t(self.lang(interaction), key, player=f"{riot_id}#{tag}"))
 
     # ── Liaison avec les membres Discord ────────────────────
     @app_commands.guild_only()
-    @app_commands.command(name="link", description="Lier un compte LoL suivi à un membre Discord.")
+    @app_commands.command(name="link", description=_("Link a tracked LoL account to a Discord member."))
+    @app_commands.rename(membre=_("member"))
     @app_commands.describe(riot_id=RIOT_ID_DESC, tag=TAG_OPTIONAL_DESC, membre=MEMBER_DESC)
     async def link(
         self,
@@ -118,25 +123,26 @@ class CommandsCog(commands.Cog):
         self._check_can_link(interaction, player, member_id)
         self.bot.db.link_discord(player.puuid, interaction.guild_id, member_id)
         await interaction.response.send_message(
-            f"🔗 **{player.ref.display}** est maintenant lié à <@{member_id}>.", allowed_mentions=NO_PING
+            t(self.lang(interaction), "linked", player=player.ref.display, member=member_id),
+            allowed_mentions=NO_PING,
         )
 
     @app_commands.guild_only()
-    @app_commands.command(name="unlink", description="Délier un compte LoL suivi de son membre Discord.")
+    @app_commands.command(
+        name="unlink", description=_("Unlink a tracked LoL account from its Discord member.")
+    )
     @app_commands.describe(riot_id=RIOT_ID_DESC, tag=TAG_OPTIONAL_DESC)
     async def unlink(self, interaction: discord.Interaction, riot_id: str, tag: str | None = None) -> None:
         assert interaction.guild_id is not None
         player = self._tracked_player(interaction.guild_id, riot_id, tag)
         if player.discord_id is None:
-            raise UserFacingError(f"**{player.ref.display}** n'est lié à aucun membre.")
+            raise UserFacingError("not_linked", player=player.ref.display)
         if player.discord_id != interaction.user.id and not _can_manage_guild(interaction):
-            raise UserFacingError(
-                f"**{player.ref.display}** est lié à <@{player.discord_id}> : seul ce membre"
-                " ou un membre avec la permission « Gérer le serveur » peut le délier."
-            )
+            raise UserFacingError("unlink_forbidden", player=player.ref.display, member=player.discord_id)
         self.bot.db.link_discord(player.puuid, interaction.guild_id, None)
         await interaction.response.send_message(
-            f"✂️ **{player.ref.display}** n'est plus lié à <@{player.discord_id}>.", allowed_mentions=NO_PING
+            t(self.lang(interaction), "unlinked", player=player.ref.display, member=player.discord_id),
+            allowed_mentions=NO_PING,
         )
 
     def _check_can_link(
@@ -146,46 +152,43 @@ class CommandsCog(commands.Cog):
         if _can_manage_guild(interaction):
             return
         if member_id != interaction.user.id:
-            raise UserFacingError(
-                "Seuls les membres avec la permission « Gérer le serveur » peuvent lier un compte"
-                " à quelqu'un d'autre."
-            )
+            raise UserFacingError("link_others_forbidden")
         if player is not None and player.discord_id not in (None, member_id):
-            raise UserFacingError(f"**{player.ref.display}** est déjà lié à <@{player.discord_id}>.")
+            raise UserFacingError("already_linked", player=player.ref.display, member=player.discord_id)
 
     @app_commands.guild_only()
-    @app_commands.command(name="list", description="Afficher la liste des joueurs surveillés.")
+    @app_commands.command(name="list", description=_("Show the tracked players."))
     async def list_players(self, interaction: discord.Interaction) -> None:
         assert interaction.guild_id is not None
+        lang = self.lang(interaction)
         players = self.bot.db.list_players(interaction.guild_id)
         if not players:
-            await interaction.response.send_message(
-                "📋 Aucun joueur surveillé pour le moment.\nUtilise `/add` pour en ajouter."
-            )
+            await interaction.response.send_message(t(lang, "list_empty"))
             return
         embed = discord.Embed(
-            title="📋  Joueurs surveillés",
+            title=t(lang, "list_title"),
             description="\n".join(
                 f"• **{p.ref.display}**" + (f" — <@{p.discord_id}>" if p.discord_id else "") for p in players
             ),
             color=COLOR_INFO,
         )
         linked = sum(1 for p in players if p.discord_id)
-        footer = f"{len(players)} joueur(s)"
+        footer = t(lang, "list_footer", count=len(players))
         if linked:
-            footer += f", {linked} lié(s) à un membre Discord"
+            footer += t(lang, "list_footer_linked", count=linked)
         embed.set_footer(text=footer)
         await interaction.response.send_message(embed=embed)
 
     @app_commands.guild_only()
     @app_commands.command(
-        name="leaderboard", description="Classement de la semaine : qui a joué et gagné le plus de parties."
+        name="leaderboard", description=_("This week's leaderboard: who played and won the most games.")
     )
-    @app_commands.describe(semaine="Semaine à afficher (par défaut, la semaine en cours)")
+    @app_commands.rename(semaine=_("week"))
+    @app_commands.describe(semaine=_("Week to show (current week by default)"))
     @app_commands.choices(
         semaine=[
-            app_commands.Choice(name="Cette semaine", value=0),
-            app_commands.Choice(name="Semaine dernière", value=1),
+            app_commands.Choice(name=_("This week"), value=0),
+            app_commands.Choice(name=_("Last week"), value=1),
         ]
     )
     async def leaderboard(
@@ -195,40 +198,53 @@ class CommandsCog(commands.Cog):
         weeks_ago = semaine.value if semaine else 0
         week = Week.containing(datetime.now(TIMEZONE), weeks_ago=weeks_ago)
         results = self.bot.db.results_between(interaction.guild_id, week.start, week.end)
-        title = "🏆  Classement de la semaine" if weeks_ago == 0 else "📅  Classement de la semaine dernière"
-        await interaction.response.send_message(embed=build_leaderboard_embed(results, week, title))
+        lang = self.lang(interaction)
+        title = t(lang, "leaderboard_current" if weeks_ago == 0 else "leaderboard_last")
+        await interaction.response.send_message(embed=build_leaderboard_embed(results, week, title, lang))
 
     # ── Administration ──────────────────────────────────────
     @app_commands.guild_only()
     @app_commands.command(
         name="setup_channel",
-        description="Définir ce salon comme canal d'alertes de fin de partie.",
+        description=_("Use this channel for end-of-game alerts."),
     )
     @app_commands.default_permissions(manage_guild=True)
     async def setup_channel(self, interaction: discord.Interaction) -> None:
         assert interaction.guild_id is not None and interaction.channel_id is not None
         self.bot.db.set_channel(interaction.guild_id, interaction.channel_id)
         await interaction.response.send_message(
-            f"📢 Les alertes de fin de partie seront envoyées dans <#{interaction.channel_id}>."
+            t(self.lang(interaction), "channel_set", channel=interaction.channel_id)
         )
+
+    @app_commands.guild_only()
+    @app_commands.command(name="language", description=_("Change the bot's language on this server."))
+    @app_commands.rename(language=_("language"))
+    @app_commands.describe(language=_("Language of the bot's messages"))
+    @app_commands.choices(language=[app_commands.Choice(name=n, value=c) for c, n in LANGUAGES.items()])
+    @app_commands.default_permissions(manage_guild=True)
+    async def language(self, interaction: discord.Interaction, language: app_commands.Choice[str]) -> None:
+        assert interaction.guild_id is not None
+        self.bot.db.set_language(interaction.guild_id, language.value)
+        await interaction.response.send_message(t(language.value, "language_set"))
 
     @app_commands.guild_only()
     @app_commands.command(
         name="test_alert",
-        description="Simuler une alerte de fin de partie (pour tester le rendu).",
+        description=_("Simulate an end-of-game alert (to check how it looks)."),
     )
     @app_commands.describe(riot_id=RIOT_ID_DESC, tag=TAG_DESC)
     @app_commands.default_permissions(manage_guild=True)
     async def test_alert(self, interaction: discord.Interaction, riot_id: str, tag: str) -> None:
+        lang = self.lang(interaction)
         await interaction.response.defer(thinking=True)
         player = await resolve_player(self.bot.riot, riot_id, tag)
         match_ids = await self.bot.riot.get_match_ids(player.puuid, count=1)
         if not match_ids:
-            raise UserFacingError(f"Aucune partie récente pour **{player.display}**.")
+            raise UserFacingError("no_recent_game", player=player.display)
         match = await self.bot.riot.get_match(match_ids[0])
-        embeds, files, view = await build_match_embed(match, [player])
+        embeds, files, view = await build_match_embed(match, [player], lang=lang)
         await interaction.followup.send(
-            content=f"🎮 **{player.display}** vient de terminer une partie !",
+            content=t(lang, "game_finished", names=f"**{player.display}**"),
             embeds=embeds,
             files=files,
             view=view,
@@ -236,36 +252,34 @@ class CommandsCog(commands.Cog):
 
     # ── Consultation ────────────────────────────────────────
     @app_commands.guild_only()
-    @app_commands.command(name="history", description="Afficher les 5 dernières parties d'un joueur.")
+    @app_commands.command(name="history", description=_("Show a player's last 5 games."))
     @app_commands.describe(riot_id=RIOT_ID_DESC, tag=TAG_OPTIONAL_DESC)
     async def history(self, interaction: discord.Interaction, riot_id: str, tag: str | None = None) -> None:
         assert interaction.guild_id is not None
         tag = self._tracked_tag(interaction.guild_id, riot_id, tag)
         await interaction.response.defer(thinking=True)
         player = await resolve_player(self.bot.riot, riot_id, tag)
-        embeds, files, view = await load_history(self.bot.riot, player)
+        embeds, files, view = await load_history(self.bot.riot, player, self.lang(interaction))
         await interaction.followup.send(embeds=embeds, files=files, view=view)
 
     @app_commands.guild_only()
-    @app_commands.command(
-        name="profile", description="Afficher le profil complet et les statistiques d'un joueur."
-    )
+    @app_commands.command(name="profile", description=_("Show a player's full profile and stats."))
     @app_commands.describe(riot_id=RIOT_ID_DESC, tag=TAG_OPTIONAL_DESC)
     async def profile(self, interaction: discord.Interaction, riot_id: str, tag: str | None = None) -> None:
         assert interaction.guild_id is not None
         tag = self._tracked_tag(interaction.guild_id, riot_id, tag)
         await interaction.response.defer(thinking=True)
         player = await resolve_player(self.bot.riot, riot_id, tag)
-        embeds, files, view = await load_profile(self.bot.riot, self.bot.platform, player)
+        embeds, files, view = await load_profile(
+            self.bot.riot, self.bot.platform, player, self.lang(interaction)
+        )
         await interaction.followup.send(embeds=embeds, files=files, view=view)
 
     def _tracked_player(self, guild_id: int, riot_id: str, tag: str | None) -> TrackedPlayer:
         tag = self._tracked_tag(guild_id, riot_id, tag)
         player = self.bot.db.find_player(riot_id, tag, guild_id)
         if player is None:
-            raise UserFacingError(
-                f"**{riot_id}#{tag}** n'est pas suivi sur ce serveur : ajoute-le avec `/add`."
-            )
+            raise UserFacingError("not_tracked", player=f"{riot_id}#{tag}")
         return player
 
     def _tracked_tag(self, guild_id: int, riot_id: str, tag: str | None) -> str:
@@ -280,11 +294,8 @@ class CommandsCog(commands.Cog):
         if len(tags) == 1:
             return tags[0]
         if not tags:
-            raise UserFacingError(f"**{riot_id}** n'est pas suivi sur ce serveur : précise son tag.")
-        options = ", ".join(f"#{t}" for t in tags)
-        raise UserFacingError(
-            f"Plusieurs joueurs suivis s'appellent **{riot_id}** ({options}) : précise le tag."
-        )
+            raise UserFacingError("tag_unknown", name=riot_id)
+        raise UserFacingError("tag_ambiguous", name=riot_id, tags=", ".join(f"#{tag}" for tag in tags))
 
     # ── Autocomplétion : joueurs suivis sur le serveur ─────
     @remove.autocomplete("riot_id")

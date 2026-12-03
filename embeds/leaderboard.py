@@ -2,64 +2,70 @@
 
 from __future__ import annotations
 
-from datetime import date
-
 import discord
 
 from database import PlayerResults
+from i18n import DEFAULT_LANGUAGE, format_day, plural, t
 from leaderboard import Week, rank_by_games, rank_by_wins
 
 from .utils import COLOR_INFO
 
 MAX_LINES = 10
 MEDALS = ("🥇", "🥈", "🥉")
-MONTHS = (
-    "janvier", "février", "mars", "avril", "mai", "juin",
-    "juillet", "août", "septembre", "octobre", "novembre", "décembre",
-)  # fmt: skip
 
 
-def _plural(count: int, word: str) -> str:
-    return f"{count} {word}{'s' if count > 1 else ''}"
-
-
-def _day(d: date) -> str:
-    return f"{d.day} {MONTHS[d.month - 1]}"
-
-
-def format_week(week: Week) -> str:
-    """« du 30 novembre au 6 décembre 2026 »."""
-    return f"du {_day(week.monday)} au {_day(week.sunday)} {week.sunday.year}"
+def format_week(week: Week, lang: str = DEFAULT_LANGUAGE) -> str:
+    """« Semaine du 30 novembre au 6 décembre 2026 » / « Week of Nov 30 – Dec 6, 2026 »."""
+    end = format_day(lang, week.sunday)
+    end += f", {week.sunday.year}" if lang == "en" else f" {week.sunday.year}"
+    return t(lang, "week", start=format_day(lang, week.monday), end=end)
 
 
 def _place(index: int) -> str:
     return MEDALS[index] if index < len(MEDALS) else f"`{index + 1}.`"
 
 
-def _games_line(i: int, r: PlayerResults) -> str:
-    return f"{_place(i)} **{r.ref.display}** — {_plural(r.games, 'partie')} ({r.wins}V / {r.losses}D)"
+def _games_line(i: int, r: PlayerResults, lang: str) -> str:
+    return t(
+        lang,
+        "games_line",
+        place=_place(i),
+        player=r.ref.display,
+        games=plural(lang, r.games, "game"),
+        wins=r.wins,
+        losses=r.losses,
+    )
 
 
-def _wins_line(i: int, r: PlayerResults) -> str:
-    return f"{_place(i)} **{r.ref.display}** — {_plural(r.wins, 'victoire')} ({r.winrate:.0%} de victoires)"
+def _wins_line(i: int, r: PlayerResults, lang: str) -> str:
+    return t(
+        lang,
+        "wins_line",
+        place=_place(i),
+        player=r.ref.display,
+        wins=plural(lang, r.wins, "win"),
+        winrate=r.winrate,
+    )
 
 
-def build_leaderboard_embed(results: list[PlayerResults], week: Week, title: str) -> discord.Embed:
-    embed = discord.Embed(title=title, description=f"Semaine {format_week(week)}", color=COLOR_INFO)
+def build_leaderboard_embed(
+    results: list[PlayerResults], week: Week, title: str, lang: str = DEFAULT_LANGUAGE
+) -> discord.Embed:
+    embed = discord.Embed(title=title, description=format_week(week, lang), color=COLOR_INFO)
     if not results:
-        embed.description += "\n\nAucune partie jouée par les joueurs suivis. 😴"
+        embed.description += "\n\n" + t(lang, "leaderboard_empty")
     else:
         by_games = rank_by_games(results)[:MAX_LINES]
         by_wins = rank_by_wins(results)[:MAX_LINES]
         embed.add_field(
-            name="🎮 Le plus de parties",
-            value="\n".join(_games_line(i, r) for i, r in enumerate(by_games)),
+            name=t(lang, "most_games"),
+            value="\n".join(_games_line(i, r, lang) for i, r in enumerate(by_games)),
             inline=False,
         )
         embed.add_field(
-            name="🏆 Le plus de victoires",
-            value="\n".join(_wins_line(i, r) for i, r in enumerate(by_wins)) or "Aucune victoire… 💀",
+            name=t(lang, "most_wins"),
+            value="\n".join(_wins_line(i, r, lang) for i, r in enumerate(by_wins)) or t(lang, "no_wins"),
             inline=False,
         )
-    embed.set_footer(text="Parties classées et normales, hors remakes")
+    embed.set_footer(text=t(lang, "leaderboard_footer"))
     return embed

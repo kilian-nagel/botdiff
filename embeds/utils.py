@@ -7,6 +7,8 @@ import time
 
 import aiohttp
 
+from i18n import DEFAULT_LANGUAGE, has, t
+
 logger = logging.getLogger("botdiff.embeds.utils")
 
 # ── URLs ────────────────────────────────────────────────────
@@ -39,9 +41,8 @@ RANK_COLORS = {
     "UNRANKED": 0x34495E,
 }
 
+# Les files classées (420, 440) sont traduites dans i18n.
 QUEUE_NAMES = {
-    420: "Classée Solo/Duo",
-    440: "Classée Flex",
     400: "Normal Draft",
     430: "Normal Blind",
     450: "ARAM",
@@ -61,7 +62,9 @@ TEAM_CONFIG = {
 }
 
 
-def queue_name(queue_id: int) -> str:
+def queue_name(queue_id: int, lang: str = DEFAULT_LANGUAGE) -> str:
+    if has(f"queue_{queue_id}"):
+        return t(lang, f"queue_{queue_id}")
     return QUEUE_NAMES.get(queue_id, f"Queue {queue_id}")
 
 

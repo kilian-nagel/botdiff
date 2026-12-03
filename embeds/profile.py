@@ -8,6 +8,7 @@ from typing import Any
 
 import discord
 
+from i18n import DEFAULT_LANGUAGE, t
 from models import Match, PlayerRef
 
 from . import images, utils
@@ -25,12 +26,12 @@ def _format_queue_entry(entry: dict[str, Any]) -> str:
     )
 
 
-def _averages(puuid: str, matches: list[Match]) -> tuple[int, str, Counter[str]]:
+def _averages(puuid: str, matches: list[Match], lang: str) -> tuple[int, str, Counter[str]]:
     games = [(m, m.participant(puuid)) for m in matches]
     games = [(m, p) for m, p in games if p is not None]
     champions = Counter(p.champion for _, p in games)
     if not games:
-        return 0, "Aucune partie récente trouvée.", champions
+        return 0, t(lang, "profile_no_games"), champions
 
     n = len(games)
     kills = sum(p.kills for _, p in games)
@@ -42,7 +43,7 @@ def _averages(puuid: str, matches: list[Match]) -> tuple[int, str, Counter[str]]
     text = (
         f"⚔️ **KDA:** {kills / n:.1f} / {deaths / n:.1f} / {assists / n:.1f}"
         f" — (**{(kills + assists) / max(deaths, 1):.2f}**)\n"
-        f"🌾 **CS/min:** {cs_per_min:.1f}  •  💥 **Dégâts:** {int(damage):,}"
+        f"🌾 **CS/min:** {cs_per_min:.1f}  •  💥 **{t(lang, 'profile_damage')}:** {int(damage):,}"
     )
     return n, text, champions
 
@@ -52,6 +53,7 @@ async def build_profile_embed(
     summoner: dict[str, Any],
     league_entries: list[dict[str, Any]],
     matches: list[Match],
+    lang: str = DEFAULT_LANGUAGE,
 ) -> tuple[discord.Embed, list[discord.File], discord.ui.View]:
     solo = flex = "Unranked"
     best_tier = "UNRANKED"
@@ -64,7 +66,7 @@ async def build_profile_embed(
             if best_tier == "UNRANKED":
                 best_tier = entry["tier"]
 
-    count, averages, champions = _averages(player.puuid, matches)
+    count, averages, champions = _averages(player.puuid, matches, lang)
     top = champions.most_common(TOP_CHAMPIONS)
 
     embed = discord.Embed(
@@ -78,10 +80,10 @@ async def build_profile_embed(
     )
     embed.add_field(name="🏆 Ranked Solo/Duo", value=solo, inline=True)
     embed.add_field(name="⚔️ Ranked Flex", value=flex, inline=True)
-    embed.add_field(name=f"📊 Moyennes ({count} parties)", value=averages, inline=False)
+    embed.add_field(name=t(lang, "profile_averages", count=count), value=averages, inline=False)
     if top:
         embed.add_field(
-            name="👑 Champions favoris",
+            name=t(lang, "profile_champions"),
             value=", ".join(f"**{c}** ({n})" for c, n in top),
             inline=False,
         )

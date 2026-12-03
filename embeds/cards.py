@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import discord
 
+from i18n import DEFAULT_LANGUAGE, t
 from models import Match, Participant
 
 from . import images, utils
@@ -28,19 +29,20 @@ async def build_game_card(
     show_damage: bool = True,
     streak: int = 0,
     lp_line: str = "",
+    lang: str = DEFAULT_LANGUAGE,
 ) -> tuple[discord.Embed, discord.File | None]:
     p = participant
     if match.is_remake(p):
         color, result, emoji = COLOR_REMAKE, "Remake", "🏳️"
     elif p.win:
-        color, result, emoji = COLOR_WIN, "Victoire", "🏆"
+        color, result, emoji = COLOR_WIN, t(lang, "victory"), "🏆"
     else:
-        color, result, emoji = COLOR_LOSS, "Défaite", "💀"
+        color, result, emoji = COLOR_LOSS, t(lang, "defeat"), "💀"
 
     cs_per_min = p.cs / max(match.duration / 60, 1)
     stats = [f"CS {p.cs} ({cs_per_min:.1f}/min)"]
     if show_damage:
-        stats.append(f"{p.damage:,} dégâts")
+        stats.append(t(lang, "damage", damage=f"{p.damage:,}"))
     stats.append(f"👁 {p.vision}")
 
     embed = discord.Embed(
@@ -54,7 +56,9 @@ async def build_game_card(
     )
     version = await utils.get_ddragon_version()
     embed.set_thumbnail(url=DDRAGON_CHAMPION_ICON.format(version=version, champion=p.champion))
-    embed.set_footer(text=f"{utils.queue_name(match.queue_id)}  •  {utils.format_duration(match.duration)}")
+    embed.set_footer(
+        text=f"{utils.queue_name(match.queue_id, lang)}  •  {utils.format_duration(match.duration)}"
+    )
 
     file = None
     strip = await images.build_game_strip(p)
