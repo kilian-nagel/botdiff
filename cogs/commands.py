@@ -50,7 +50,7 @@ from sessions import games_from_matches, split_sessions
 if TYPE_CHECKING:
     from bot import BotDiff
 
-from audit import command_name, log_command  # noqa: E402
+from audit import command_name, log_command, timed  # noqa: E402
 
 logger = logging.getLogger("botdiff.commands")
 
@@ -326,8 +326,10 @@ class CommandsCog(commands.Cog):
         own, tag = self._own_or_tracked_tag(interaction, riot_id, tag)
         await interaction.response.defer(thinking=True)
         player = own or await self._player(interaction, riot_id or "", tag or "")
-        embeds, files, view = await load_history(self.bot.riot, player, self.lang(interaction))
-        await interaction.followup.send(embeds=embeds, files=files, view=view)
+        with timed("build"):
+            embeds, files, view = await load_history(self.bot.riot, player, self.lang(interaction))
+        with timed("send"):
+            await interaction.followup.send(embeds=embeds, files=files, view=view)
 
     @app_commands.guild_only()
     @app_commands.command(name="profile", description=_("Show a player's full profile and stats."))
@@ -338,10 +340,12 @@ class CommandsCog(commands.Cog):
         own, tag = self._own_or_tracked_tag(interaction, riot_id, tag)
         await interaction.response.defer(thinking=True)
         player = own or await self._player(interaction, riot_id or "", tag or "")
-        embeds, files, view = await load_profile(
-            self.bot.riot, self.bot.platform, player, self.lang(interaction)
-        )
-        await interaction.followup.send(embeds=embeds, files=files, view=view)
+        with timed("build"):
+            embeds, files, view = await load_profile(
+                self.bot.riot, self.bot.platform, player, self.lang(interaction)
+            )
+        with timed("send"):
+            await interaction.followup.send(embeds=embeds, files=files, view=view)
 
     # ── Objectifs de rang ───────────────────────────────────
     # Une seule commande avec une action, pour ne pas encombrer la liste des commandes de Discord.

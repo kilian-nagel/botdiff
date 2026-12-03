@@ -17,6 +17,7 @@ from urllib.parse import quote
 
 import aiohttp
 
+import audit
 from models import Match
 
 logger = logging.getLogger("botdiff.riot_api")
@@ -235,10 +236,13 @@ class RiotAPI:
 
         endpoint = endpoint_name(url)
         for attempt in range(1, self.MAX_RETRIES + 1):
-            self.stats.limiter_wait_s += await self.limiter.acquire()
+            waited = await self.limiter.acquire()
+            self.stats.limiter_wait_s += waited
+            audit.add_phase("limiter", waited * 1000)
             started = time.monotonic()
             try:
-                result = await self._get_once(session, url, headers, params, attempt)
+                with audit.waiting("riot"):
+                    result = await self._get_once(session, url, headers, params, attempt)
             except (TimeoutError, aiohttp.ClientError) as exc:
                 self.stats.record(endpoint, 0, (time.monotonic() - started) * 1000)
                 raise RiotAPIError(0, f"Erreur réseau : {exc!r}") from exc

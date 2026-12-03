@@ -302,3 +302,12 @@ async def test_attente_du_limiteur_comptee(server) -> None:
         assert c.stats.snapshot()["limiter_wait_s"] >= 0.1
     finally:
         await c.close()
+
+
+async def test_appels_riot_comptes_dans_la_commande_en_cours(server, client) -> None:
+    from audit import _phases
+
+    phases: dict = {}
+    _phases.set(phases)
+    await client._request(server["base"] + "/ok")
+    assert phases["riot_calls"] == 1 and phases["riot_ms"] >= 0 and "limiter_ms" in phases
