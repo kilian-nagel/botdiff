@@ -3,7 +3,7 @@
 Tables :
   • tracked_players  – joueurs suivis (riot_id, tag, puuid, guild, dernier match, streak, rang, LP)
   • config           – paramètres par serveur (salon d'alerte)
-  • match_results    – résultat de chaque partie détectée, pour le classement hebdomadaire
+  • match_results    – résultat et stats de chaque partie détectée (classement et awards de la semaine)
 
 Le schéma est versionné avec PRAGMA user_version (voir MIGRATIONS).
 """
@@ -60,6 +60,44 @@ class PlayerResults:
     @property
     def winrate(self) -> float:
         return self.wins / self.games if self.games else 0.0
+
+
+@dataclass(frozen=True)
+class GameStats:
+    """Stats d'un joueur dans une partie, gardées pour les awards de la semaine."""
+
+    kills: int
+    deaths: int
+    assists: int
+    vision: int
+    champion: str
+    team_id: int
+
+
+@dataclass(frozen=True)
+class PlayedGame:
+    """Une partie d'un joueur suivi (stats à None pour les parties enregistrées avant les awards)."""
+
+    riot_id: str
+    tag: str
+    puuid: str
+    match_id: str
+    win: bool
+    kills: int | None
+    deaths: int | None
+    assists: int | None
+    vision: int | None
+    champion: str | None
+    team_id: int | None
+    lp_delta: int | None
+
+    @property
+    def ref(self) -> PlayerRef:
+        return PlayerRef(self.riot_id, self.tag, self.puuid)
+
+    @property
+    def has_stats(self) -> bool:
+        return self.kills is not None
 
 
 def _columns(conn: sqlite3.Connection, table: str) -> set[str]:
@@ -123,12 +161,26 @@ def _migration_4_solo_lp(conn: sqlite3.Connection) -> None:
     conn.execute("ALTER TABLE tracked_players ADD COLUMN solo_lp INTEGER")
 
 
+def _migration_5_match_stats(conn: sqlite3.Connection) -> None:
+    for name, ddl in (
+        ("kills", "INTEGER"),
+        ("deaths", "INTEGER"),
+        ("assists", "INTEGER"),
+        ("vision", "INTEGER"),
+        ("champion", "TEXT"),
+        ("team_id", "INTEGER"),
+        ("lp_delta", "INTEGER"),
+    ):
+        conn.execute(f"ALTER TABLE match_results ADD COLUMN {name} {ddl}")
+
+
 # L'index + 1 de chaque migration est la version de schéma qu'elle produit.
 MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [
     _migration_1_initial,
     _migration_2_streak_and_rank,
     _migration_3_match_results,
     _migration_4_solo_lp,
+    _migration_5_match_stats,
 ]
 
 _PLAYER_COLUMNS = "riot_id, tag, puuid, guild_id, last_match_id, streak, solo_tier, solo_rank, solo_lp"
@@ -218,14 +270,30 @@ class Database:
             )
 
     # ── Résultats (classement) ──────────────────────────────
-    def record_match_result(self, puuid: str, guild_id: int, match_id: str, win: bool, ended_at: int) -> None:
+    def record_match_result(
+        self,
+        puuid: str,
+        guild_id: int,
+        match_id: str,
+        win: bool,
+        ended_at: int,
+        stats: GameStats | None = None,
+        lp_delta: int | None = None,
+    ) -> None:
         """Enregistre le résultat d'une partie (ignoré s'il est déjà connu)."""
+        s = stats
         with self.conn:
             self.conn.execute(
-                "INSERT OR IGNORE INTO match_results (puuid, guild_id, match_id, win, ended_at)"
-                " VALUES (?, ?, ?, ?, ?)",
-                (puuid, guild_id, match_id, int(win), ended_at),
-            )
+                "INSERT OR IGNORE INTO match_results"
+                " (puuid, guild_id, match_id, win, ended_at,"
+                "  kills, deaths, assists, vision, champion, team_id, lp_delta)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    puuid, guild_id, match_id, int(win), ended_at,
+                    s and s.kills, s and s.deaths, s and s.assists, s and s.vision,
+                    s and s.champion, s and s.team_id, lp_delta,
+                ),
+            )  # fmt: skip
 
     def results_between(self, guild_id: int, start: int, end: int) -> list[PlayerResults]:
         """Parties et victoires des joueurs suivis, terminées dans [start, end[ (secondes Unix)."""
@@ -240,6 +308,21 @@ class Database:
             (guild_id, start, end),
         ).fetchall()
         return [PlayerResults(**dict(r)) for r in rows]
+
+    def games_between(self, guild_id: int, start: int, end: int) -> list[PlayedGame]:
+        """Parties des joueurs suivis terminées dans [start, end[, avec leurs stats."""
+        rows = self.conn.execute(
+            """
+            SELECT p.riot_id, p.tag, p.puuid, r.match_id, r.win, r.kills, r.deaths, r.assists,
+                   r.vision, r.champion, r.team_id, r.lp_delta
+            FROM match_results r
+            JOIN tracked_players p ON p.puuid = r.puuid AND p.guild_id = r.guild_id
+            WHERE r.guild_id = ? AND r.ended_at >= ? AND r.ended_at < ?
+            ORDER BY r.ended_at
+            """,
+            (guild_id, start, end),
+        ).fetchall()
+        return [PlayedGame(**{**dict(r), "win": bool(r["win"])}) for r in rows]
 
     def guilds_with_channel(self) -> list[tuple[int, int]]:
         """(serveur, salon d'alerte) de chaque serveur configuré."""

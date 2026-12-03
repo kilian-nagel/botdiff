@@ -15,12 +15,12 @@ from typing import TYPE_CHECKING, Any
 import discord
 from discord.ext import commands, tasks
 
-from database import TrackedPlayer
-from embeds.leaderboard import build_leaderboard_embed
+from database import GameStats, TrackedPlayer
+from embeds.leaderboard import build_week_embeds
 from embeds.match import build_match_embed
 from leaderboard import TIMEZONE, Week, counts_for_leaderboard
 from models import Match, match_sort_key
-from ranks import Rank, RankChange, detect_rank_change, find_solo_queue, lp_line
+from ranks import Rank, RankChange, detect_rank_change, find_solo_queue, lp_delta, lp_line
 from riot_api import RiotAPIError
 
 if TYPE_CHECKING:
@@ -120,9 +120,10 @@ class TrackingCog(commands.Cog):
             channel = self.bot.get_channel(channel_id)
             if not results or channel is None:
                 continue
-            embed = build_leaderboard_embed(results, week, "📅  Classement de la semaine dernière")
+            games = self.bot.db.games_between(guild_id, week.start, week.end)
+            embeds = build_week_embeds(results, games, week, "📅  Classement de la semaine dernière")
             try:
-                await channel.send(embed=embed)
+                await channel.send(embeds=embeds)
             except discord.HTTPException as exc:
                 logger.error("Impossible d'envoyer le classement (serveur %s) : %s", guild_id, exc)
 
@@ -189,12 +190,13 @@ class TrackingCog(commands.Cog):
         played_ranked: dict[str, TrackedPlayer] = {}
         for match in matches:
             match_players = new_matches[match.match_id]
-            lp_lines = {}
+            lp_lines: dict[str, str] = {}
+            lp_deltas: dict[str, int | None] = {}
             for player in match_players:
                 if last_ranked.get(player.puuid) == match.match_id:
-                    lp_lines[player.puuid] = await self._lp_line(player, cache)
+                    lp_lines[player.puuid], lp_deltas[player.puuid] = await self._lp_change(player, cache)
             try:
-                await self._send_match_alert(match, match_players, channel, lp_lines)
+                await self._send_match_alert(match, match_players, channel, lp_lines, lp_deltas)
             except Exception:
                 logger.exception("Erreur inattendue pour le match %s", match.match_id)
                 continue
@@ -234,14 +236,17 @@ class TrackingCog(commands.Cog):
             player.last_match_id = match_ids[0]
         return new
 
-    async def _lp_line(self, player: TrackedPlayer, cache: CycleCache) -> str:
-        """Variation de LP depuis le rang enregistré (vide si Riot ne répond pas)."""
+    async def _lp_change(self, player: TrackedPlayer, cache: CycleCache) -> tuple[str, int | None]:
+        """Ligne LP de la carte et variation de LP depuis le rang enregistré (vides si inconnus)."""
         try:
             new = await cache.solo_rank(player.puuid)
         except RiotAPIError as exc:
             logger.error("Erreur récupération LP pour %s : %s", player.ref.display, exc)
-            return ""
-        return lp_line(_stored_rank(player), new) if new is not None else ""
+            return "", None
+        if new is None:
+            return "", None
+        old = _stored_rank(player)
+        return lp_line(old, new), lp_delta(old, new)
 
     async def _send_match_alert(
         self,
@@ -249,7 +254,9 @@ class TrackingCog(commands.Cog):
         players: list[TrackedPlayer],
         channel: Any,
         lp_lines: dict[str, str] | None = None,
+        lp_deltas: dict[str, int | None] | None = None,
     ) -> None:
+        lp_deltas = lp_deltas or {}
         tilted: list[TrackedPlayer] = []
         for player in players:
             participant = match.participant(player.puuid)
@@ -262,6 +269,15 @@ class TrackingCog(commands.Cog):
                     match.match_id,
                     participant.win,
                     match.ended_at or int(time.time()),
+                    stats=GameStats(
+                        kills=participant.kills,
+                        deaths=participant.deaths,
+                        assists=participant.assists,
+                        vision=participant.vision,
+                        champion=participant.champion,
+                        team_id=participant.team_id,
+                    ),
+                    lp_delta=lp_deltas.get(player.puuid),
                 )
             if participant.win:
                 player.streak = player.streak + 1 if player.streak > 0 else 1

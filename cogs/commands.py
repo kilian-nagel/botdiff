@@ -10,7 +10,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from embeds.leaderboard import build_leaderboard_embed
+from embeds.leaderboard import build_week_embeds
 from embeds.match import build_match_embed
 from embeds.utils import COLOR_INFO
 from leaderboard import TIMEZONE, Week
@@ -111,9 +111,11 @@ class CommandsCog(commands.Cog):
         assert interaction.guild_id is not None
         weeks_ago = semaine.value if semaine else 0
         week = Week.containing(datetime.now(TIMEZONE), weeks_ago=weeks_ago)
-        results = self.bot.db.results_between(interaction.guild_id, week.start, week.end)
+        db = self.bot.db
+        results = db.results_between(interaction.guild_id, week.start, week.end)
+        games = db.games_between(interaction.guild_id, week.start, week.end)
         title = "🏆  Classement de la semaine" if weeks_ago == 0 else "📅  Classement de la semaine dernière"
-        await interaction.response.send_message(embed=build_leaderboard_embed(results, week, title))
+        await interaction.response.send_message(embeds=build_week_embeds(results, games, week, title))
 
     # ── Administration ──────────────────────────────────────
     @app_commands.guild_only()
@@ -190,7 +192,9 @@ class CommandsCog(commands.Cog):
         if not tags:
             raise UserFacingError(f"**{riot_id}** n'est pas suivi sur ce serveur : précise son tag.")
         options = ", ".join(f"#{t}" for t in tags)
-        raise UserFacingError(f"Plusieurs joueurs suivis s'appellent **{riot_id}** ({options}) : précise le tag.")
+        raise UserFacingError(
+            f"Plusieurs joueurs suivis s'appellent **{riot_id}** ({options}) : précise le tag."
+        )
 
     # ── Autocomplétion : joueurs suivis sur le serveur ─────
     @remove.autocomplete("riot_id")
