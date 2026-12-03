@@ -67,7 +67,7 @@ async def test_envoi_dans_le_salon(tracked_bot, webhook) -> None:
     assert webhook.urls == [WEBHOOK]
     assert sent["content"].startswith("💾 **Sauvegarde quotidienne** · 2 joueur(s) suivi(s) sur 1 serveur(s)")
     assert sent["file"].filename.endswith(".db.gz")
-    assert sent["username"] == "BotDiff Sauvegardes"
+    assert "username" not in sent  # nom et avatar : ceux du webhook, réglés dans Discord
 
 
 async def test_une_seule_sauvegarde_au_demarrage(tracked_bot, webhook) -> None:

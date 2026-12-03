@@ -33,7 +33,6 @@ logger = logging.getLogger("botdiff.backup")
 
 BACKUP_TIME = dtime(hour=4, tzinfo=TIMEZONE)
 MAX_FILE_BYTES = 10 * 1024 * 1024  # limite d'un fichier envoyé par webhook
-WEBHOOK_NAME = "BotDiff Sauvegardes"
 
 
 @dataclass(frozen=True)
@@ -128,7 +127,6 @@ class BackupCog(commands.Cog):
             await webhook.send(
                 backup_message(backup, reason),
                 file=discord.File(io.BytesIO(backup.data), filename=backup.filename),
-                username=WEBHOOK_NAME,
                 allowed_mentions=discord.AllowedMentions.none(),
             )
         except (discord.HTTPException, ValueError) as exc:
