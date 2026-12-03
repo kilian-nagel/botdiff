@@ -17,6 +17,7 @@ from database import TrackedPlayer
 from embeds.goals import build_goals_embed
 from embeds.leaderboard import build_week_embeds
 from embeds.match import build_match_embed
+from embeds.session import build_session_embed
 from embeds.utils import COLOR_INFO
 from goals import (
     DIVISIONS,
@@ -33,7 +34,7 @@ from goals import (
     total_lp,
 )
 from i18n import LANGUAGES, format_day, plural, t
-from leaderboard import TIMEZONE, Week
+from leaderboard import COUNTED_QUEUES, TIMEZONE, Week
 from models import PlayerRef
 from ranks import APEX_TIERS, Rank, find_solo_queue
 from services import (
@@ -44,6 +45,7 @@ from services import (
     resolve_player,
     user_error_message,
 )
+from sessions import games_from_matches, split_sessions
 
 if TYPE_CHECKING:
     from bot import BotDiff
@@ -53,6 +55,7 @@ from audit import command_name, log_command  # noqa: E402
 logger = logging.getLogger("botdiff.commands")
 
 AUTOCOMPLETE_LIMIT = 25  # maximum imposé par Discord
+TEST_SESSION_MATCHES = 10  # parties lues chez Riot pour /test_alert alert:Session recap
 
 # Textes des commandes : en anglais, traduits pour les clients Discord en français (i18n.CommandTranslator).
 RIOT_ID_DESC = _("Riot name of the player (e.g. Faker)")
@@ -264,12 +267,30 @@ class CommandsCog(commands.Cog):
         name="test_alert",
         description=_("Simulate an end-of-game alert (to check how it looks)."),
     )
-    @app_commands.describe(riot_id=RIOT_ID_DESC, tag=TAG_DESC)
+    @app_commands.rename(alerte=_("alert"))
+    @app_commands.describe(
+        riot_id=RIOT_ID_DESC, tag=TAG_DESC, alerte=_("Alert to simulate (end of game by default)")
+    )
+    @app_commands.choices(
+        alerte=[
+            app_commands.Choice(name=_("End of game"), value="game"),
+            app_commands.Choice(name=_("Session recap"), value="session"),
+        ]
+    )
     @app_commands.default_permissions(manage_guild=True)
-    async def test_alert(self, interaction: discord.Interaction, riot_id: str, tag: str) -> None:
+    async def test_alert(
+        self,
+        interaction: discord.Interaction,
+        riot_id: str,
+        tag: str,
+        alerte: app_commands.Choice[str] | None = None,
+    ) -> None:
         lang = self.lang(interaction)
         await interaction.response.defer(thinking=True)
         player = await self._player(interaction, riot_id, tag)
+        if alerte is not None and alerte.value == "session":
+            await self._test_session(interaction, player, lang)
+            return
         match_ids = await self.bot.riot.recent_match_ids(player.puuid, 1, COMMAND_CACHE_S)
         if not match_ids:
             raise UserFacingError("no_recent_game", player=player.display)
@@ -283,6 +304,17 @@ class CommandsCog(commands.Cog):
             files=files,
             view=view,
         )
+
+    async def _test_session(self, interaction: discord.Interaction, player: PlayerRef, lang: str) -> None:
+        """Récap de la dernière session du joueur (même en cours), d'après ses parties chez Riot."""
+        assert interaction.guild_id is not None
+        matches = await self.bot.riot.get_recent_matches(player.puuid, TEST_SESSION_MATCHES, COMMAND_CACHE_S)
+        sessions = split_sessions(games_from_matches(matches, player.puuid, COUNTED_QUEUES))
+        if not sessions:
+            raise UserFacingError("no_recent_game", player=player.display)
+        tracked = TrackedPlayer(player.riot_id, player.tag, player.puuid, interaction.guild_id, None)
+        embed = build_session_embed(tracked, sessions[-1], lang, self.bot.variants)
+        await interaction.followup.send(embed=embed)
 
     # ── Consultation ────────────────────────────────────────
     @app_commands.guild_only()

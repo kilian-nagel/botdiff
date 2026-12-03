@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import discord
+from discord import app_commands
 
 from cogs.commands import CommandsCog
 from riot_api import RiotAPIError
@@ -16,6 +17,8 @@ from .conftest import (
     embeds_of,
     files_of,
     invoke,
+    make_match,
+    make_participant,
     variants_of,
 )
 
@@ -191,6 +194,38 @@ async def test_test_alert(bot, cmds, riot) -> None:
     msg = it.sent[0]
     assert msg["content"] in variants_of("game_finished", names="**Alice#EUW**")
     assert button_labels(msg["view"]) == ["Profil", "Détails", "DPM.LOL"]
+
+
+async def test_test_alert_recap_de_session(bot, cmds, riot, monkeypatch) -> None:
+    """Dernière session d'après les parties Riot : l'ARAM et la vieille partie n'en font pas partie."""
+    import tests.conftest as conftest
+
+    end = 1_800_000_000_000  # millisecondes, comme chez Riot
+    games = {
+        "EUW1_501": (True, end - 5 * 3600_000, 420),  # plus de 2 h de pause avant la suivante : autre session
+        "EUW1_502": (True, end - 70 * 60_000, 420),
+        "EUW1_503": (True, end - 35 * 60_000, 450),  # ARAM : ignorée
+        "EUW1_504": (False, end - 35 * 60_000, 440),
+        "EUW1_505": (False, end, 420),
+    }
+    matches = dict(conftest.MATCHES)
+    for match_id, (win, ended, queue) in games.items():
+        data = make_match(match_id, [make_participant(PA, 100, win, "Yasuo")], queue=queue)
+        data["info"]["gameEndTimestamp"] = ended
+        matches[match_id] = data
+    monkeypatch.setattr(conftest, "MATCHES", matches)
+    riot.match_ids[PA] = sorted(games, reverse=True)
+
+    it = FakeInteraction(bot)
+    await invoke(
+        cmds, cmds.test_alert, it, "Alice", "EUW", app_commands.Choice(name="Session recap", value="session")
+    )
+    embed = embeds_of(it.sent[0])[0]
+    assert embed.title == "🌙  Fin de session pour Alice#EUW"
+    assert embed.description.split("\n")[0] in variants_of(
+        "session_bad", player="Alice#EUW", wins=1, losses=2
+    )
+    assert "✅❌❌" in embed.description and "LP" not in embed.description
 
 
 def test_permissions() -> None:

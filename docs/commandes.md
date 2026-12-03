@@ -22,7 +22,7 @@ Les deux font exactement la même chose, avec les mêmes réponses. **Toutes** l
 | `/goal` | `$goal set gold II` | Objectifs de rang : se fixer, voir, tout le serveur, abandonner | voir [Objectifs de rang](#objectifs-de-rang) |
 | `/setup_channel` | `$setup_channel` | Choisir le salon des alertes | gestionnaires |
 | `/language` | `$language en` | Langue du bot sur le serveur | gestionnaires |
-| `/test_alert` | `$test_alert Faker#T1` | Tester le rendu d'une alerte | gestionnaires |
+| `/test_alert` | `$test_alert Faker#T1 session` | Tester le rendu d'une alerte (fin de partie ou récap de session) | gestionnaires |
 
 « Gestionnaires » : membres qui ont la permission **Gérer le serveur**. Pour les commandes slash, ces permissions se changent dans *Paramètres du serveur → Intégrations → BotDiff* ; les commandes `$` vérifient toujours « Gérer le serveur ».
 
@@ -231,8 +231,10 @@ Passe tous les messages du bot en anglais ou en français, pour tout le serveur 
 ### `/test_alert` — tester une alerte
 
 ```
-/test_alert riot_id:Faker tag:T1
+/test_alert riot_id:Faker tag:T1 [alert:Fin de partie|Récap de session]
 $test_alert Faker#T1
+$test_alert Faker#T1 session
 ```
 
-Poste l'alerte de la dernière partie du joueur, comme si elle venait de se terminer, pour voir le rendu. Ne compte pas dans le classement.
+- **Fin de partie** (par défaut) : poste l'alerte de la dernière partie du joueur, comme si elle venait de se terminer. Ne compte pas dans le classement.
+- **Récap de session** : poste le récap de la dernière session du joueur, d'après ses 10 dernières parties chez Riot, même si elle n'est pas finie. Sans les LP (le bot ne les connaît que pour les parties qu'il a suivies), et sans rien changer au vrai récap.
