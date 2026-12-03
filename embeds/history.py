@@ -1,44 +1,49 @@
-"""Historique des dernières parties d'un joueur."""
+"""Historique des dernières parties d'un joueur (format compact : une ligne par partie)."""
 
 from __future__ import annotations
 
-import asyncio
 from pathlib import Path
 
 import discord
 
-from models import Match, PlayerRef
+from models import Match, Participant, PlayerRef
 
-from .cards import build_game_card
-from .utils import COLOR_INFO, dpm_url
+from .utils import COLOR_INFO, dpm_url, format_duration, queue_name
 
 BANNER_PATH = Path(__file__).parent.parent / "assets" / "history_banner.png"
+
+
+def _game_line(match: Match, p: Participant) -> str:
+    if match.is_remake(p):
+        emoji = "🏳️"
+    elif p.win:
+        emoji = "🏆"
+    else:
+        emoji = "💀"
+    cs_per_min = p.cs / max(match.duration / 60, 1)
+    return (
+        f"{emoji} **{p.champion}** · {p.kills}/{p.deaths}/{p.assists} ({p.kda:.2f})"
+        f" · {p.cs} CS ({cs_per_min:.1f}/min)\n"
+        f"-# {queue_name(match.queue_id)} · {format_duration(match.duration)}"
+    )
 
 
 async def build_history_embed(
     player: PlayerRef, matches: list[Match]
 ) -> tuple[list[discord.Embed], list[discord.File], discord.ui.View]:
-    embeds: list[discord.Embed] = []
-    files: list[discord.File] = []
+    lines = [
+        _game_line(m, part)
+        for m in matches
+        if (part := m.participant(player.puuid)) is not None
+    ]
+    embed = discord.Embed(
+        title=f"📜  {player.display}", description="\n".join(lines), color=COLOR_INFO
+    )
 
-    title = discord.Embed(title=f"📜  {player.display}", color=COLOR_INFO)
+    files: list[discord.File] = []
     if BANNER_PATH.exists():
         files.append(discord.File(str(BANNER_PATH), filename="history_banner.png"))
-        title.set_image(url="attachment://history_banner.png")
-    embeds.append(title)
-
-    games = [(m, m.participant(player.puuid)) for m in matches]
-    cards = await asyncio.gather(
-        *(
-            build_game_card(m, part, f"game_{i}.png", show_damage=False)
-            for i, (m, part) in enumerate(games)
-            if part is not None
-        )
-    )
-    for embed, file in cards:
-        embeds.append(embed)
-        if file is not None:
-            files.append(file)
+        embed.set_thumbnail(url="attachment://history_banner.png")
 
     view = discord.ui.View()
     view.add_item(
@@ -48,4 +53,4 @@ async def build_history_embed(
             style=discord.ButtonStyle.link,
         )
     )
-    return embeds, files, view
+    return [embed], files, view
