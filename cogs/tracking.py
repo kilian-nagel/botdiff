@@ -7,6 +7,7 @@ import logging
 import time
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from datetime import datetime
 from datetime import time as dtime
 from itertools import takewhile
@@ -16,9 +17,11 @@ import discord
 from discord.ext import commands, tasks
 
 from database import GameStats, TrackedPlayer
+from embeds.goals import build_goals_embed
 from embeds.leaderboard import build_week_embeds
 from embeds.match import build_match_embed
-from i18n import DEFAULT_LANGUAGE, t
+from goals import Goal, GoalStatus, State, evaluate, player_rank, target_label, total_lp
+from i18n import DEFAULT_LANGUAGE, t, variant
 from leaderboard import TIMEZONE, Week, counts_for_leaderboard
 from models import Match, match_sort_key
 from ranks import Rank, RankChange, detect_rank_change, find_solo_queue, lp_delta, lp_line
@@ -26,6 +29,8 @@ from riot_api import RiotAPIError
 
 if TYPE_CHECKING:
     from bot import BotDiff
+
+from audit import log_event  # noqa: E402
 
 logger = logging.getLogger("botdiff.tracking")
 
@@ -37,6 +42,8 @@ RANK_BANNER_COLOR = 0xFFD700
 TILT_STREAK = 4
 # Récap du classement de la semaine écoulée, chaque lundi à cette heure.
 WEEKLY_RECAP_TIME = dtime(hour=10, tzinfo=TIMEZONE)
+# Point quotidien sur les objectifs de rang.
+GOAL_REMINDER_TIME = dtime(hour=19, tzinfo=TIMEZONE)
 
 
 class CycleCache:
@@ -84,10 +91,12 @@ class TrackingCog(commands.Cog):
     async def cog_load(self) -> None:
         self.check_matches.start()
         self.weekly_recap.start()
+        self.goal_reminder.start()
 
     async def cog_unload(self) -> None:
         self.check_matches.cancel()
         self.weekly_recap.cancel()
+        self.goal_reminder.cancel()
 
     # ── Boucle ──────────────────────────────────────────────
     @tasks.loop(minutes=CHECK_INTERVAL_MINUTES)
@@ -126,8 +135,58 @@ class TrackingCog(commands.Cog):
             embeds = build_week_embeds(results, games, week, t(lang, "leaderboard_last"), lang)
             try:
                 await channel.send(embeds=embeds)
+                log_event("weekly_recap", guild_id=guild_id, players=len(results))
             except discord.HTTPException as exc:
                 logger.error("Impossible d'envoyer le classement (serveur %s) : %s", guild_id, exc)
+
+    @tasks.loop(time=GOAL_REMINDER_TIME)
+    async def goal_reminder(self) -> None:
+        await self.post_goal_reminders()
+
+    @goal_reminder.before_loop
+    async def _before_goal_reminder(self) -> None:
+        await self.bot.wait_until_ready()
+
+    async def post_goal_reminders(self, now: datetime | None = None) -> None:
+        """Point quotidien : où en est chaque objectif en cours (sans notifier personne)."""
+        now = now or datetime.now(TIMEZONE)
+        today = now.astimezone(TIMEZONE).date()
+        db = self.bot.db
+        for guild_id, channel_id in db.guilds_with_channel():
+            channel = self.bot.get_channel(channel_id)
+            players = {p.puuid: p for p in db.list_players(guild_id)}
+            goals = [Goal.from_row(row) for row in db.list_goals(guild_id)]
+            goals = [g for g in goals if g.status == GoalStatus.ACTIVE]
+            if channel is None or not goals:
+                continue
+
+            entries, updates = [], {}
+            for goal in goals:
+                player = players[goal.puuid]
+                progress = evaluate(goal, player_rank(player), now)
+                if (
+                    goal.deadline is not None
+                    and goal.deadline < today
+                    and progress.state is not State.REACHED
+                ):
+                    # Date limite dépassée : annoncé une dernière fois, puis l'objectif est clos.
+                    goal = replace(goal, status=GoalStatus.FAILED)
+                    progress = evaluate(goal, player_rank(player), now)
+                    updates[goal.puuid] = {"status": GoalStatus.FAILED}
+                elif progress.current_lp is not None:
+                    updates[goal.puuid] = {"last_lp": progress.current_lp}
+                entries.append((player, progress))
+
+            lang = db.get_language(guild_id)
+            embed = build_goals_embed(entries, t(lang, "goal_reminder_title"), lang, daily=True)
+            try:
+                await channel.send(embed=embed)
+                log_event("goal_reminder", guild_id=guild_id, players=len(entries))
+            except discord.HTTPException as exc:
+                logger.error("Impossible d'envoyer le point objectifs (serveur %s) : %s", guild_id, exc)
+                continue
+            for puuid, fields in updates.items():
+                db.update_goal(puuid, guild_id, **fields)
 
     async def run_cycle(self) -> None:
         players = self.bot.db.get_all_players()
@@ -214,6 +273,10 @@ class TrackingCog(commands.Cog):
                 logger.error("Erreur récupération rang pour %s : %s", player.ref.display, exc)
             except Exception:
                 logger.exception("Erreur inattendue (rang) pour %s", player.ref.display)
+            try:
+                await self._check_goal(player, channel, lang)
+            except Exception:
+                logger.exception("Erreur inattendue (objectif) pour %s", player.ref.display)
 
     async def _new_match_ids(self, player: TrackedPlayer, cache: CycleCache) -> list[str]:
         """Matchs plus récents que le dernier traité. Met à jour le dernier match en base."""
@@ -304,6 +367,12 @@ class TrackingCog(commands.Cog):
                 view=view,
             )
             logger.info("Alerte envoyée pour le match %s (serveur %s).", match.match_id, players[0].guild_id)
+            log_event(
+                "match_alert",
+                match_id=match.match_id,
+                guild_id=players[0].guild_id,
+                players=[p.ref.display for p in players],
+            )
         except discord.HTTPException as exc:
             logger.error("Impossible d'envoyer l'alerte du match %s : %s", match.match_id, exc)
             return
@@ -329,6 +398,50 @@ class TrackingCog(commands.Cog):
         if old != new:
             self.bot.db.update_rank(player.puuid, player.guild_id, new.tier, new.division, new.lp)
             player.solo_tier, player.solo_rank, player.solo_lp = new.tier, new.division, new.lp
+
+    async def _check_goal(self, player: TrackedPlayer, channel: Any, lang: str = DEFAULT_LANGUAGE) -> None:
+        """Après une classée : objectif atteint ou tout proche → alerte (avec mention du membre lié)."""
+        db = self.bot.db
+        row = db.get_goal(player.puuid, player.guild_id)
+        if row is None:
+            return
+        goal = Goal.from_row(row)
+        if goal.status != GoalStatus.ACTIVE:
+            return
+        now = int(time.time())
+        current = player_rank(player)
+        updates: dict[str, object] = {"last_played_at": now}
+        if goal.start_lp is None and current is not None:
+            # Objectif fixé sans être classé : le départ est la première classée.
+            updates["start_lp"] = total_lp(current)
+            goal = replace(goal, start_lp=total_lp(current))
+
+        progress = evaluate(goal, current, datetime.now(TIMEZONE))
+        key = None
+        if progress.state is State.REACHED:
+            updates.update(status=GoalStatus.ACHIEVED, achieved_at=now)
+            key = "goal_reached_alert"
+        elif progress.state is State.CLOSE and not goal.close_alert_sent:
+            updates["close_alert_sent"] = 1
+            key = "goal_close_alert"
+        db.update_goal(player.puuid, player.guild_id, **updates)
+        if key is None:
+            return
+        message = variant(
+            lang,
+            key,
+            progress.rotation(key),
+            who=f"<@{player.discord_id}>" if player.discord_id else "",
+            player=player.ref.display,
+            target=target_label(goal.target_tier, goal.target_division),
+            remaining=progress.remaining_lp,
+        )
+        try:
+            await channel.send(
+                message.replace("  ", " "), allowed_mentions=discord.AllowedMentions(users=True)
+            )
+        except discord.HTTPException as exc:
+            logger.error("Impossible d'envoyer l'alerte d'objectif : %s", exc)
 
     async def _send_rank_change(self, change: RankChange, channel: Any, lang: str = DEFAULT_LANGUAGE) -> None:
         banner = change.banner()

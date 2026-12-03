@@ -4,6 +4,8 @@ Tables :
   • tracked_players  – joueurs suivis (riot_id, tag, puuid, guild, dernier match, streak, rang, LP, membre Discord lié)
   • config           – paramètres par serveur (salon d'alerte)
   • match_results    – résultat et stats de chaque partie détectée (classement et awards de la semaine)
+  • guild_settings   – langue de chaque serveur
+  • goals            – objectif de rang de chaque compte suivi (voir goals.py)
   • guild_settings   – langue des messages de chaque serveur
 
 Le schéma est versionné avec PRAGMA user_version (voir MIGRATIONS).
@@ -179,7 +181,29 @@ def _migration_6_guild_settings(conn: sqlite3.Connection) -> None:
     )
 
 
-def _migration_7_match_stats(conn: sqlite3.Connection) -> None:
+def _migration_7_goals(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS goals (
+            puuid            TEXT    NOT NULL,
+            guild_id         INTEGER NOT NULL,
+            target_tier      TEXT    NOT NULL,
+            target_division  TEXT    NOT NULL,
+            start_lp         INTEGER,
+            last_lp          INTEGER,
+            deadline         TEXT,
+            created_at       INTEGER NOT NULL,
+            last_played_at   INTEGER NOT NULL,
+            status           TEXT    NOT NULL DEFAULT 'active',
+            achieved_at      INTEGER,
+            close_alert_sent INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (guild_id, puuid)
+        )
+        """
+    )
+
+
+def _migration_8_match_stats(conn: sqlite3.Connection) -> None:
     for name, ddl in (
         ("kills", "INTEGER"),
         ("deaths", "INTEGER"),
@@ -200,8 +224,15 @@ MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [
     _migration_4_solo_lp,
     _migration_5_discord_link,
     _migration_6_guild_settings,
-    _migration_7_match_stats,
+    _migration_7_goals,
+    _migration_8_match_stats,
 ]
+
+_GOAL_COLUMNS = (
+    "puuid, guild_id, target_tier, target_division, start_lp, last_lp, deadline,"
+    " created_at, last_played_at, status, achieved_at, close_alert_sent"
+)
+_GOAL_UPDATABLE = {"start_lp", "last_lp", "last_played_at", "status", "achieved_at", "close_alert_sent"}
 
 _PLAYER_COLUMNS = (
     "riot_id, tag, puuid, guild_id, last_match_id, streak, solo_tier, solo_rank, solo_lp, discord_id"
@@ -244,14 +275,15 @@ class Database:
             return False
 
     def remove_player(self, riot_id: str, tag: str, guild_id: int) -> bool:
-        """Retire un joueur (insensible à la casse) et ses résultats. Renvoie False s'il n'existait pas."""
+        """Retire un joueur (insensible à la casse), ses résultats et son objectif. False s'il n'existait pas."""
         with self.conn:
-            self.conn.execute(
-                "DELETE FROM match_results WHERE guild_id=? AND puuid IN ("
-                " SELECT puuid FROM tracked_players"
-                " WHERE LOWER(riot_id)=LOWER(?) AND LOWER(tag)=LOWER(?) AND guild_id=?)",
-                (guild_id, riot_id, tag, guild_id),
-            )
+            for table in ("match_results", "goals"):
+                self.conn.execute(
+                    f"DELETE FROM {table} WHERE guild_id=? AND puuid IN ("
+                    " SELECT puuid FROM tracked_players"
+                    " WHERE LOWER(riot_id)=LOWER(?) AND LOWER(tag)=LOWER(?) AND guild_id=?)",
+                    (guild_id, riot_id, tag, guild_id),
+                )
             cursor = self.conn.execute(
                 "DELETE FROM tracked_players"
                 " WHERE LOWER(riot_id)=LOWER(?) AND LOWER(tag)=LOWER(?) AND guild_id=?",
@@ -274,6 +306,14 @@ class Database:
             (riot_id, tag, guild_id),
         ).fetchone()
         return TrackedPlayer(**dict(row)) if row else None
+
+    def players_linked_to(self, guild_id: int, discord_id: int) -> list[TrackedPlayer]:
+        """Comptes suivis sur ce serveur et liés à ce membre Discord."""
+        rows = self.conn.execute(
+            f"SELECT {_PLAYER_COLUMNS} FROM tracked_players WHERE guild_id=? AND discord_id=? ORDER BY rowid",
+            (guild_id, discord_id),
+        ).fetchall()
+        return [TrackedPlayer(**dict(r)) for r in rows]
 
     def link_discord(self, puuid: str, guild_id: int, discord_id: int | None) -> None:
         """Lie le compte à un membre Discord (None pour délier)."""
@@ -367,6 +407,70 @@ class Database:
         """(serveur, salon d'alerte) de chaque serveur configuré."""
         rows = self.conn.execute("SELECT guild_id, channel_id FROM config ORDER BY guild_id").fetchall()
         return [(r["guild_id"], r["channel_id"]) for r in rows]
+
+    # ── Objectifs de rang ───────────────────────────────────
+    def set_goal(
+        self,
+        puuid: str,
+        guild_id: int,
+        target_tier: str,
+        target_division: str,
+        start_lp: int | None,
+        deadline: str | None,
+        created_at: int,
+    ) -> None:
+        """Fixe (ou remplace) l'objectif d'un compte : la progression repart de zéro."""
+        with self.conn:
+            self.conn.execute(
+                f"INSERT OR REPLACE INTO goals ({_GOAL_COLUMNS})"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', NULL, 0)",
+                (
+                    puuid,
+                    guild_id,
+                    target_tier,
+                    target_division,
+                    start_lp,
+                    start_lp,
+                    deadline,
+                    created_at,
+                    created_at,
+                ),
+            )
+
+    def get_goal(self, puuid: str, guild_id: int) -> dict | None:
+        row = self.conn.execute(
+            f"SELECT {_GOAL_COLUMNS} FROM goals WHERE puuid=? AND guild_id=?", (puuid, guild_id)
+        ).fetchone()
+        return dict(row) if row else None
+
+    def list_goals(self, guild_id: int) -> list[dict]:
+        """Objectifs des joueurs suivis sur ce serveur, dans l'ordre d'ajout des joueurs."""
+        columns = ", ".join(f"g.{c.strip()}" for c in _GOAL_COLUMNS.split(","))
+        rows = self.conn.execute(
+            f"SELECT {columns} FROM goals g"
+            " JOIN tracked_players p ON p.puuid = g.puuid AND p.guild_id = g.guild_id"
+            " WHERE g.guild_id=? ORDER BY p.rowid",
+            (guild_id,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def update_goal(self, puuid: str, guild_id: int, **fields: object) -> None:
+        unknown = set(fields) - _GOAL_UPDATABLE
+        if unknown:
+            raise ValueError(f"Colonnes non modifiables : {unknown}")
+        if not fields:
+            return
+        assignments = ", ".join(f"{name}=?" for name in fields)
+        with self.conn:
+            self.conn.execute(
+                f"UPDATE goals SET {assignments} WHERE puuid=? AND guild_id=?",
+                (*fields.values(), puuid, guild_id),
+            )
+
+    def delete_goal(self, puuid: str, guild_id: int) -> bool:
+        with self.conn:
+            cursor = self.conn.execute("DELETE FROM goals WHERE puuid=? AND guild_id=?", (puuid, guild_id))
+        return cursor.rowcount > 0
 
     # ── Salon d'alerte ──────────────────────────────────────
     def set_channel(self, guild_id: int, channel_id: int) -> None:

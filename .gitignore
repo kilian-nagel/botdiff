@@ -4,3 +4,4 @@ __pycache__/
 botdiff.db
 .pytest_cache/
 .ruff_cache/
+.venv/

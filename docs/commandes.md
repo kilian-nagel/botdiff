@@ -1,0 +1,231 @@
+# Commandes
+
+Chaque commande existe en **deux versions** :
+
+- **slash** : on tape `/`, Discord propose les commandes et remplit les paramètres un par un ;
+- **préfixe `$`** (comme Mudae) : on tape tout sur une ligne, par exemple `$history Faker#T1`.
+
+Les deux font exactement la même chose, avec les mêmes réponses. **Toutes** les commandes du tableau marchent avec `$`.
+
+## Vue d'ensemble
+
+| Slash | Avec `$` | À quoi ça sert | Qui peut |
+| --- | --- | --- | --- |
+| `/add` | `$add Faker#T1` | Suivre un joueur | tout le monde |
+| `/remove` | `$remove Faker` | Ne plus suivre un joueur | tout le monde |
+| `/list` | `$list` | Liste des joueurs suivis | tout le monde |
+| `/link` | `$link Faker` | Lier un compte suivi à un membre Discord | tout le monde (soi-même) |
+| `/unlink` | `$unlink Faker` | Retirer cette liaison | le membre lié, ou un gestionnaire |
+| `/history` | `$history` | 5 dernières parties | tout le monde |
+| `/profile` | `$profile` | Rangs, moyennes, champions favoris | tout le monde |
+| `/leaderboard` | `$leaderboard` | Classement de la semaine | tout le monde |
+| `/goal set` | `$goal set gold II` | Se fixer un objectif de rang | soi-même (gestionnaires : tout compte lié) |
+| `/goal show` | `$goal show` | Où on en est de son objectif | tout le monde |
+| `/goal remove` | `$goal remove` | Abandonner son objectif | soi-même (gestionnaires : tout compte lié) |
+| `/goals` | `$goals` | Tous les objectifs du serveur | tout le monde |
+| `/setup_channel` | `$setup_channel` | Choisir le salon des alertes | gestionnaires |
+| `/language` | `$language en` | Langue du bot sur le serveur | gestionnaires |
+| `/test_alert` | `$test_alert Faker#T1` | Tester le rendu d'une alerte | gestionnaires |
+
+« Gestionnaires » : membres qui ont la permission **Gérer le serveur**. Pour les commandes slash, ces permissions se changent dans *Paramètres du serveur → Intégrations → BotDiff* ; les commandes `$` vérifient toujours « Gérer le serveur ».
+
+## Écrire un Riot ID avec `$`
+
+Un Riot ID, c'est un pseudo et un tag : `Faker#T1`. Trois façons de l'écrire :
+
+| Écriture | Exemple | Quand l'utiliser |
+| --- | --- | --- |
+| `Pseudo#TAG` | `$history Hide on bush#KR1` | Toujours possible, et la seule simple si le pseudo contient des espaces |
+| `Pseudo TAG` | `$history Faker T1` | Pseudo sans espace |
+| `"Pseudo" TAG` | `$history "Hide on bush" KR1` | Les guillemets regroupent un argument |
+
+Pour un joueur **déjà suivi**, le tag est facultatif : `$remove Faker` suffit, le bot retrouve le tag. Si plusieurs joueurs suivis ont le même pseudo, il demande de préciser.
+
+Si un argument manque ou est invalide, le bot répond avec la façon d'utiliser la commande, par exemple ``Utilisation : `$add <Pseudo#TAG> [member]` ``.
+
+Pour les commandes à sous-commandes (`/goal set`, `/goal show`, `/goal remove`), on tape la sous-commande juste après : `$goal set gold`. `$goal` seul affiche les sous-commandes possibles.
+
+Dans les commandes où le Riot ID n'est pas le premier argument (`$goal set gold II Faker#T1`), il s'écrit forcément `Pseudo#TAG`, sans espace dans le pseudo.
+
+Les messages qui commencent par `$` mais ne sont pas une commande du bot (`$wa` de Mudae, par exemple) sont ignorés.
+
+## Gestion des joueurs suivis
+
+### `/add` — suivre un joueur
+
+```
+/add riot_id:Faker tag:T1 [member:@Quelqu'un]
+$add Faker#T1
+$add Faker#T1 @Quelqu'un
+```
+
+Le bot vérifie que le compte existe chez Riot, puis l'ajoute au suivi de ce serveur. Avec un membre, le compte lui est aussi lié (voir `/link`). Le tag est obligatoire ici, puisque le joueur n'est pas encore suivi.
+
+À partir de là, chaque partie terminée par ce joueur déclenche une alerte dans le salon choisi avec `/setup_channel`. Les parties jouées **avant** l'ajout ne sont pas récupérées.
+
+### `/remove` — ne plus suivre un joueur
+
+```
+/remove riot_id:Faker [tag:T1]
+$remove Faker
+$remove Faker#T1
+```
+
+Retire le joueur du suivi **et efface ses résultats** du classement.
+
+### `/list` — joueurs suivis
+
+```
+/list
+$list
+```
+
+Affiche les joueurs suivis sur le serveur, avec le membre Discord lié à chacun.
+
+### `/link` — lier un compte à un membre Discord
+
+```
+/link riot_id:Faker [tag:T1] [member:@Quelqu'un]
+$link Faker                 → lie Faker à toi
+$link Faker#T1 @Quelqu'un   → lie Faker à quelqu'un d'autre
+```
+
+Un compte lié permet d'utiliser `/history` et `/profile` sans rien taper. Règles :
+
+- chacun peut lier un compte **à soi-même** ;
+- lier un compte à **quelqu'un d'autre**, ou reprendre un compte déjà lié à un autre membre, demande « Gérer le serveur » ;
+- un membre peut avoir plusieurs comptes, un compte n'a qu'un membre par serveur.
+
+Les messages du bot citent les membres sans les notifier.
+
+### `/unlink` — retirer la liaison
+
+```
+/unlink riot_id:Faker [tag:T1]
+$unlink Faker
+```
+
+Possible pour le membre lié lui-même, ou pour un gestionnaire.
+
+## Consultation
+
+### `/history` — 5 dernières parties
+
+```
+/history [riot_id:Faker] [tag:T1]
+$history              → ton compte lié
+$history Faker        → un joueur suivi
+$history Faker#T1     → n'importe quel joueur
+```
+
+Une ligne par partie : résultat, champion, KDA, CS, file et durée. Bouton vers DPM.LOL.
+
+<img src="images/history.png" alt="/history" width="420">
+
+Sans pseudo, la commande prend **ton compte lié** (s'il y en a plusieurs, il faut préciser lequel). Elle marche aussi pour des joueurs non suivis, à condition de donner le tag.
+
+### `/profile` — profil complet
+
+```
+/profile [riot_id:Faker] [tag:T1]
+$profile
+$profile Faker#T1
+```
+
+Niveau, rang Solo/Duo et Flex (LP, victoires, défaites, winrate), moyennes sur les 10 dernières parties (KDA, CS/min, dégâts) et 3 champions les plus joués. Mêmes règles que `/history` pour le pseudo.
+
+<img src="images/profile.png" alt="/profile" width="520">
+
+### `/leaderboard` — classement de la semaine
+
+```
+/leaderboard [week:This week|Last week]
+$leaderboard                    → semaine en cours
+$leaderboard last week          → semaine dernière
+$leaderboard semaine dernière   → pareil
+$leaderboard 1                  → pareil
+```
+
+Deux classements : le plus de parties jouées, et le plus de victoires (à égalité, le meilleur winrate). Détails dans [fonctionnement.md](fonctionnement.md#classement-de-la-semaine).
+
+<img src="images/leaderboard.png" alt="/leaderboard" width="520">
+
+## Objectifs de rang
+
+Il faut d'abord avoir **lié son compte** avec `/link`. Le fonctionnement (point quotidien, alertes) est détaillé dans [fonctionnement.md](fonctionnement.md#objectifs-de-rang).
+
+### `/goal set` — se fixer un objectif
+
+```
+/goal set rank:Gold [division:II] [deadline:31/12/2026] [riot_id:Faker] [tag:T1]
+$goal set gold                   → Gold IV
+$goal set platinum II            → Platinum II
+$goal set emerald IV 31/12       → avant le 31 décembre
+$goal set master                 → pas de division pour Master
+$goal set gold II Faker#T1       → pour un autre compte lié (gestionnaires)
+```
+
+- **Rang** : de Iron à Master. **Division** : IV par défaut.
+- **Date limite** facultative : `31/12`, `31/12/2026` ou `2026-12-31`.
+- Sans pseudo, l'objectif concerne ton compte lié (s'il y en a plusieurs, précise lequel). Un gestionnaire peut fixer l'objectif de n'importe quel compte, à condition qu'il soit lié à un membre.
+- Refusé si le joueur a déjà atteint ce rang. Un nouvel objectif remplace l'ancien.
+
+### `/goal show` — où on en est
+
+```
+/goal show [riot_id:Faker] [tag:T1]
+$goal show            → tes objectifs
+$goal show Faker      → celui d'un joueur suivi
+```
+
+Progression, LP restants, nombre de victoires estimé, temps restant avant la date limite.
+
+### `/goal remove` — abandonner
+
+```
+/goal remove [riot_id:Faker] [tag:T1]
+$goal remove
+```
+
+Mêmes droits que `/goal set`.
+
+### `/goals` — tous les objectifs
+
+```
+/goals
+$goals
+```
+
+Les objectifs en cours sur le serveur, avec la progression de chacun.
+
+<img src="images/goals.png" alt="/goals" width="460">
+
+## Administration (gestionnaires)
+
+### `/setup_channel` — salon des alertes
+
+```
+/setup_channel
+$setup_channel
+```
+
+À lancer **dans le salon** qui doit recevoir les alertes de fin de partie, les changements de rang et le récap du lundi. Sans salon configuré, le bot ne suit personne sur le serveur.
+
+### `/language` — langue du bot
+
+```
+/language language:English
+$language en          $language English
+$language fr          $language Français
+```
+
+Passe tous les messages du bot en anglais ou en français, pour tout le serveur (français par défaut). Les descriptions des commandes slash, elles, suivent la langue du Discord de chacun.
+
+### `/test_alert` — tester une alerte
+
+```
+/test_alert riot_id:Faker tag:T1
+$test_alert Faker#T1
+```
+
+Poste l'alerte de la dernière partie du joueur, comme si elle venait de se terminer, pour voir le rendu. Ne compte pas dans le classement.

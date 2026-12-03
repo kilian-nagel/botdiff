@@ -1,133 +1,64 @@
 # BotDiff
 
-Bot Discord qui suit des comptes League of Legends et poste un message dans un salon à la fin de chaque partie : champion, KDA, CS, dégâts, objets. Il signale aussi les montées et descentes de rang en Solo/Duo et les séries de victoires ou de défaites, et tient un classement hebdomadaire des joueurs suivis.
+Bot Discord qui suit des comptes League of Legends. À la fin de chaque partie, il poste une alerte dans un salon : champion, KDA, CS, dégâts, objets et LP gagnés ou perdus. Il annonce aussi les changements de rang, les séries de victoires ou de défaites et les tilts, tient un classement de la semaine des joueurs suivis et suit les objectifs de rang de chacun.
 
-## Installation
+Les commandes marchent en slash (`/history`) ou avec le préfixe `$`, comme Mudae (`$history Faker#T1`). Le bot parle français ou anglais (`/language`).
 
-Il faut :
+## Aperçu
 
-- Docker et Docker Compose
-- un bot Discord ([portail développeur](https://discord.com/developers/applications)), avec les scopes `bot` et `applications.commands` et les permissions `Send Messages`, `Embed Links`, `Use Application Commands`
-- une clé API Riot ([portail développeur Riot](https://developer.riotgames.com/))
+<p align="center"><img src="docs/images/alerte.png" alt="Alerte de fin de partie" width="560"></p>
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/images/profile.png" alt="/profile"><br><code>/profile</code></td>
+    <td align="center"><img src="docs/images/history.png" alt="/history"><br><code>/history</code></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/leaderboard.png" alt="/leaderboard"><br><code>/leaderboard</code></td>
+    <td align="center"><img src="docs/images/goals.png" alt="/goals"><br><code>/goals</code></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/details.png" alt="Bouton Détails"><br>Bouton 📊 Détails</td>
+    <td align="center"><img src="docs/images/rang.png" alt="Changement de rang"><br>Changement de rang</td>
+  </tr>
+</table>
+
+<sub>Rendus générés par le code du bot avec des joueurs fictifs (<code>python -m tools.apercus</code>).</sub>
+
+## Démarrage rapide
 
 ```bash
-git clone git@github.com:obitw/botdiff.git
-cd botdiff
-cp .env.example .env   # puis renseigner DISCORD_TOKEN et RIOT_API_KEY
+cp .env.example .env   # renseigner DISCORD_TOKEN et RIOT_API_KEY
 docker compose up -d
 ```
 
-Variables du `.env` :
-
-| Variable           | Défaut      | Rôle                                                         |
-| ------------------ | ----------- | ------------------------------------------------------------ |
-| `DISCORD_TOKEN`    |             | Token du bot Discord                                         |
-| `RIOT_API_KEY`     |             | Clé API Riot                                                 |
-| `RIOT_PLATFORM`    | `euw1`      | Serveur de jeu des joueurs suivis (`euw1`, `eun1`, `na1`, `kr`…) |
-| `RIOT_REGION`      | déduite     | Région de routage, déduite du serveur (`euw1` → `europe`)    |
-| `RIOT_RATE_LIMITS` | `20:1,100:120` | Limites de débit de la clé (`requêtes:secondes`)         |
-| `BOTDIFF_DATA_DIR` | `/app/data` | Dossier de la base SQLite                                    |
-| `BOTDIFF_TIMEZONE` | `Europe/Paris` | Fuseau des semaines du classement et de l'heure du récap  |
-
-## Utilisation avec Docker
-
-```bash
-docker compose logs -f                     # logs
-docker compose restart                     # redémarrer
-git pull && docker compose up -d --build   # mettre à jour
-```
-
-La base SQLite est stockée dans le volume `botdiff_data`. Le bot tourne sous un utilisateur sans droits root.
-
-## Déploiement automatique
-
-Chaque push sur `main` lance `ruff` et `pytest`, puis, s'ils passent, se connecte en SSH au VPS pour faire `git pull` et `docker compose up -d --build` (`.github/workflows/deploy.yml`). Les pull requests lancent seulement les tests.
-
-Secrets à créer dans l'environnement GitHub `production` (Settings → Environments) :
-
-| Secret            | Contenu                                                        |
-|-------------------|----------------------------------------------------------------|
-| `VPS_HOST`        | IP ou domaine du VPS                                           |
-| `VPS_USER`        | utilisateur SSH (membre du groupe `docker`)                    |
-| `VPS_PORT`        | port SSH (facultatif, `22` par défaut)                         |
-| `VPS_APP_DIR`     | chemin du dépôt cloné sur le VPS                               |
-| `VPS_SSH_KEY`     | clé privée dédiée au déploiement                               |
-| `VPS_KNOWN_HOSTS` | sortie de `ssh-keyscan -p <port> <host>`, lancée depuis ta machine |
+Puis, sur Discord : `/setup_channel` dans le salon des alertes, et `/add Faker T1` pour chaque joueur à suivre.
 
 ## Commandes
 
-| Commande                      | Description                                                    |
-| ----------------------------- | -------------------------------------------------------------- |
-| `/setup_channel`              | Utilise le salon courant pour les alertes                      |
-| `/language <langue>`          | Langue des messages du bot sur le serveur (français, anglais)  |
-| `/add <riot_id> <tag> [membre]` | Ajoute un joueur à suivre, et le lie à un membre Discord     |
-| `/remove <riot_id> [tag]`     | Retire un joueur                                               |
-| `/link <riot_id> [tag] [membre]` | Lie un joueur suivi à un membre Discord (par défaut, soi) |
-| `/unlink <riot_id> [tag]`     | Retire la liaison                                              |
-| `/list`                       | Liste les joueurs suivis et leur membre Discord                |
-| `/profile <riot_id> [tag]`    | Rangs, moyennes sur les 10 dernières parties, champions joués  |
-| `/history <riot_id> [tag]`    | 5 dernières parties                                            |
-| `/leaderboard [semaine]`      | Classement de la semaine : parties jouées et victoires         |
-| `/test_alert <riot_id> <tag>` | Envoie l'alerte de la dernière partie, pour tester le rendu    |
+| Slash | Avec `$` | À quoi ça sert |
+| --- | --- | --- |
+| `/add` | `$add Faker#T1` | Suivre un joueur |
+| `/remove` | `$remove Faker` | Ne plus suivre un joueur |
+| `/list` | `$list` | Liste des joueurs suivis |
+| `/link` | `$link Faker` | Lier un compte suivi à un membre Discord |
+| `/unlink` | `$unlink Faker` | Retirer cette liaison |
+| `/history` | `$history` | 5 dernières parties (sans pseudo : ton compte lié) |
+| `/profile` | `$profile` | Rangs, moyennes, champions favoris |
+| `/leaderboard` | `$leaderboard last week` | Classement de la semaine |
+| `/goal set` | `$goal set platinum IV 31/12` | Se fixer un objectif de rang |
+| `/goal show` | `$goal show` | Où on en est de son objectif |
+| `/goal remove` | `$goal remove` | Abandonner son objectif |
+| `/goals` | `$goals` | Tous les objectifs du serveur |
+| `/setup_channel` 🔒 | `$setup_channel` | Choisir le salon des alertes |
+| `/language` 🔒 | `$language en` | Langue du bot sur le serveur |
+| `/test_alert` 🔒 | `$test_alert Faker#T1` | Tester le rendu d'une alerte |
 
-Pendant la saisie, `/remove`, `/link`, `/unlink`, `/history` et `/profile` proposent les joueurs suivis sur le serveur. Le tag est facultatif pour un joueur suivi : il est retrouvé à partir du pseudo, sauf si plusieurs joueurs suivis portent le même. `/history` et `/profile` acceptent aussi n'importe quel autre Riot ID (avec son tag).
+🔒 : réservé aux membres qui ont la permission « Gérer le serveur ». **Toutes** les commandes marchent avec `$`.
 
-Chacun peut lier un compte à soi-même. Lier un compte à quelqu'un d'autre, ou reprendre un compte déjà lié à un autre membre, demande la permission « Gérer le serveur ». Un membre peut avoir plusieurs comptes ; un compte n'est lié qu'à un membre par serveur. Les messages du bot citent les membres sans les notifier.
+## Documentation
 
-Les messages du bot sont en français par défaut ; `/language` les passe en anglais pour tout le serveur. Les descriptions des commandes suivent la langue du client Discord de chacun (français, sinon anglais).
-
-`/setup_channel`, `/language` et `/test_alert` sont réservées par défaut aux membres qui ont la permission « Gérer le serveur ». Les permissions de chaque commande se changent dans Paramètres du serveur > Intégrations.
-
-## Fonctionnement
-
-Toutes les 2 minutes, le bot récupère les derniers matchs de chaque joueur suivi (Match-V5) et les compare au dernier match déjà traité. Au premier passage, il enregistre seulement l'état actuel, sans envoyer d'alerte. Le rang Solo/Duo n'est vérifié qu'après une partie classée Solo/Duo.
-
-Si plusieurs joueurs suivis étaient dans la même partie, un seul message est envoyé. Les boutons des messages (Profil, Détails) continuent de fonctionner après un redémarrage du bot.
-
-Les requêtes vers l'API Riot respectent les limites de débit de la clé (`RIOT_RATE_LIMITS`). Un joueur suivi sur plusieurs serveurs n'est interrogé qu'une fois par cycle. Si Riot renvoie quand même une erreur 429, le bot attend le délai du header `Retry-After`. Une erreur sur un joueur n'empêche pas le traitement des autres.
-
-Tous les joueurs suivis doivent être sur le même serveur (`RIOT_PLATFORM`). Un joueur d'un autre serveur de la même région (EUNE avec EUW, par exemple) aura ses parties détectées, mais pas son rang.
-
-La clé API de développement Riot expire toutes les 24 h. Pour un usage permanent, il faut demander une clé personnelle ou de production.
-
-## Classement hebdomadaire
-
-Chaque partie classée (Solo/Duo, Flex) ou normale (Draft, Blind, Quickplay, Swiftplay) détectée est enregistrée, hors remakes. ARAM, Arena et modes spéciaux ne comptent pas. `/leaderboard` affiche deux classements pour la semaine en cours ou la précédente : le plus de parties jouées et le plus de victoires (à égalité, le meilleur taux de victoire l'emporte). Une semaine va du lundi 0 h au dimanche 23 h 59, dans le fuseau `BOTDIFF_TIMEZONE`.
-
-Chaque lundi à 10 h, le bot poste le classement de la semaine écoulée dans le salon d'alerte, sur les serveurs où au moins un joueur a joué.
-
-Seules les parties détectées par le bot comptent : rien n'est récupéré d'avant l'ajout d'un joueur, et si un joueur enchaîne plus de 5 parties pendant un arrêt du bot, seules les 5 dernières sont comptées. Retirer un joueur efface ses résultats.
-
-## Structure
-
-```
-main.py             point d'entrée (lecture de la configuration)
-bot.py              classe du bot : chargement des cogs, boutons persistants
-cogs/tracking.py    boucle de suivi des parties
-cogs/commands.py    commandes slash
-services.py         chargement profil / historique, messages d'erreur
-riot_api.py         client de l'API Riot, limiteur de débit
-models.py           données d'un match (Match, Participant, PlayerRef)
-ranks.py            comparaison des rangs, messages de montée / descente
-leaderboard.py      classement hebdomadaire : bornes de la semaine, tri
-database.py         stockage SQLite et migrations
-embeds/             rendu Discord : cartes de partie, profil, images, boutons
-tests/              tests pytest
-```
-
-## Développement
-
-Lancer le bot sans Docker :
-
-```bash
-pip install -r requirements.txt
-BOTDIFF_DATA_DIR=./data python main.py
-```
-
-Tests (hors ligne, l'API Riot, Discord et Data Dragon sont simulés) et lint :
-
-```bash
-pip install -r requirements-dev.txt
-pytest
-ruff check . && ruff format --check .
-```
+- [Commandes](docs/commandes.md) : chaque commande en détail, et comment écrire les arguments avec `$`
+- [Fonctionnement](docs/fonctionnement.md) : alertes, rangs, tilt, classement, objectifs de rang, comptes liés, langue
+- [Installation et déploiement](docs/installation.md) : configuration, Docker, CI/CD, secrets, annonces #github
+- [Développement](docs/developpement.md) : architecture, tests, ajouter une commande, traductions, migrations, contribuer

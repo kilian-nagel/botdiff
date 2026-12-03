@@ -1,0 +1,121 @@
+# Fonctionnement
+
+Ce que fait le bot tout seul, sans qu'on lui demande rien.
+
+## Suivi des parties
+
+Toutes les **2 minutes**, le bot regarde les 5 dernières parties de chaque joueur suivi (API Riot Match-V5) et repère celles qu'il n'a pas encore traitées.
+
+- **Premier passage** après l'ajout d'un joueur : il enregistre l'état actuel (dernière partie, rang) **sans alerter**.
+- Si le bot a été arrêté longtemps, seules les 5 dernières parties de chaque joueur sont rattrapées.
+- Un serveur sans salon d'alerte (`/setup_channel`) n'est pas suivi : aucune requête n'est faite pour lui.
+- Une erreur sur un joueur (compte introuvable, API indisponible) n'empêche pas le traitement des autres.
+
+## Alerte de fin de partie
+
+Pour chaque partie terminée, une alerte est postée dans le salon d'alerte : « 🎮 **Faker#T1** vient de terminer une partie ! ».
+
+Si plusieurs joueurs suivis étaient dans **la même partie**, il n'y a qu'un message, avec une carte par joueur.
+
+Chaque carte contient :
+
+- le champion et le résultat (🏆 Victoire, 💀 Défaite, 🏳️ Remake), avec la couleur assortie ;
+- en **classée Solo/Duo** : les LP gagnés ou perdus et le rang actuel (📈 **+21 LP** • Gold II (54 LP)) ;
+- une série en cours à partir de 3 parties (🔥 Win streak : 4, 🥶 Lose streak : 3) ;
+- le KDA, les CS (et CS/min), les dégâts et le score de vision ;
+- une image avec les objets et les sorts d'invocateur ;
+- la file de jeu et la durée.
+
+<img src="images/alerte.png" alt="Alerte de fin de partie" width="560">
+
+Sous l'alerte, des boutons :
+
+- **👤 Profil** : affiche le profil du joueur (comme `/profile`) ;
+- **📊 Détails** : tableau des 10 joueurs de la partie (KDA, dégâts), joueurs suivis en gras ;
+- **DPM.LOL** : lien vers la page du joueur.
+
+Les boutons marchent encore après un redémarrage du bot.
+
+<img src="images/details.png" alt="Bouton Détails" width="520">
+
+## Rangs
+
+Le rang Solo/Duo n'est vérifié qu'après une **partie classée Solo/Duo**. Quand il change, un message suit l'alerte :
+
+- 📈 rank up dans le même tier (Gold II → Gold I) ;
+- 🏆 changement de tier vers le haut (Gold I → Platinum IV), avec une bannière image ;
+- 📉 rank down, 💀 descente de tier, avec un petit mot de soutien.
+
+<img src="images/rang.png" alt="Changement de tier" width="520">
+
+Les LP sont comparés en cumulé, donc une montée de division compte bien comme un gain (Gold II 90 LP → Gold I 10 LP = +20 LP).
+
+## Alerte tilt
+
+À la **4ᵉ défaite d'affilée**, le bot poste une alerte tilt (« quelqu'un lui prend son clavier »). Une seule fois par série : pas de nouvelle alerte à la 5ᵉ, 6ᵉ…
+
+<img src="images/tilt.png" alt="Alerte tilt" width="560"> Les remakes ne comptent ni dans les séries ni dans le tilt.
+
+## Classement de la semaine
+
+Le bot enregistre le résultat de chaque partie détectée qui compte pour le classement :
+
+- **comptent** : classée Solo/Duo et Flex, normales (Draft, Blind, Quickplay, Swiftplay) ;
+- **ne comptent pas** : ARAM, Arena, modes spéciaux, remakes, `/test_alert`.
+
+`/leaderboard` montre deux classements (top 10) : le plus de parties jouées, et le plus de victoires (à égalité, le meilleur winrate).
+
+Une semaine va du **lundi 0 h au dimanche 23 h 59**, dans le fuseau `BOTDIFF_TIMEZONE` (Paris par défaut). Chaque **lundi à 10 h**, le bot poste le classement de la semaine écoulée dans le salon d'alerte, sur les serveurs où quelqu'un a joué.
+
+Seules les parties détectées par le bot comptent. Retirer un joueur efface ses résultats.
+
+## Objectifs de rang
+
+Chacun peut se fixer un rang Solo/Duo à atteindre (`/goal set`), jusqu'à Master, avec une date limite facultative. Il faut d'abord avoir lié son compte avec `/link`.
+
+- **Distance** : calculée en LP cumulés (une division = 100 LP). Le nombre de victoires restantes est estimé à environ **20 LP par victoire**.
+- **Progression** : part du rang au moment où l'objectif est fixé ; pour un joueur non classé, de sa première classée.
+- **Point quotidien à 19 h** dans le salon d'alerte, sans mentionner personne : progression, LP gagnés ou perdus depuis la veille, compte à rebours si la date limite approche. Le ton change selon la situation : tout proche (moins d'une division), en bonne voie, encore loin, non classé, retombé sous son rang de départ, aucune classée depuis 3 jours.
+- **Après une classée** : le membre lié est mentionné quand il atteint son objectif, et une seule fois quand il passe à moins d'une division.
+- **Date limite dépassée** : l'objectif est annoncé comme raté au point suivant, puis clos.
+
+## Comptes liés aux membres Discord
+
+Un compte suivi peut être lié à un membre Discord (`/link`, ou `/add … member`). Ça sert à :
+
+- lancer `/history`, `/profile` ou `/goal` sans rien taper : le bot prend ton compte ;
+- se fixer un objectif de rang (obligatoire) ;
+- afficher qui est qui dans `/list`.
+
+Les messages du bot citent les membres sans leur envoyer de notification, sauf l'alerte « objectif atteint » ou « tout proche ».
+
+## Langue
+
+Tous les messages du bot (réponses, erreurs, alertes, classement, boutons) sont en **français** par défaut. `/language` les passe en anglais (ou les remet en français) pour tout le serveur.
+
+Les **descriptions des commandes slash** suivent la langue du Discord de chaque membre : français pour un Discord en français, anglais sinon. Discord ne permet pas de les régler par serveur.
+
+Les noms des commandes (`/add`, `/history`…) restent les mêmes dans les deux langues.
+
+## Limites de l'API Riot
+
+- Les requêtes respectent les limites de débit de la clé (`RIOT_RATE_LIMITS`). Si Riot renvoie quand même une erreur 429, le bot attend le délai demandé (`Retry-After`).
+- Un joueur suivi sur plusieurs serveurs Discord n'est interrogé qu'une fois par cycle, et les parties terminées sont gardées en cache.
+- Tous les joueurs suivis doivent être sur le même serveur de jeu (`RIOT_PLATFORM`). Un joueur d'un autre serveur de la même région (EUNE avec EUW, par exemple) aura ses parties détectées, mais pas son rang.
+- Une clé API **de développement** expire toutes les 24 h. Pour un usage permanent, il faut une clé personnelle ou de production.
+
+## Journal des commandes et des événements
+
+En plus des logs classiques, le bot écrit une ligne structurée par commande exécutée et par événement notable,
+sur le logger `botdiff.audit` :
+
+```
+CMD {"cmd":"goal set","src":"slash","status":"ok","ms":412,"guild_id":1,"guild":"Mon serveur","user_id":42,"user":"Alice","options":{"rank":"GOLD"}}
+EVT {"type":"match_alert","match_id":"EUW1_123","guild_id":1,"players":"['Bob#EUW']"}
+```
+
+- `src` : `slash` ou `prefix` (commandes « $ »).
+- `status` : `ok`, `user_error` (erreur expliquée à l'utilisateur, `error` contient la clé du message) ou `error` (bug, le détail est aussi dans les logs `ERROR`).
+- Événements : `match_alert` (alerte de partie envoyée), `weekly_recap` (classement hebdo), `goal_reminder` (point objectifs).
+
+Ces lignes servent à suivre l'activité du bot (historique des commandes, erreurs, temps de réponse) depuis un outil de supervision.

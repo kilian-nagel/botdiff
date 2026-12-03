@@ -58,7 +58,7 @@ def test_migration_ancienne_base(tmp_path) -> None:
     assert player.last_match_id == "EUW1_1"
     assert player.streak == 0
     assert player.solo_tier is None
-    assert database.schema_version == 7
+    assert database.schema_version == 8
     database.close()
 
 
@@ -86,11 +86,35 @@ def test_reouverture_ne_rejoue_pas_les_migrations(tmp_path) -> None:
     path = tmp_path / "db.db"
     Database(path).close()
     database = Database(path)
-    assert database.schema_version == 7
+    assert database.schema_version == 8
     database.close()
 
 
 def test_cree_le_dossier_parent(tmp_path) -> None:
     database = Database(tmp_path / "sous" / "dossier" / "botdiff.db")
     assert (tmp_path / "sous" / "dossier" / "botdiff.db").exists()
+    database.close()
+
+
+def test_base_de_prod_en_version_7_recoit_les_stats_des_awards(tmp_path) -> None:
+    """La prod est en version 7 (objectifs) : la migration 8 ajoute les stats sans toucher aux objectifs."""
+    from database import MIGRATIONS
+
+    path = tmp_path / "prod.db"
+    conn = sqlite3.connect(path)
+    for migration in MIGRATIONS[:7]:
+        migration(conn)
+    conn.execute("PRAGMA user_version = 7")
+    conn.execute(
+        "INSERT INTO goals (puuid, guild_id, target_tier, target_division, created_at, last_played_at)"
+        " VALUES ('p', 1, 'GOLD', 'IV', 0, 0)"
+    )
+    conn.commit()
+    conn.close()
+
+    database = Database(path)
+    assert database.schema_version == 8
+    columns = {row[1] for row in database.conn.execute("PRAGMA table_info(match_results)")}
+    assert {"kills", "deaths", "assists", "vision", "champion", "team_id", "lp_delta"} <= columns
+    assert database.conn.execute("SELECT target_tier FROM goals").fetchone()[0] == "GOLD"
     database.close()

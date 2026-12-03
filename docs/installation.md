@@ -1,0 +1,93 @@
+# Installation et déploiement
+
+## Prérequis
+
+- Docker et Docker Compose ;
+- un bot Discord, créé sur le [portail développeur](https://discord.com/developers/applications) :
+  - scopes `bot` et `applications.commands` ;
+  - permissions `Send Messages`, `Embed Links`, `Use Application Commands` ;
+  - intent **Message Content** activé (*Bot → Privileged Gateway Intents*), pour les commandes `$`. Sans lui, le bot démarre quand même, mais seules les commandes slash marchent (un message le signale dans les logs) ;
+- une clé API Riot ([portail développeur Riot](https://developer.riotgames.com/)).
+
+## Lancer le bot
+
+```bash
+git clone git@github.com:obitw/botdiff.git
+cd botdiff
+cp .env.example .env   # puis renseigner DISCORD_TOKEN et RIOT_API_KEY
+docker compose up -d
+```
+
+Ensuite, sur le serveur Discord : `/setup_channel` dans le salon des alertes, puis `/add` pour chaque joueur.
+
+## Configuration (`.env`)
+
+| Variable | Défaut | Rôle |
+| --- | --- | --- |
+| `DISCORD_TOKEN` | | Token du bot Discord |
+| `RIOT_API_KEY` | | Clé API Riot |
+| `RIOT_PLATFORM` | `euw1` | Serveur de jeu des joueurs suivis (`euw1`, `eun1`, `na1`, `kr`…) |
+| `RIOT_REGION` | déduite | Région de routage, déduite du serveur (`euw1` → `europe`) |
+| `RIOT_RATE_LIMITS` | `20:1,100:120` | Limites de débit de la clé (`requêtes:secondes`, séparées par des virgules) |
+| `BOTDIFF_DATA_DIR` | `/app/data` | Dossier de la base SQLite |
+| `BOTDIFF_TIMEZONE` | `Europe/Paris` | Fuseau des semaines du classement et de l'heure du récap du lundi |
+
+## Docker
+
+```bash
+docker compose logs -f                     # logs
+docker compose restart                     # redémarrer
+git pull && docker compose up -d --build   # mettre à jour à la main
+```
+
+La base SQLite est dans le volume `botdiff_data`. Le bot tourne sous un utilisateur sans droits root et redémarre tout seul s'il plante (`restart: unless-stopped`).
+
+## Déploiement automatique (GitHub Actions)
+
+Le workflow `.github/workflows/deploy.yml` :
+
+1. sur chaque **pull request** : lance `ruff` et `pytest` ;
+2. sur chaque **push sur `main`** (donc chaque merge) : lance les tests, puis, s'ils passent, se connecte en SSH au VPS pour faire `git pull` et `docker compose up -d --build` ;
+3. après un déploiement réussi : annonce les changements dans le salon **#github** (voir plus bas).
+
+On peut aussi relancer un déploiement à la main : onglet *Actions* → *CI / Déploiement* → *Run workflow*, ou `gh workflow run deploy.yml`. Ça redémarre le bot (utile après avoir changé un réglage sur le portail Discord), sans nouvelle annonce.
+
+### Secrets
+
+À créer dans l'environnement GitHub `production` (*Settings → Environments*), ou avec `gh secret set <NOM> --env production` :
+
+| Secret | Contenu |
+| --- | --- |
+| `VPS_HOST` | IP ou domaine du VPS |
+| `VPS_USER` | utilisateur SSH (membre du groupe `docker`) |
+| `VPS_PORT` | port SSH (facultatif, `22` par défaut) |
+| `VPS_APP_DIR` | chemin du dépôt cloné sur le VPS |
+| `VPS_SSH_KEY` | clé privée dédiée au déploiement |
+| `VPS_KNOWN_HOSTS` | sortie de `ssh-keyscan -p <port> <host>`, lancée depuis ta machine |
+| `DISCORD_NEWS_WEBHOOK` | URL du webhook du salon #github (facultatif) |
+
+### Annonces dans #github
+
+Après chaque déploiement, `.github/scripts/announce.py` poste dans #github la liste des changements déployés :
+
+- le **titre de chaque pull request** mergée, avec son lien ;
+- ou le message du commit, pour un push direct sur `main`.
+
+Le préfixe du titre devient un emoji : `feat:` ✨, `fix:` 🐛, `perf:` ⚡, `refactor:` ♻️, `docs:` 📝, `test:` 🧪, `ci:` ⚙️, `chore:` 🔧. D'où l'intérêt de titres de PR clairs.
+
+Pour créer le webhook : paramètres du salon → *Intégrations* → *Webhooks* → *Nouveau webhook* → *Copier l'URL*, puis `gh secret set DISCORD_NEWS_WEBHOOK --env production`. Sans ce secret, l'étape ne fait rien. Si l'envoi échoue, le déploiement reste réussi.
+
+Pour tester le message sans rien envoyer :
+
+```bash
+ANNOUNCE_DRY_RUN=1 GITHUB_REPOSITORY=obitw/botdiff python3 .github/scripts/announce.py <sha avant> <sha après>
+```
+
+## Branche `main` protégée
+
+Sur `main` :
+
+- on passe **par une pull request** (pas de push direct, sauf pour l'admin du dépôt) ;
+- le check **`tests`** doit passer avant de merger ;
+- **aucune approbation** n'est exigée : chaque collaborateur peut merger sa PR lui-même ;
+- force-push et suppression de `main` interdits.

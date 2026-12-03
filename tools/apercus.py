@@ -1,0 +1,419 @@
+"""Captures des messages du bot pour la doc (docs/images/).
+
+Les messages sont construits par le vrai code de rendu du bot, avec des joueurs et
+des parties fictifs, puis affichés dans une page au style de Discord et capturés
+avec Firefox (headless). Les icônes viennent de Data Dragon (accès réseau requis).
+
+    python -m tools.apercus            # depuis la racine du dépôt : régénère docs/images/*.png
+
+À relancer quand l'affichage d'un message change.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import html
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import discord
+from PIL import Image, ImageChops
+
+from database import PlayerResults, TrackedPlayer
+from embeds import utils as eutils
+from embeds.goals import build_goals_embed
+from embeds.history import build_history_embed
+from embeds.leaderboard import build_leaderboard_embed
+from embeds.match import build_match_embed, build_team_details_embed
+from embeds.profile import build_profile_embed
+from goals import Goal, evaluate
+from i18n import t
+from leaderboard import TIMEZONE, Week
+from models import Match, PlayerRef
+from ranks import Rank, RankChange, lp_line
+
+ROOT = Path(__file__).resolve().parent.parent
+IMAGES = ROOT / "docs" / "images"
+OUT = Path(tempfile.mkdtemp(prefix="botdiff-apercus-"))
+LANG = "fr"
+
+K = PlayerRef("Kaelis", "EUW", "p-kaelis")
+M = PlayerRef("Mira", "EUW", "p-mira")
+T = PlayerRef("Tobi", "EUW", "p-tobi")
+Z = PlayerRef("Zephyr", "EUW", "p-zephyr")
+N = PlayerRef("Nyx", "EUW", "p-nyx")
+
+ITEMS = {
+    "Ahri": [6655, 3020, 3089, 3157, 3135, 0, 3340],
+    "Jinx": [6672, 3006, 3031, 3094, 3036, 0, 3363],
+    "LeeSin": [6692, 3047, 3071, 3053, 0, 0, 3364],
+    "Thresh": [3190, 3117, 3109, 0, 0, 0, 3364],
+    "Darius": [6631, 3047, 3053, 3065, 0, 0, 3340],
+    "Zed": [6692, 3158, 3142, 6694, 0, 0, 3364],
+    "Lux": [6655, 3020, 3089, 0, 0, 0, 3363],
+    "Garen": [3078, 3047, 3053, 0, 0, 0, 3340],
+    "Kaisa": [3124, 3006, 3115, 3089, 0, 0, 3363],
+    "Nautilus": [3190, 3111, 3109, 0, 0, 0, 3364],
+}
+SPELLS = {"Jinx": (7, 4), "Thresh": (14, 4), "Nautilus": (14, 4), "LeeSin": (11, 4), "Zed": (14, 4)}
+
+
+def participant(puuid, name, team, win, champ, k, d, a, dmg, cs, vision):
+    p = {
+        "puuid": puuid,
+        "riotIdGameName": name,
+        "teamId": team,
+        "win": win,
+        "championName": champ,
+        "kills": k,
+        "deaths": d,
+        "assists": a,
+        "totalDamageDealtToChampions": dmg,
+        "totalMinionsKilled": cs,
+        "neutralMinionsKilled": 0,
+        "visionScore": vision,
+        "summoner1Id": SPELLS.get(champ, (4, 12))[0],
+        "summoner2Id": SPELLS.get(champ, (4, 12))[1],
+    }
+    for i, item in enumerate(ITEMS[champ]):
+        if item:
+            p[f"item{i}"] = item
+    return p
+
+
+def match(match_id, parts, duration=1912, queue=420):
+    return Match.from_api(
+        {
+            "metadata": {"matchId": match_id},
+            "info": {
+                "gameDuration": duration,
+                "queueId": queue,
+                "participants": parts,
+                "gameEndTimestamp": int(time.time() * 1000),
+            },
+        }
+    )
+
+
+MAIN = match(
+    "EUW1_7000000001",
+    [
+        participant(K.puuid, "Kaelis", 100, True, "Ahri", 11, 3, 9, 31840, 214, 22),
+        participant(M.puuid, "Mira", 100, True, "Jinx", 9, 4, 12, 28710, 248, 14),
+        participant("a", "Rokk", 100, True, "LeeSin", 6, 5, 14, 17320, 41, 31),
+        participant("b", "Pebble", 100, True, "Thresh", 1, 6, 21, 6240, 28, 78),
+        participant("c", "Vargo", 100, True, "Darius", 5, 4, 3, 19870, 186, 12),
+        participant("d", "Shade", 200, False, "Zed", 8, 7, 4, 24510, 192, 15),
+        participant("e", "Lumen", 200, False, "Lux", 3, 8, 9, 18930, 176, 19),
+        participant("f", "Bastion", 200, False, "Garen", 4, 6, 2, 15210, 171, 9),
+        participant("g", "Viol", 200, False, "Kaisa", 5, 7, 6, 21780, 231, 11),
+        participant("h", "Anchor", 200, False, "Nautilus", 0, 6, 10, 5120, 31, 64),
+    ],
+)
+
+
+def history_matches():
+    rows = [
+        ("Ahri", True, 11, 3, 9, 214, 1912, 420),
+        ("Ahri", True, 7, 2, 11, 198, 1764, 420),
+        ("Lux", False, 2, 6, 8, 165, 2041, 420),
+        ("Ahri", True, 9, 4, 6, 221, 1830, 440),
+        ("Zed", False, 4, 7, 3, 187, 1695, 420),
+    ]
+    out = []
+    for i, (champ, win, k, d, a, cs, dur, queue) in enumerate(rows):
+        out.append(
+            match(
+                f"EUW1_70000000{i}",
+                [participant(K.puuid, "Kaelis", 100, win, champ, k, d, a, 20000, cs, 20)],
+                duration=dur,
+                queue=queue,
+            )
+        )
+    return out
+
+
+# ── Rendu HTML façon Discord ────────────────────────────────
+NAMES = {"12345": "Kaelis", "23456": "Mira", "34567": "Tobi", "42": "Zephyr"}
+
+
+def md(text: str | None) -> str:
+    if not text:
+        return ""
+    out = []
+    for line in text.split("\n"):
+        cls = ""
+        if line.startswith("### "):
+            line, cls = line[4:], "h3"
+        elif line.startswith("-# "):
+            line, cls = line[3:], "sub"
+        s = html.escape(line, quote=False)
+        s = re.sub(r"`([^`]+)`", r"<code>\1</code>", s)
+        s = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", s)
+        s = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r"<a>\1</a>", s)
+        s = re.sub(
+            r"&lt;@!?(\d+)&gt;", lambda m: f'<span class="mention">@{NAMES.get(m[1], "membre")}</span>', s
+        )
+        s = re.sub(r"&lt;#(\d+)&gt;", r'<span class="mention">#alertes</span>', s)
+        out.append(f'<div class="{cls}">{s or "&nbsp;"}</div>' if cls else (s or ""))
+    joined = ""
+    for i, piece in enumerate(out):
+        joined += piece
+        if i < len(out) - 1 and not piece.startswith("<div"):
+            joined += "<br>"
+    return joined
+
+
+def src(url: str | None, files: dict[str, str]) -> str:
+    if not url:
+        return ""
+    if url.startswith("attachment://"):
+        return files[url.removeprefix("attachment://")]
+    return url
+
+
+def embed_html(e: discord.Embed, files: dict[str, str]) -> str:
+    d = e.to_dict()
+    color = f"#{d.get('color', 0x1E1F22):06x}"
+    parts = []
+    if a := d.get("author"):
+        icon = f'<img class="author-icon" src="{src(a.get("icon_url"), files)}">' if a.get("icon_url") else ""
+        parts.append(f'<div class="author">{icon}{html.escape(a["name"])}</div>')
+    if d.get("title"):
+        parts.append(f'<div class="title">{md(d["title"])}</div>')
+    if d.get("description"):
+        parts.append(f'<div class="desc">{md(d["description"])}</div>')
+    if fields := d.get("fields"):
+        cells = []
+        for f in fields:
+            span = "inline" if f.get("inline") else "full"
+            cells.append(
+                f'<div class="field {span}"><div class="fname">{md(f["name"])}</div><div>{md(f["value"])}</div></div>'
+            )
+        parts.append(f'<div class="fields">{"".join(cells)}</div>')
+    if img := d.get("image"):
+        parts.append(f'<img class="image" src="{src(img["url"], files)}">')
+    if footer := d.get("footer"):
+        parts.append(f'<div class="footer">{html.escape(footer["text"])}</div>')
+    thumb = ""
+    if th := d.get("thumbnail"):
+        thumb = f'<img class="thumb" src="{src(th["url"], files)}">'
+    return f'<div class="embed" style="border-left-color:{color}"><div class="ebody">{"".join(parts)}</div>{thumb}</div>'
+
+
+def buttons_html(view: discord.ui.View | None) -> str:
+    if view is None:
+        return ""
+    out = []
+    for child in view.children:
+        item = getattr(child, "item", child)
+        label = html.escape(item.label or "")
+        emoji = f"{item.emoji} " if item.emoji else ""
+        if item.url:
+            out.append(f'<span class="btn link">{emoji}{label} <span class="ext">↗</span></span>')
+        else:
+            out.append(f'<span class="btn">{emoji}{label}</span>')
+    return f'<div class="buttons">{"".join(out)}</div>' if out else ""
+
+
+CSS = """
+body { margin:0; background:#313338; font-family:'Noto Sans','DejaVu Sans',sans-serif; color:#dbdee1; }
+.msg { display:flex; padding:16px 16px 18px 16px; width:640px; }
+.avatar { width:40px; height:40px; border-radius:50%; background:#5865f2; color:#fff; font-weight:700;
+  display:flex; align-items:center; justify-content:center; font-size:15px; margin-right:16px; flex:none; }
+.head { font-size:15px; margin-bottom:2px; }
+.name { color:#f2f3f5; font-weight:600; }
+.app { background:#5865f2; color:#fff; font-size:10px; font-weight:700; padding:1px 4px; border-radius:3px; margin:0 6px; vertical-align:2px; }
+.time { color:#949ba4; font-size:12px; }
+.content { font-size:15px; line-height:1.4; margin-bottom:4px; }
+.embed { display:flex; background:#2b2d31; border-left:4px solid; border-radius:4px; padding:10px 16px 14px 12px;
+  max-width:520px; margin-top:6px; font-size:14px; line-height:1.4; }
+.ebody { flex:1; min-width:0; }
+.thumb { width:80px; height:80px; object-fit:contain; margin-left:16px; border-radius:4px; flex:none; }
+.author { display:flex; align-items:center; font-weight:600; font-size:14px; color:#f2f3f5; margin-bottom:6px; }
+.author-icon { width:24px; height:24px; border-radius:50%; margin-right:8px; }
+.title { font-weight:700; font-size:16px; color:#f2f3f5; margin-bottom:6px; }
+.desc { color:#dbdee1; }
+.h3 { font-size:17px; font-weight:700; color:#f2f3f5; margin:2px 0 4px; }
+.sub { font-size:12px; color:#949ba4; }
+code { white-space:pre; background:#1e1f22; border-radius:3px; padding:0 3px; font-family:'DejaVu Sans Mono',monospace; font-size:12.5px; }
+b { color:#f2f3f5; }
+a { color:#00a8fc; }
+.mention { background:rgba(88,101,242,.3); color:#c9cdfb; border-radius:3px; padding:0 2px; font-weight:500; }
+.fields { display:flex; flex-wrap:wrap; gap:8px 16px; margin-top:8px; }
+.field.inline { flex:1 1 30%; min-width:140px; }
+.field.full { flex:1 1 100%; }
+.fname { font-weight:700; color:#f2f3f5; margin-bottom:2px; }
+.image { display:block; max-width:100%; margin-top:12px; border-radius:4px; }
+.footer { font-size:12px; color:#b5bac1; margin-top:8px; }
+.buttons { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.btn { background:#4e5058; color:#fff; font-size:14px; font-weight:500; padding:5px 14px; border-radius:3px; }
+.ext { font-size:11px; opacity:.8; }
+"""
+
+
+def page(
+    name: str, content: str | None, embeds: list[discord.Embed], files: list[discord.File], view=None
+) -> None:
+    mapping = {}
+    for f in files:
+        path = OUT / f"{name}-{f.filename}"
+        f.fp.seek(0)
+        path.write_bytes(f.fp.read())
+        mapping[f.filename] = path.name
+    body = "".join(embed_html(e, mapping) for e in embeds)
+    text = f'<div class="content">{md(content)}</div>' if content else ""
+    doc = f"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>{CSS}</style></head><body>
+<div class="msg"><div class="avatar">BD</div><div>
+<div class="head"><span class="name">BotDiff</span><span class="app">APP</span><span class="time">Aujourd'hui à 21:47</span></div>
+{text}{body}{buttons_html(view)}</div></div></body></html>"""
+    (OUT / f"{name}.html").write_text(doc)
+
+
+def tracked(ref: PlayerRef, tier=None, div=None, lp=None, discord_id=None) -> TrackedPlayer:
+    return TrackedPlayer(ref.riot_id, ref.tag, ref.puuid, 1, None, 0, tier, div, lp, discord_id)
+
+
+async def main() -> None:
+    # 1. Alerte de fin de partie (premade de deux joueurs suivis).
+    lp = {
+        K.puuid: lp_line(Rank("GOLD", "II", 71), Rank("GOLD", "I", 12)),
+        M.puuid: lp_line(Rank("GOLD", "IV", 40), Rank("GOLD", "IV", 62)),
+    }
+    embeds, files, view = await build_match_embed(
+        MAIN, [K, M], streaks={K.puuid: 4, M.puuid: 2}, lp_lines=lp, lang=LANG
+    )
+    page("alerte", t(LANG, "game_finished", names="**Kaelis#EUW**, **Mira#EUW**"), embeds, files, view)
+
+    # 2. Bouton Détails.
+    details = build_team_details_embed(MAIN, {K.puuid, M.puuid}, LANG)
+    page("details", t(LANG, "calculator", user="<@42>"), [details], [])
+
+    # 3. Profil.
+    entries = [
+        {
+            "queueType": "RANKED_SOLO_5x5",
+            "tier": "GOLD",
+            "rank": "I",
+            "leaguePoints": 12,
+            "wins": 48,
+            "losses": 39,
+        },
+        {
+            "queueType": "RANKED_FLEX_SR",
+            "tier": "SILVER",
+            "rank": "II",
+            "leaguePoints": 55,
+            "wins": 12,
+            "losses": 10,
+        },
+    ]
+    hist = history_matches()
+    extra = [
+        match(f"EUW1_71{i}", [participant(K.puuid, "Kaelis", 100, i % 3 != 0, c, 8, 4, 7, 23000, 190, 18)])
+        for i, c in enumerate(["Ahri", "Ahri", "Lux", "Ahri", "Zed"])
+    ]
+    embed, files, view = await build_profile_embed(
+        K, {"summonerLevel": 287, "profileIconId": 5367}, entries, hist + extra, LANG
+    )
+    page("profile", t(LANG, "stalking", user="<@42>"), [embed], files, view)
+
+    # 4. Historique.
+    embeds, files, view = await build_history_embed(K, hist, LANG)
+    page("history", None, embeds, files, view)
+
+    # 5. Classement de la semaine.
+    results = [
+        PlayerResults("Kaelis", "EUW", K.puuid, 23, 15),
+        PlayerResults("Mira", "EUW", M.puuid, 19, 11),
+        PlayerResults("Tobi", "EUW", T.puuid, 14, 5),
+        PlayerResults("Zephyr", "EUW", Z.puuid, 9, 6),
+        PlayerResults("Nyx", "EUW", N.puuid, 4, 1),
+    ]
+    week = Week.containing(datetime.now(TIMEZONE))
+    page(
+        "leaderboard",
+        None,
+        [build_leaderboard_embed(results, week, t(LANG, "leaderboard_current"), LANG)],
+        [],
+    )
+
+    # 6. Objectifs de rang.
+    now = datetime.now(TIMEZONE)
+    created = int((now - timedelta(days=12)).timestamp())
+    played = int((now - timedelta(hours=5)).timestamp())
+
+    def goal(ref, tier, div, start, last, days):
+        deadline = (now + timedelta(days=days)).date() if days else None
+        return Goal(ref.puuid, 1, tier, div, start, last, deadline, created, played)
+
+    gold_iv = 3 * 400
+    goal_entries = [
+        (
+            tracked(K, "GOLD", "I", 12, 12345),
+            goal(K, "PLATINUM", "IV", gold_iv + 150, gold_iv + 290, 26),
+            Rank("GOLD", "I", 12),
+        ),
+        (
+            tracked(M, "GOLD", "IV", 62, 23456),
+            goal(M, "GOLD", "I", gold_iv + 10, gold_iv + 50, None),
+            Rank("GOLD", "IV", 62),
+        ),
+        (
+            tracked(T, "SILVER", "I", 88, 34567),
+            goal(T, "GOLD", "IV", 2 * 400 + 250, 2 * 400 + 360, 9),
+            Rank("SILVER", "I", 88),
+        ),
+    ]
+    entries = [(p, evaluate(g, r, now)) for p, g, r in goal_entries]
+    page("goals", None, [build_goals_embed(entries, t(LANG, "goals_title"), LANG)], [])
+
+    # 7. Changement de tier, avec bannière.
+    change = RankChange(K, Rank("GOLD", "I", 95), Rank("PLATINUM", "IV", 14))
+    banner = change.banner()
+    embed = discord.Embed(description=change.message(LANG), color=0xFFD700)
+    files = []
+    if banner is not None:
+        embed.set_image(url="attachment://rank_change.png")
+        files = [discord.File(banner, filename="rank_change.png")]
+    page("rang", None, [embed], files)
+
+    # 8. Alerte tilt.
+    page("tilt", t(LANG, "tilt", player="Tobi#EUW", count=4), [], [])
+
+    await eutils.close_session()
+
+
+def capture() -> None:
+    """Capture chaque page avec Firefox, recadrée sur le message."""
+    firefox = shutil.which("firefox")
+    if firefox is None:
+        sys.exit("Firefox est nécessaire pour les captures.")
+    IMAGES.mkdir(parents=True, exist_ok=True)
+    profile = OUT / "firefox-profile"
+    profile.mkdir()
+    for page_path in sorted(OUT.glob("*.html")):
+        raw = OUT / f"{page_path.stem}.raw.png"
+        subprocess.run(
+            [firefox, "--headless", "--no-remote", "--profile", str(profile), "--window-size=700,1400",
+             "--screenshot", str(raw), page_path.as_uri()],
+            check=True, capture_output=True, timeout=120,
+        )  # fmt: skip
+        image = Image.open(raw).convert("RGB")
+        background = Image.new("RGB", image.size, image.getpixel((image.width - 1, image.height - 1)))
+        box = ImageChops.difference(image, background).getbbox()
+        assert box is not None, page_path.name
+        image = image.crop((0, 0, min(image.width, box[2] + 16), min(image.height, box[3] + 16)))
+        image.save(IMAGES / f"{page_path.stem}.png", optimize=True)
+        print(f"docs/images/{page_path.stem}.png")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
+    capture()

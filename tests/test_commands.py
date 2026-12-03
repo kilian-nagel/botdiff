@@ -92,7 +92,8 @@ def test_autocompletion_sur_remove_history_profile(cmds) -> None:
     for command in (cmds.remove, cmds.history, cmds.profile):
         params = {p.name: p for p in command.parameters}
         assert params["riot_id"].autocomplete and params["tag"].autocomplete, command.name
-        assert params["riot_id"].required and not params["tag"].required
+        assert params["riot_id"].required is (command is cmds.remove)  # vide : compte lié
+        assert not params["tag"].required
 
 
 async def test_tag_deduit_du_pseudo_suivi(tracked_bot, cmds, db) -> None:
