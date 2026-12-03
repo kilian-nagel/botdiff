@@ -9,7 +9,7 @@ from discord import app_commands
 from bot import EXTENSIONS
 from i18n import COMMAND_TEXTS_FR, LANGUAGES, MESSAGES, CommandTranslator
 
-from .conftest import GUILD_ID, PB, FakeInteraction, button_labels, embeds_of, invoke
+from .conftest import GUILD_ID, PB, FakeInteraction, button_labels, embeds_of, invoke, variants_of
 
 
 def _fields(text: str) -> set[str]:
@@ -55,10 +55,10 @@ async def test_alertes_en_anglais(tracked_bot, tracking, riot, db, channel) -> N
     await tracking.run_cycle()
 
     alert, tilt = channel.sent
-    assert alert["content"] == "🎮 **Bob#EUW** just finished a game!"
+    assert alert["content"] in variants_of("game_finished", "en", names="**Bob#EUW**")
     assert "Defeat" in embeds_of(alert)[0].description
     assert button_labels(alert["view"])[:2] == ["Profile", "Details"]
-    assert tilt["content"].startswith("🚨 **Tilt alert**: **Bob#EUW** has lost 4 games in a row")
+    assert tilt["content"] in variants_of("tilt", "en", player="Bob#EUW", count=4)
 
 
 async def test_commandes_traduites_en_francais(bot) -> None:

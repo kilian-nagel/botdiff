@@ -13,7 +13,7 @@ Toutes les **2 minutes**, le bot regarde les 5 dernières parties de chaque joue
 
 ## Alerte de fin de partie
 
-Pour chaque partie terminée, une alerte est postée dans le salon d'alerte : « 🎮 **Faker#T1** vient de terminer une partie ! ».
+Pour chaque partie terminée, une alerte est postée dans le salon d'alerte : « 🎮 **Faker#T1** vient de terminer une partie ! », « 🎮 Fin de game pour **Faker#T1** ! »…
 
 Si plusieurs joueurs suivis étaient dans **la même partie**, il n'y a qu'un message, avec une carte par joueur.
 
@@ -52,9 +52,20 @@ Les LP sont comparés en cumulé, donc une montée de division compte bien comme
 
 ## Alerte tilt
 
-À la **4ᵉ défaite d'affilée**, le bot poste une alerte tilt (« quelqu'un lui prend son clavier »). Une seule fois par série : pas de nouvelle alerte à la 5ᵉ, 6ᵉ…
+À la **4ᵉ défaite d'affilée**, le bot poste une alerte tilt (« quelqu'un lui prend son clavier », « pose la souris, va boire un verre d'eau »…). Une seule fois par série : pas de nouvelle alerte à la 5ᵉ, 6ᵉ…
 
 <img src="images/tilt.png" alt="Alerte tilt" width="560"> Les remakes ne comptent ni dans les séries ni dans le tilt.
+
+## Des messages qui changent
+
+Les messages qui reviennent souvent ont plusieurs formulations (5 à 6 chacun, en français et en anglais), pour ne pas lire la même phrase à chaque fois :
+
+- l'annonce de fin de partie (un joueur ou plusieurs dans la même partie) ;
+- les montées et descentes de division et de tier ;
+- l'alerte tilt ;
+- les messages des objectifs de rang.
+
+La formulation dépend de la partie ou du joueur, et le bot ne reprend jamais deux fois de suite la même sur un serveur. Les textes sont dans `MESSAGE_VARIANTS` (`i18n.py`) : pour en ajouter, il suffit de compléter une liste.
 
 ## Classement de la semaine
 

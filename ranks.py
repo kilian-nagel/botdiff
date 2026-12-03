@@ -6,7 +6,7 @@ import io
 from dataclasses import dataclass
 from typing import Any
 
-from i18n import DEFAULT_LANGUAGE, t
+from i18n import DEFAULT_LANGUAGE, variant
 from models import PlayerRef
 
 TIER_ORDER = {
@@ -86,12 +86,22 @@ class RankChange:
     def tier_changed(self) -> bool:
         return self.old.tier.upper() != self.new.tier.upper()
 
-    def message(self, lang: str = DEFAULT_LANGUAGE) -> str:
+    @property
+    def key(self) -> str:
         if self.promoted:
-            key = "tier_up" if self.tier_changed else "rank_up"
-        else:
-            key = "tier_down" if self.tier_changed else "rank_down"
-        return t(lang, key, name=f"**{self.player.display}**", old=self.old.label, new=self.new.label)
+            return "tier_up" if self.tier_changed else "rank_up"
+        return "tier_down" if self.tier_changed else "rank_down"
+
+    def message(self, lang: str = DEFAULT_LANGUAGE, rotation: int = 0) -> str:
+        """Message de montée / descente, formulation n° `rotation`."""
+        return variant(
+            lang,
+            self.key,
+            rotation,
+            name=f"**{self.player.display}**",
+            old=self.old.label,
+            new=self.new.label,
+        )
 
     def banner(self) -> io.BytesIO | None:
         """Bannière image, uniquement pour un changement de tier."""

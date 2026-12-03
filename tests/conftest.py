@@ -204,6 +204,13 @@ class FakeInteraction:
         self.followup = _Followup()
 
 
+def variants_of(key: str, lang: str = "fr", **params: Any) -> set[str]:
+    """Toutes les formulations possibles d'un message à variantes (voir i18n.MESSAGE_VARIANTS)."""
+    from i18n import MESSAGE_VARIANTS
+
+    return {text.format(**params) for text in MESSAGE_VARIANTS[key][lang]}
+
+
 def embeds_of(message: dict[str, Any]) -> list[Any]:
     if message.get("embeds"):
         return list(message["embeds"])

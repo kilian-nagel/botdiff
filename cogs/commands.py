@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
+import zlib
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -29,7 +30,7 @@ from goals import (
     target_label,
     total_lp,
 )
-from i18n import LANGUAGES, format_day, t
+from i18n import LANGUAGES, format_day, t, variant
 from leaderboard import TIMEZONE, Week
 from models import PlayerRef
 from ranks import APEX_TIERS, Rank, find_solo_queue
@@ -270,7 +271,9 @@ class CommandsCog(commands.Cog):
         match = await self.bot.riot.get_match(match_ids[0])
         embeds, files, view = await build_match_embed(match, [player], lang=lang)
         await interaction.followup.send(
-            content=t(lang, "game_finished", names=f"**{player.display}**"),
+            content=variant(
+                lang, "game_finished", zlib.crc32(match.match_id.encode()), names=f"**{player.display}**"
+            ),
             embeds=embeds,
             files=files,
             view=view,

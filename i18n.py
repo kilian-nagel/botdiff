@@ -91,10 +91,6 @@ MESSAGES: dict[str, dict[str, str]] = {
         "fr": "🌐 Le bot parle maintenant français.",
         "en": "🌐 The bot now speaks English.",
     },
-    "game_finished": {
-        "fr": "🎮 {names} vient de terminer une partie !",
-        "en": "🎮 {names} just finished a game!",
-    },
     "no_linked_account": {
         "fr": "Aucun compte n'est lié à toi sur ce serveur : précise un pseudo, ou lie ton compte avec `/link`.",
         "en": "No account is linked to you on this server: give a name, or link your account with `/link`.",
@@ -202,40 +198,6 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "Ranked and normal games, remakes excluded",
     },
     # ── Rangs et tilt ──────────────────────────────────────
-    "tier_up": {
-        "fr": "🏆 {name} vient de **MONTER de division** ! {old} ➔ **{new}** 🎉",
-        "en": "🏆 {name} just **MOVED UP a tier**! {old} ➔ **{new}** 🎉",
-    },
-    "rank_up": {
-        "fr": "📈 {name} a rank up ! ({old} ➔ **{new}**)",
-        "en": "📈 {name} ranked up! ({old} ➔ **{new}**)",
-    },
-    "tier_down": {
-        "fr": (
-            "💀 {name} vient de **DESCENDRE de division**... "
-            "Décidément, LoL c'est pas fait pour tout le monde 🥶 Bienvenue en **{new}** !"
-        ),
-        "en": (
-            "💀 {name} just **DROPPED a tier**... LoL clearly isn't for everyone 🥶 Welcome to **{new}**!"
-        ),
-    },
-    "rank_down": {
-        "fr": (
-            "📉 {name} a rank down !\n"
-            "Décidément, LoL c'est pas fait pour tout le monde 🥶... Bienvenue en **{new}** !"
-        ),
-        "en": "📉 {name} ranked down!\nLoL clearly isn't for everyone 🥶... Welcome to **{new}**!",
-    },
-    "tilt": {
-        "fr": (
-            "🚨 **Alerte tilt** : **{player}** enchaîne {count} défaites d'affilée, "
-            "quelqu'un lui prend son clavier ⌨️🔥"
-        ),
-        "en": (
-            "🚨 **Tilt alert**: **{player}** has lost {count} games in a row, "
-            "someone take their keyboard away ⌨️🔥"
-        ),
-    },
     # ── Objectifs de rang ──────────────────────────────────
     "unranked": {"fr": "Non classé", "en": "Unranked"},
     "goal_win": {"fr": "victoire", "en": "win"},
@@ -487,6 +449,133 @@ MESSAGE_VARIANTS: dict[str, dict[str, tuple[str, ...]]] = {
             "🔥 {who} **{player}** can already smell **{target}**: **{remaining} LP** left!",
         ),
     },
+    # ── Alertes du salon : fin de partie, rang, tilt ──
+    "game_finished": {
+        "fr": (
+            "🎮 {names} vient de terminer une partie !",
+            "🎮 Fin de game pour {names} !",
+            "🎮 {names} sort tout juste de game. Verdict ?",
+            "🎮 Partie terminée pour {names}, voyons les dégâts…",
+            "🎮 {names} a fini sa game, place au bilan !",
+            "🎮 {names} est de retour. Les stats parlent :",
+        ),
+        "en": (
+            "🎮 {names} just finished a game!",
+            "🎮 Game over for {names}!",
+            "🎮 {names} just got out of a game. Verdict?",
+            "🎮 Game finished for {names}, let's see the damage…",
+            "🎮 {names} wrapped up a game, time for the recap!",
+            "🎮 {names} is back. The stats speak:",
+        ),
+    },
+    "game_finished_many": {
+        "fr": (
+            "🎮 {names} viennent de terminer une partie !",
+            "🎮 Fin de game pour {names} !",
+            "🎮 {names} sortent de la même game. Qui a carry, qui a feed ?",
+            "🎮 Partie terminée pour {names}. Qui paie l'addition ?",
+            "🎮 {names} rentrent de game, voyons qui doit des excuses.",
+            "🎮 Même partie pour {names}. Les stats vont trancher :",
+        ),
+        "en": (
+            "🎮 {names} just finished a game!",
+            "🎮 Game over for {names}!",
+            "🎮 {names} are out of the same game. Who carried, who fed?",
+            "🎮 Game finished for {names}. Who's paying the bill?",
+            "🎮 {names} are back, let's see who owes an apology.",
+            "🎮 Same game for {names}. The stats will decide:",
+        ),
+    },
+    "tier_up": {
+        "fr": (
+            "🏆 {name} vient de **MONTER de division** ! {old} ➔ **{new}** 🎉",
+            "🏆 {name} passe en **{new}** ! Adieu {old}, on ne te regrettera pas 👋",
+            "🎉 {old} ➔ **{new}** : {name} change de catégorie !",
+            "🚀 {name} décolle : bienvenue en **{new}** ! ({old}, c'est fini)",
+            "👑 {name} est maintenant **{new}**. {old} ? Connais pas.",
+            "🏆 Promotion validée pour {name} : {old} ➔ **{new}** 🥳",
+        ),
+        "en": (
+            "🏆 {name} just **MOVED UP a tier**! {old} ➔ **{new}** 🎉",
+            "🏆 {name} reaches **{new}**! Bye {old}, we won't miss you 👋",
+            "🎉 {old} ➔ **{new}**: {name} moves up a league!",
+            "🚀 {name} takes off: welcome to **{new}**! ({old} is over)",
+            "👑 {name} is now **{new}**. {old}? Never heard of it.",
+            "🏆 Promotion confirmed for {name}: {old} ➔ **{new}** 🥳",
+        ),
+    },
+    "rank_up": {
+        "fr": (
+            "📈 {name} a rank up ! ({old} ➔ **{new}**)",
+            "📈 {name} grimpe : {old} ➔ **{new}**",
+            "📈 Une division de plus pour {name} : **{new}** !",
+            "📈 {name} monte d'un cran : **{new}** ({old}, oublié)",
+            "📈 {old} ➔ **{new}**, {name} est en forme !",
+            "📈 {name} gravit les échelons : **{new}** !",
+        ),
+        "en": (
+            "📈 {name} ranked up! ({old} ➔ **{new}**)",
+            "📈 {name} climbs: {old} ➔ **{new}**",
+            "📈 One more division for {name}: **{new}**!",
+            "📈 {name} goes up a notch: **{new}** ({old}, forgotten)",
+            "📈 {old} ➔ **{new}**, {name} is on fire!",
+            "📈 {name} climbs the ladder: **{new}**!",
+        ),
+    },
+    "tier_down": {
+        "fr": (
+            "💀 {name} vient de **DESCENDRE de division** ({old} ➔ **{new}**)... Décidément, LoL c'est pas fait pour tout le monde 🥶",
+            "💀 {old} ➔ **{new}**. {name}, on t'avait dit de ne pas lancer cette dernière game.",
+            "🪦 RIP {old}. {name} atterrit en **{new}**.",
+            "📉 {name} redécouvre **{new}**. Les souvenirs remontent ?",
+            "🥶 {name} chute en **{new}**. {old}, c'était bien tant que ça a duré.",
+            "💀 Bienvenue en **{new}**, {name}. Fais comme chez toi, tu risques de rester un moment.",
+        ),
+        "en": (
+            "💀 {name} just **DROPPED a tier** ({old} ➔ **{new}**)... LoL clearly isn't for everyone 🥶",
+            "💀 {old} ➔ **{new}**. {name}, we told you not to queue that last game.",
+            "🪦 RIP {old}. {name} lands in **{new}**.",
+            "📉 {name} rediscovers **{new}**. Bringing back memories?",
+            "🥶 {name} falls to **{new}**. {old} was nice while it lasted.",
+            "💀 Welcome to **{new}**, {name}. Make yourself at home, you might stay a while.",
+        ),
+    },
+    "rank_down": {
+        "fr": (
+            "📉 {name} a rank down ! ({old} ➔ **{new}**) Décidément, LoL c'est pas fait pour tout le monde 🥶",
+            "📉 {name} recule d'un cran : **{new}**.",
+            "📉 {old} ➔ **{new}**. {name}, une petite pause s'impose ?",
+            "📉 Oups, {name} redescend en **{new}**.",
+            "📉 {name} perd une division ({old} ➔ **{new}**). Le ladder est cruel.",
+            "📉 **{new}** pour {name}. On a connu des jours meilleurs.",
+        ),
+        "en": (
+            "📉 {name} ranked down! ({old} ➔ **{new}**) LoL clearly isn't for everyone 🥶",
+            "📉 {name} steps back a notch: **{new}**.",
+            "📉 {old} ➔ **{new}**. {name}, maybe take a short break?",
+            "📉 Oops, {name} drops back to **{new}**.",
+            "📉 {name} loses a division ({old} ➔ **{new}**). The ladder is cruel.",
+            "📉 **{new}** for {name}. We've seen better days.",
+        ),
+    },
+    "tilt": {
+        "fr": (
+            "🚨 **Alerte tilt** : **{player}** enchaîne {count} défaites d'affilée, quelqu'un lui prend son clavier ⌨️🔥",
+            "🚨 **{player}** : {count} défaites d'affilée. Pose la souris, va boire un verre d'eau 💧",
+            "🚨 {count} défaites de suite pour **{player}**. Le ladder n'en peut plus, toi non plus.",
+            "🚨 **Alerte tilt** : **{player}** à {count} défaites d'affilée. Désinstaller reste une option.",
+            "🚨 **{player}** vient d'en perdre {count} de suite. Ce n'est pas toi, c'est tes mates (non).",
+            "🚨 {count} défaites d'affilée : **{player}**, la file classée te dit d'aller dormir 😴",
+        ),
+        "en": (
+            "🚨 **Tilt alert**: **{player}** has lost {count} games in a row, someone take their keyboard away ⌨️🔥",
+            "🚨 **{player}**: {count} losses in a row. Put the mouse down, go drink some water 💧",
+            "🚨 {count} straight losses for **{player}**. The ladder can't take it, and neither can you.",
+            "🚨 **Tilt alert**: **{player}** is on {count} losses in a row. Uninstalling is still an option.",
+            "🚨 **{player}** just lost {count} in a row. It's not you, it's your teammates (it's you).",
+            "🚨 {count} losses in a row: **{player}**, the ranked queue says go to bed 😴",
+        ),
+    },
 }
 
 MONTHS = {
@@ -502,6 +591,11 @@ def t(lang: str, key: str, **kwargs: object) -> str:
     """Message `key` dans la langue `lang` (français si la langue ou la traduction manque)."""
     texts = MESSAGES[key]
     return texts.get(lang, texts[DEFAULT_LANGUAGE]).format(**kwargs)
+
+
+def variant_count(lang: str, key: str) -> int:
+    texts = MESSAGE_VARIANTS[key]
+    return len(texts.get(lang) or texts[DEFAULT_LANGUAGE])
 
 
 def variant(lang: str, key: str, rotation: int, **kwargs: object) -> str:
