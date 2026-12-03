@@ -103,3 +103,19 @@ Les noms des commandes (`/add`, `/history`…) restent les mêmes dans les deux 
 - Un joueur suivi sur plusieurs serveurs Discord n'est interrogé qu'une fois par cycle, et les parties terminées sont gardées en cache.
 - Tous les joueurs suivis doivent être sur le même serveur de jeu (`RIOT_PLATFORM`). Un joueur d'un autre serveur de la même région (EUNE avec EUW, par exemple) aura ses parties détectées, mais pas son rang.
 - Une clé API **de développement** expire toutes les 24 h. Pour un usage permanent, il faut une clé personnelle ou de production.
+
+## Journal des commandes et des événements
+
+En plus des logs classiques, le bot écrit une ligne structurée par commande exécutée et par événement notable,
+sur le logger `botdiff.audit` :
+
+```
+CMD {"cmd":"goal set","src":"slash","status":"ok","ms":412,"guild_id":1,"guild":"Mon serveur","user_id":42,"user":"Alice","options":{"rank":"GOLD"}}
+EVT {"type":"match_alert","match_id":"EUW1_123","guild_id":1,"players":"['Bob#EUW']"}
+```
+
+- `src` : `slash` ou `prefix` (commandes « $ »).
+- `status` : `ok`, `user_error` (erreur expliquée à l'utilisateur, `error` contient la clé du message) ou `error` (bug, le détail est aussi dans les logs `ERROR`).
+- Événements : `match_alert` (alerte de partie envoyée), `weekly_recap` (classement hebdo), `goal_reminder` (point objectifs).
+
+Ces lignes servent à suivre l'activité du bot (historique des commandes, erreurs, temps de réponse) depuis un outil de supervision.

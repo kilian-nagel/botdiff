@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 import re
 import shlex
+import time
 import types
 from typing import TYPE_CHECKING, Any
 
@@ -23,6 +24,8 @@ from i18n import COMMAND_TEXTS_FR, t
 
 if TYPE_CHECKING:
     from bot import BotDiff
+
+from audit import command_name, log_command  # noqa: E402
 
 logger = logging.getLogger("botdiff.prefix")
 
@@ -252,8 +255,10 @@ class PrefixCog(commands.Cog):
             return
 
         cog = command.binding
+        started = time.monotonic()
         try:
             await command.callback(cog, interaction, **kwargs)  # type: ignore[arg-type]
+            log_command(interaction, command_name(command), source="prefix", started=started, options=kwargs)
         except Exception as exc:
             handler = getattr(cog, "cog_app_command_error", None)
             if handler is None:

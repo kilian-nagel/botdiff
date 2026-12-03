@@ -6,8 +6,10 @@ import logging
 from typing import Any
 
 import discord
+from discord import app_commands
 from discord.ext import commands
 
+from audit import command_name, log_command
 from database import Database
 from embeds import utils as embed_utils
 from embeds.views import MatchDetailsButton, ProfileButton
@@ -44,6 +46,11 @@ class BotDiff(commands.Bot):
         await self.tree.set_translator(CommandTranslator())
         await self.tree.sync()
         logger.info("Commandes slash synchronisées.")
+
+    async def on_app_command_completion(
+        self, interaction: discord.Interaction, command: app_commands.Command | app_commands.ContextMenu
+    ) -> None:
+        log_command(interaction, command_name(command), source="slash")
 
     async def on_ready(self) -> None:
         logger.info("Connecté en tant que %s (ID: %s)", self.user, self.user and self.user.id)
