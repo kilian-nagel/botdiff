@@ -1,5 +1,8 @@
 # Installation et déploiement
 
+!!! info "Pas besoin d'héberger le bot pour l'utiliser"
+    Pour simplement utiliser BotDiff, [invitez le bot public](https://discord.com/oauth2/authorize?client_id=1483480810429485146&permissions=2147503104&integration_type=0&scope=bot+applications.commands) sur votre serveur. Cette page explique comment faire tourner **votre propre instance**.
+
 ## Prérequis
 
 - Docker et Docker Compose ;
