@@ -332,11 +332,18 @@ class TrackingCog(commands.Cog):
         lang: str = DEFAULT_LANGUAGE,
     ) -> None:
         lp_deltas = lp_deltas or {}
+        # Pas d'alerte pour un remake : il ne compte nulle part.
+        players = [
+            p
+            for p in players
+            if (part := match.participant(p.puuid)) is not None and not match.is_remake(part)
+        ]
+        if not players:
+            return
         tilted: list[TrackedPlayer] = []
         for player in players:
             participant = match.participant(player.puuid)
-            if participant is None or match.is_remake(participant):
-                continue
+            assert participant is not None
             if counts_for_leaderboard(match):
                 self.bot.db.record_match_result(
                     player.puuid,
