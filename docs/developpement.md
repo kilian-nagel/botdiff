@@ -113,3 +113,16 @@ Les migrations s'appliquent toutes seules au démarrage. **Attention aux conflit
 2. Ouvre une PR. Son **titre** apparaîtra dans l'annonce #github : donne-lui un préfixe (`feat:`, `fix:`, `perf:`…) et une description claire, par exemple `feat: awards de la semaine`.
 3. Quand le check `tests` est vert, merge-la toi-même (aucune approbation n'est requise). Le bot est déployé automatiquement.
 4. Si `main` a bougé entre-temps (conflit), fais `git merge origin/main` dans ta branche et règle les conflits ; pense aux numéros de migration et aux nouveaux textes à mettre dans `i18n.py`.
+
+## Documentation en ligne
+
+Le site https://obitw.github.io/botdiff/ est généré par [MkDocs Material](https://squidfunk.github.io/mkdocs-material/) à partir du dossier `docs/` et de `mkdocs.yml`. Le workflow `.github/workflows/docs.yml` le vérifie sur chaque PR (`mkdocs build --strict`) et le publie sur la branche `gh-pages` à chaque merge sur `main`.
+
+Pour le voir en local :
+
+```bash
+pip install -r requirements-docs.txt
+mkdocs serve   # http://127.0.0.1:8000
+```
+
+Une nouvelle page s'ajoute dans `docs/`, puis dans la section `nav` de `mkdocs.yml`.
