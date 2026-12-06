@@ -76,7 +76,7 @@ async def test_carte_de_partie(tracked_bot, tracking, riot, channel) -> None:
     assert embed.thumbnail.url.endswith("/99.1.1/img/champion/Ahri.png")
 
 
-async def test_remake_ne_compte_pas_dans_le_streak(tracked_bot, tracking, riot, channel) -> None:
+async def test_remake_ignore(tracked_bot, tracking, riot, channel) -> None:
     await tracking.run_cycle()
     riot.match_ids[PB] = ["EUW1_301", "EUW1_300", "EUW1_250", "EUW1_100"]
     riot.ranks[PB] = ("BRONZE", "I")
@@ -85,7 +85,6 @@ async def test_remake_ne_compte_pas_dans_le_streak(tracked_bot, tracking, riot, 
 
     alerts = [m for m in channel.sent if m.get("view") is not None]
     assert [embeds_of(m)[0].description.split("\n")[0] for m in alerts] == [
-        "### 🏳️ Lux — Remake",
         "### 💀 Lux — Défaite",
         "### 💀 Lux — Défaite",
     ]

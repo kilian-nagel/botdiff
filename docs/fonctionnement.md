@@ -19,7 +19,7 @@ Si plusieurs joueurs suivis étaient dans **la même partie**, il n'y a qu'un me
 
 Chaque carte contient :
 
-- le champion et le résultat (🏆 Victoire, 💀 Défaite, 🏳️ Remake), avec la couleur assortie ;
+- le champion et le résultat (🏆 Victoire, 💀 Défaite), avec la couleur assortie ;
 - en **classée Solo/Duo** : les LP gagnés ou perdus et le rang actuel (📈 **+21 LP** • Gold II (54 LP)) ;
 - une série en cours à partir de 3 parties (🔥 Win streak : 4, 🥶 Lose streak : 3) ;
 - le KDA, les CS (et CS/min), les dégâts et le score de vision ;
@@ -54,7 +54,7 @@ Les LP sont comparés en cumulé, donc une montée de division compte bien comme
 
 À la **4ᵉ défaite d'affilée**, le bot poste une alerte tilt (« quelqu'un lui prend son clavier », « pose la souris, va boire un verre d'eau »…). Une seule fois par série : pas de nouvelle alerte à la 5ᵉ, 6ᵉ…
 
-<img src="images/tilt.png" alt="Alerte tilt" width="560"> Les remakes ne comptent ni dans les séries ni dans le tilt.
+<img src="images/tilt.png" alt="Alerte tilt" width="560"> Les remakes (moins de 4 minutes) sont ignorés : pas d'alerte, et ils ne comptent ni dans les séries ni dans le tilt.
 
 ## Récap de session
 
