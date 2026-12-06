@@ -1,0 +1,57 @@
+site_name: BotDiff
+site_description: Bot Discord qui suit vos parties de League of Legends
+site_url: https://obitw.github.io/botdiff/
+repo_url: https://github.com/obitw/botdiff
+repo_name: obitw/botdiff
+edit_uri: edit/main/docs/
+
+theme:
+  name: material
+  language: fr
+  icon:
+    logo: material/sword-cross
+  palette:
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: amber
+      toggle:
+        icon: material/weather-sunny
+        name: Passer en mode clair
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: amber
+      toggle:
+        icon: material/weather-night
+        name: Passer en mode sombre
+  features:
+    - navigation.instant
+    - navigation.tracking
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+
+nav:
+  - Accueil: index.md
+  - Commandes: commandes.md
+  - Fonctionnement: fonctionnement.md
+  - Héberger le bot: installation.md
+
+not_in_nav: |
+  developpement.md
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg

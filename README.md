@@ -59,6 +59,8 @@ Puis, sur Discord : `/setup_channel` dans le salon des alertes, et `/add Faker T
 
 ## Documentation
 
+📖 **Documentation en ligne : https://obitw.github.io/botdiff/**
+
 - [Commandes](docs/commandes.md) : chaque commande en détail, et comment écrire les arguments avec `$`
 - [Fonctionnement](docs/fonctionnement.md) : alertes, rangs, tilt, récap de session, classement, objectifs de rang, comptes liés, langue
 - [Installation et déploiement](docs/installation.md) : configuration, Docker, CI/CD, secrets, annonces #github

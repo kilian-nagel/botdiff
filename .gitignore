@@ -5,3 +5,4 @@ botdiff.db
 .pytest_cache/
 .ruff_cache/
 .venv/
+site/
