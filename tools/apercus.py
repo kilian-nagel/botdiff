@@ -42,6 +42,7 @@ from sessions import Session, SessionGame
 
 ROOT = Path(__file__).resolve().parent.parent
 IMAGES = ROOT / "docs" / "images"
+AVATAR = IMAGES / "avatar.png"
 OUT = Path(tempfile.mkdtemp(prefix="botdiff-apercus-"))
 LANG = "fr"
 
@@ -235,8 +236,7 @@ def buttons_html(view: discord.ui.View | None) -> str:
 CSS = """
 body { margin:0; background:#313338; font-family:'Noto Sans','DejaVu Sans',sans-serif; color:#dbdee1; }
 .msg { display:flex; padding:16px 16px 18px 16px; width:640px; }
-.avatar { width:40px; height:40px; border-radius:50%; background:#5865f2; color:#fff; font-weight:700;
-  display:flex; align-items:center; justify-content:center; font-size:15px; margin-right:16px; flex:none; }
+.avatar { width:40px; height:40px; border-radius:50%; margin-right:16px; flex:none; }
 .head { font-size:15px; margin-bottom:2px; }
 .name { color:#f2f3f5; font-weight:600; }
 .app { background:#5865f2; color:#fff; font-size:10px; font-weight:700; padding:1px 4px; border-radius:3px; margin:0 6px; vertical-align:2px; }
@@ -280,7 +280,7 @@ def page(
     body = "".join(embed_html(e, mapping) for e in embeds)
     text = f'<div class="content">{md(content)}</div>' if content else ""
     doc = f"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>{CSS}</style></head><body>
-<div class="msg"><div class="avatar">BD</div><div>
+<div class="msg"><img class="avatar" src="{AVATAR.as_uri()}"><div>
 <div class="head"><span class="name">BotDiff</span><span class="app">APP</span><span class="time">Aujourd'hui à 21:47</span></div>
 {text}{body}{buttons_html(view)}</div></div></body></html>"""
     (OUT / f"{name}.html").write_text(doc)

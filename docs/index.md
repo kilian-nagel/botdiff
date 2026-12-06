@@ -3,9 +3,16 @@ hide:
   - navigation
 ---
 
-# BotDiff
+<p align="center"><img src="images/avatar.png" alt="" width="128"></p>
 
-**Le bot Discord qui suit les parties League of Legends de vos amis.**
+# BotDiff { style="text-align:center" }
+
+<p align="center"><strong>Le bot Discord qui suit les parties League of Legends de vos amis.</strong></p>
+
+<p align="center" markdown>
+[:fontawesome-brands-discord: Ajouter BotDiff à mon serveur](https://discord.com/oauth2/authorize?client_id=1483480810429485146&permissions=2147503104&integration_type=0&scope=bot+applications.commands){ .md-button .md-button--primary }
+[Voir les commandes](commandes.md){ .md-button }
+</p>
 
 À la fin de chaque partie, BotDiff poste une alerte dans un salon de votre serveur : champion, KDA, CS, dégâts, objets et LP gagnés ou perdus. Il annonce les montées et descentes de rang, les séries de victoires ou de défaites, repère les tilts, raconte la session de chacun quand il arrête de jouer, tient un classement de la semaine et suit les objectifs de rang.
 
@@ -57,12 +64,11 @@ hide:
 
 </div>
 
-## Démarrer en 2 commandes
+## Démarrer en 3 étapes
 
-Une fois le bot sur votre serveur :
-
-1. Dans le salon où vous voulez les alertes, tapez **`/setup_channel`** (il faut la permission « Gérer le serveur »).
-2. Ajoutez chaque joueur à suivre avec **`/add`**, par exemple `/add riot_id:Faker tag:T1`.
+1. [**Invitez BotDiff**](https://discord.com/oauth2/authorize?client_id=1483480810429485146&permissions=2147503104&integration_type=0&scope=bot+applications.commands) sur votre serveur (il faut la permission « Gérer le serveur »).
+2. Dans le salon où vous voulez les alertes, tapez **`/setup_channel`**.
+3. Ajoutez chaque joueur à suivre avec **`/add`**, par exemple `/add riot_id:Faker tag:T1`.
 
 C'est tout : la prochaine partie terminée d'un joueur suivi apparaîtra dans le salon.
 
@@ -70,8 +76,12 @@ C'est tout : la prochaine partie terminée d'un joueur suivi apparaîtra dans le
     Toutes les commandes marchent en slash (`/history`) ou avec le préfixe `$`, comme Mudae (`$history Faker#T1`).
     Le bot parle français ou anglais : `/language`.
 
+<p align="center" markdown>
+[:fontawesome-brands-discord: Ajouter BotDiff à mon serveur](https://discord.com/oauth2/authorize?client_id=1483480810429485146&permissions=2147503104&integration_type=0&scope=bot+applications.commands){ .md-button .md-button--primary }
+</p>
+
 ## Pour aller plus loin
 
 - [**Commandes**](commandes.md) : chaque commande en détail, et comment écrire les arguments avec `$`.
 - [**Fonctionnement**](fonctionnement.md) : alertes, rangs, tilt, récap de session, classement, objectifs.
-- [**Héberger le bot**](installation.md) : installer votre propre BotDiff avec Docker.
+- [**Héberger le bot**](installation.md) : faire tourner votre propre instance de BotDiff avec Docker, si vous préférez ne pas utiliser le bot public.

@@ -1,6 +1,10 @@
+<p align="center"><img src="docs/images/avatar.png" alt="BotDiff" width="120"></p>
+
 # BotDiff
 
 Bot Discord qui suit des comptes League of Legends. À la fin de chaque partie, il poste une alerte dans un salon : champion, KDA, CS, dégâts, objets et LP gagnés ou perdus. Il annonce aussi les changements de rang, les séries de victoires ou de défaites et les tilts, raconte la session de chacun quand il arrête de jouer, tient un classement de la semaine des joueurs suivis et suit les objectifs de rang de chacun.
+
+**[➕ Ajouter BotDiff à ton serveur Discord](https://discord.com/oauth2/authorize?client_id=1483480810429485146&permissions=2147503104&integration_type=0&scope=bot+applications.commands)** · [📖 Documentation](https://obitw.github.io/botdiff/)
 
 Les commandes marchent en slash (`/history`) ou avec le préfixe `$`, comme Mudae (`$history Faker#T1`). Le bot parle français ou anglais (`/language`).
 
@@ -30,6 +34,10 @@ Les commandes marchent en slash (`/history`) ou avec le préfixe `$`, comme Muda
 <sub>Rendus générés par le code du bot avec des joueurs fictifs (<code>python -m tools.apercus</code>).</sub>
 
 ## Démarrage rapide
+
+Le plus simple : [inviter le bot](https://discord.com/oauth2/authorize?client_id=1483480810429485146&permissions=2147503104&integration_type=0&scope=bot+applications.commands), puis `/setup_channel` dans le salon des alertes et `/add Faker T1` pour chaque joueur à suivre.
+
+Pour héberger ta propre instance :
 
 ```bash
 cp .env.example .env   # renseigner DISCORD_TOKEN et RIOT_API_KEY
