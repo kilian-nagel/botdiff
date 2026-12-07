@@ -19,7 +19,7 @@ from discord.ext import commands, tasks
 from database import GameStats, TrackedPlayer
 from embeds.goals import build_goals_embed
 from embeds.leaderboard import build_week_embeds
-from embeds.match import build_match_embed
+from embeds.match import build_match_embed, intro_key
 from embeds.session import build_session_embed
 from goals import Goal, GoalStatus, State, evaluate, player_rank, target_label, total_lp
 from i18n import DEFAULT_LANGUAGE, t, variant
@@ -375,7 +375,7 @@ class TrackingCog(commands.Cog):
             match, refs, streaks={p.puuid: p.streak for p in players}, lp_lines=lp_lines, lang=lang
         )
         names = ", ".join(f"**{r.display}**" for r in refs)
-        key = "game_finished" if len(refs) == 1 else "game_finished_many"
+        key = intro_key(match, [p.puuid for p in players])
         intro = self.bot.variants.pick(players[0].guild_id, lang, key, names=names)
         try:
             await channel.send(

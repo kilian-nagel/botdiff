@@ -16,7 +16,7 @@ from discord.ext import commands
 from database import TrackedPlayer
 from embeds.goals import build_goals_embed
 from embeds.leaderboard import build_week_embeds
-from embeds.match import build_match_embed
+from embeds.match import build_match_embed, intro_key
 from embeds.session import build_session_embed
 from embeds.utils import COLOR_INFO
 from goals import (
@@ -298,7 +298,7 @@ class CommandsCog(commands.Cog):
         embeds, files, view = await build_match_embed(match, [player], lang=lang)
         await interaction.followup.send(
             content=self.bot.variants.pick(
-                interaction.guild_id, lang, "game_finished", names=f"**{player.display}**"
+                interaction.guild_id, lang, intro_key(match, [player.puuid]), names=f"**{player.display}**"
             ),
             embeds=embeds,
             files=files,

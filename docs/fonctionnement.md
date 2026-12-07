@@ -13,7 +13,7 @@ Toutes les **2 minutes**, le bot regarde les 5 dernières parties de chaque joue
 
 ## Alerte de fin de partie
 
-Pour chaque partie terminée, une alerte est postée dans le salon d'alerte : « 🎮 **Faker#T1** vient de terminer une partie ! », « 🎮 Fin de game pour **Faker#T1** ! »…
+Pour chaque partie terminée, une alerte est postée dans le salon d'alerte. La phrase au-dessus des cartes dépend du résultat : « 🏆 GG **Faker#T1**, une de plus dans la poche ! » après une victoire, « 💀 **Faker#T1** a perdu. C'est la faute de la jungle, évidemment. » après une défaite. Si des joueurs suivis étaient dans des équipes opposées, la phrase reste neutre. Les remakes ne donnent pas d'alerte.
 
 Si plusieurs joueurs suivis étaient dans **la même partie**, il n'y a qu'un message, avec une carte par joueur.
 

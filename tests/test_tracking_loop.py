@@ -38,7 +38,7 @@ async def test_premade_un_seul_message_et_changements_de_rang(tracked_bot, track
     await tracking.run_cycle()
 
     alert, tier_up, division_up = channel.sent
-    assert alert["content"] in variants_of("game_finished_many", names="**Alice#EUW**, **Bob#EUW**")
+    assert alert["content"] in variants_of("game_won_many", names="**Alice#EUW**, **Bob#EUW**")
     assert len(embeds_of(alert)) == 2
     assert files_of(alert) == ["match_0.png", "match_1.png"]
     assert button_labels(alert["view"]) == ["Profil", "Profil", "Détails", "DPM.LOL", "DPM.LOL"]
@@ -272,4 +272,4 @@ async def test_deux_alertes_de_suite_ont_des_phrases_differentes(
 
     first, second = (m["content"] for m in channel.sent if m.get("view") is not None)
     assert first != second
-    assert {first, second} <= variants_of("game_finished", names="**Bob#EUW**")
+    assert {first, second} <= variants_of("game_lost", names="**Bob#EUW**")
