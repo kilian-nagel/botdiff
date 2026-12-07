@@ -13,6 +13,19 @@ from .cards import build_game_card
 from .utils import COLOR_NEUTRAL, TEAM_CONFIG
 
 
+def intro_key(match: Match, puuids: list[str]) -> str:
+    """Clé de la phrase au-dessus de l'alerte, d'après le résultat des joueurs suivis.
+
+    Victoire ou défaite si tous ont le même résultat ; phrase neutre sinon (joueurs dans
+    des équipes opposées, ou remake affiché par /test_alert).
+    """
+    parts = [part for puuid in puuids if (part := match.participant(puuid)) is not None]
+    suffix = "_many" if len(parts) > 1 else ""
+    if not parts or any(match.is_remake(p) for p in parts) or len({p.win for p in parts}) > 1:
+        return f"game_finished{suffix}"
+    return f"{'game_won' if parts[0].win else 'game_lost'}{suffix}"
+
+
 async def build_match_embed(
     match: Match,
     players: list[PlayerRef],

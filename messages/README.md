@@ -25,8 +25,10 @@ Le bot se moque gentiment, pour faire rire le salon : les autres lisent l'alerte
 
 | Fichier | Quand | Paramètres |
 | --- | --- | --- |
-| `game_finished` | Première ligne de l'alerte de fin de partie (un joueur) | `{names}` : pseudo déjà en gras |
-| `game_finished_many` | Pareil, plusieurs joueurs suivis dans la même partie | `{names}` : pseudos en gras, séparés par des virgules |
+| `game_won` / `game_lost` | Première ligne de l'alerte de fin de partie : victoire / défaite (un joueur) | `{names}` : pseudo déjà en gras |
+| `game_won_many` / `game_lost_many` | Pareil, plusieurs joueurs suivis dans la même équipe | `{names}` : pseudos en gras, séparés par des virgules |
+| `game_finished_many` | Plusieurs joueurs suivis dans des équipes opposées : phrase neutre | `{names}` |
+| `game_finished` | Phrase neutre pour un joueur : `/test_alert` sur un remake | `{names}` |
 | `rank_up` / `rank_down` | Montée / descente de division dans le même tier (Gold II → Gold I) | `{name}` (en gras), `{old}`, `{new}` (« Gold I ») |
 | `tier_up` / `tier_down` | Changement de tier (Gold I → Platinum IV) | `{name}` (en gras), `{old}`, `{new}` |
 | `tilt` | 4ᵉ défaite d'affilée | `{player}`, `{count}` (nombre de défaites) |

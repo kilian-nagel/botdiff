@@ -99,7 +99,7 @@ Les messages qui reviennent souvent (alertes, objectifs, récaps de session) ont
 text = self.bot.variants.pick(guild_id, lang, "tilt", player=..., count=4)
 ```
 
-Pour une nouvelle situation, crée les deux fichiers (`fr` et `en`). Le format, le ton et la liste des situations sont dans [messages/README.md](../messages/README.md), et `tests/test_messages.py` vérifie les fichiers (au moins 100 formulations, pas de doublon, paramètres connus).
+Pour une nouvelle situation, crée les deux fichiers (`fr` et `en`). Le format, le ton et la liste des situations sont dans [messages/README.md](https://github.com/obitw/botdiff/blob/main/messages/README.md), et `tests/test_messages.py` vérifie les fichiers (au moins 100 formulations, pas de doublon, paramètres connus).
 
 ## Base de données et migrations
 

@@ -6,10 +6,11 @@ import pytest
 from PIL import Image
 
 import embeds.images as images
+from embeds.match import intro_key
 from models import Match, PlayerRef, match_sort_key
 from ranks import Rank, detect_rank_change, find_solo_queue, rank_value
 
-from .conftest import MATCHES, PA, variants_of
+from .conftest import MATCHES, PA, PB, variants_of
 
 ALICE = PlayerRef("Alice", "EUW", PA)
 
@@ -23,6 +24,19 @@ def test_match_from_api() -> None:
     assert (p.champion, p.cs, p.items, p.spells) == ("Ahri", 160, (3089, 3020, 3340), (4, 14))
     assert p.kda == 6.0
     assert match.participant("absent") is None
+
+
+def test_phrase_selon_le_resultat() -> None:
+    def key(match_id: str, *puuids: str) -> str:
+        return intro_key(Match.from_api(MATCHES[match_id]), list(puuids))
+
+    assert key("EUW1_100", PA) == "game_won"
+    assert key("EUW1_100", PB) == "game_lost"
+    assert key("EUW1_200", PA, PB) == "game_won_many"
+    assert key("EUW1_300", PB, "absent") == "game_lost"
+    # Équipes opposées : une gagne, l'autre perd → phrase neutre.
+    assert key("EUW1_100", PA, PB) == "game_finished_many"
+    assert key("EUW1_250", PB) == "game_finished"  # remake
 
 
 def test_remake() -> None:

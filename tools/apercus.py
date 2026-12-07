@@ -301,7 +301,7 @@ async def main() -> None:
     )
     page(
         "alerte",
-        variant(LANG, "game_finished_many", 0, names="**Kaelis#EUW**, **Mira#EUW**"),
+        variant(LANG, "game_won_many", 0, names="**Kaelis#EUW**, **Mira#EUW**"),
         embeds,
         files,
         view,

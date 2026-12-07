@@ -13,7 +13,7 @@ Toutes les **2 minutes**, le bot regarde les 5 dernières parties de chaque joue
 
 ## Alerte de fin de partie
 
-Pour chaque partie terminée, une alerte est postée dans le salon d'alerte : « 🎮 **Faker#T1** vient de terminer une partie ! », « 🎮 Fin de game pour **Faker#T1** ! »…
+Pour chaque partie terminée, une alerte est postée dans le salon d'alerte. La phrase au-dessus des cartes dépend du résultat : « 🏆 GG **Faker#T1**, une de plus dans la poche ! » après une victoire, « 💀 **Faker#T1** a perdu. C'est la faute de la jungle, évidemment. » après une défaite. Si des joueurs suivis étaient dans des équipes opposées, la phrase reste neutre. Les remakes ne donnent pas d'alerte.
 
 Si plusieurs joueurs suivis étaient dans **la même partie**, il n'y a qu'un message, avec une carte par joueur.
 
@@ -84,7 +84,7 @@ Les messages qui reviennent souvent ont une centaine de formulations chacun, en 
 - les messages des objectifs de rang ;
 - les verdicts du récap de session.
 
-La formulation est **tirée au hasard** à chaque message, en excluant les plus récentes sur le serveur (la moitié de la liste) : deux messages de suite ne sont jamais identiques, même pour deux joueurs différents. Par exemple, deux personnes qui fixent leur objectif l'une après l'autre ont deux commentaires différents, et dans le point quotidien, deux joueurs dans la même situation n'ont pas la même phrase. Les textes sont dans `messages/<langue>/<situation>.txt`, une formulation par ligne : pour en ajouter, il suffit d'ajouter une ligne (règles et liste des situations dans [messages/README.md](../messages/README.md)). Le tirage est fait par `VariantPicker` (`i18n.py`).
+La formulation est **tirée au hasard** à chaque message, en excluant les plus récentes sur le serveur (la moitié de la liste) : deux messages de suite ne sont jamais identiques, même pour deux joueurs différents. Par exemple, deux personnes qui fixent leur objectif l'une après l'autre ont deux commentaires différents, et dans le point quotidien, deux joueurs dans la même situation n'ont pas la même phrase. Les textes sont dans `messages/<langue>/<situation>.txt`, une formulation par ligne : pour en ajouter, il suffit d'ajouter une ligne (règles et liste des situations dans [messages/README.md](https://github.com/obitw/botdiff/blob/main/messages/README.md)). Le tirage est fait par `VariantPicker` (`i18n.py`).
 
 ## Classement de la semaine
 
