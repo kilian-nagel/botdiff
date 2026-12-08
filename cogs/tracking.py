@@ -40,6 +40,10 @@ logger = logging.getLogger("botdiff.tracking")
 CHECK_INTERVAL_MINUTES = 2
 RECENT_MATCH_COUNT = 5
 RESTART_DELAY_SECONDS = 30
+# En partie depuis plus longtemps que ça : pas de nouvelle partie terminée possible, on ne demande
+# pas l'historique. Avant, on le demande encore : Riot met quelques minutes à publier la partie
+# précédente (joueur qui relance tout de suite).
+MID_GAME_SKIP_SECONDS = 10 * 60
 RANK_BANNER_COLOR = 0xFFD700
 # Nombre de défaites d'affilée qui déclenche l'alerte tilt.
 TILT_STREAK = 4
@@ -56,8 +60,9 @@ class CycleCache:
     serveurs, n'est demandé qu'une seule fois. Les erreurs sont aussi mémorisées.
     """
 
-    def __init__(self, bot: BotDiff) -> None:
+    def __init__(self, bot: BotDiff, now: float | None = None) -> None:
         self.bot = bot
+        self.now = time.time() if now is None else now
         self._results: dict[tuple[str, str], asyncio.Future[Any]] = {}
 
     async def _get(self, key: tuple[str, str], fetch: Callable[[], Awaitable[Any]]) -> Any:
@@ -66,8 +71,24 @@ class CycleCache:
         return await asyncio.shield(self._results[key])
 
     async def match_ids(self, puuid: str) -> list[str]:
-        return await self._get(
-            ("ids", puuid), lambda: self.bot.riot.recent_match_ids(puuid, RECENT_MATCH_COUNT)
+        """Derniers matchs du joueur ; liste vide (sans requête) s'il est en pleine partie."""
+
+        async def fetch() -> list[str]:
+            if await self._mid_game(puuid):
+                return []
+            return await self.bot.riot.recent_match_ids(puuid, RECENT_MATCH_COUNT)
+
+        return await self._get(("ids", puuid), fetch)
+
+    async def _mid_game(self, puuid: str) -> bool:
+        try:
+            game = await self.active_game(puuid)
+        except RiotAPIError:
+            return False  # on ne sait pas : on demande l'historique
+        return (
+            game is not None
+            and game.started_at is not None
+            and self.now - game.started_at >= MID_GAME_SKIP_SECONDS
         )
 
     async def match(self, match_id: str) -> Match:
@@ -211,7 +232,7 @@ class TrackingCog(commands.Cog):
         for player in players:
             by_guild[player.guild_id].append(player)
 
-        cache = CycleCache(self.bot)
+        cache = CycleCache(self.bot, now)
         channels = {gid: self._alert_channel(gid) for gid in by_guild}
         active = {p.puuid for p in players if channels[p.guild_id] is not None}
         await cache.prefetch(active)
@@ -252,15 +273,17 @@ class TrackingCog(commands.Cog):
             except Exception:
                 logger.exception("Erreur inattendue pour %s", player.ref.display)
 
-        # 2. Détail des matchs, dans l'ordre chronologique.
+        # 2. Détail des matchs, demandés en même temps, rangés dans l'ordre chronologique.
+        match_ids = sorted(new_matches, key=match_sort_key)
+        results = await asyncio.gather(*(cache.match(mid) for mid in match_ids), return_exceptions=True)
         matches: list[Match] = []
-        for match_id in sorted(new_matches, key=match_sort_key):
-            try:
-                matches.append(await cache.match(match_id))
-            except RiotAPIError as exc:
-                logger.error("Impossible de récupérer le match %s : %s", match_id, exc)
-            except Exception:
-                logger.exception("Erreur inattendue pour le match %s", match_id)
+        for match_id, result in zip(match_ids, results, strict=True):
+            if isinstance(result, RiotAPIError):
+                logger.error("Impossible de récupérer le match %s : %s", match_id, result)
+            elif isinstance(result, BaseException):
+                logger.error("Erreur inattendue pour le match %s", match_id, exc_info=result)
+            else:
+                matches.append(result)
 
         # Les LP de Riot sont ceux d'après la dernière classée : on ne les affiche que sur celle-là.
         last_ranked: dict[str, str] = {}
@@ -269,6 +292,9 @@ class TrackingCog(commands.Cog):
                 participant = match.participant(player.puuid)
                 if match.is_ranked_solo and participant and not match.is_remake(participant):
                     last_ranked[player.puuid] = match.match_id
+
+        # Rangs nécessaires aux LP, demandés en même temps (gardés par le cache du cycle, erreurs comprises).
+        await asyncio.gather(*(cache.solo_rank(puuid) for puuid in last_ranked), return_exceptions=True)
 
         # 3. Une alerte par match.
         played_ranked: dict[str, TrackedPlayer] = {}

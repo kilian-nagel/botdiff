@@ -140,7 +140,9 @@ Les noms des commandes (`/add`, `/history`…) restent les mêmes dans les deux 
 
 - Les requêtes respectent les limites de débit de la clé (`RIOT_RATE_LIMITS`). Si Riot renvoie quand même une erreur 429, le bot attend le délai demandé (`Retry-After`).
 - Un joueur suivi sur plusieurs serveurs Discord n'est interrogé qu'une fois par cycle, et les parties terminées sont gardées en cache.
-- Chaque cycle fait **2 requêtes par joueur suivi** (dernières parties et partie en cours), plus le détail des parties terminées et les rangs. Avec une clé de développement (100 requêtes par 2 minutes), au-delà d'une quarantaine de joueurs, le limiteur étale les requêtes et les alertes arrivent un peu plus tard.
+- Chaque cycle fait **2 requêtes par joueur suivi** (partie en cours, dernières parties), plus le détail des parties terminées et les rangs. Un joueur en partie depuis plus de 10 minutes ne peut pas avoir fini de nouvelle partie : ses dernières parties ne sont pas redemandées (1 requête au lieu de 2). Les 10 premières minutes, elles le sont encore, car Riot met quelques minutes à publier la partie précédente.
+- Avec une clé de développement (100 requêtes par 2 minutes), au-delà d'une quarantaine de joueurs qui ne jouent pas, le limiteur étale les requêtes et les alertes arrivent un peu plus tard.
+- Les détails des parties terminées sont demandés en même temps, pas l'un après l'autre.
 - Tous les joueurs suivis doivent être sur le même serveur de jeu (`RIOT_PLATFORM`). Un joueur d'un autre serveur de la même région (EUNE avec EUW, par exemple) aura ses parties détectées, mais pas son rang ni l'alerte en game.
 - Une clé API **de développement** expire toutes les 24 h. Pour un usage permanent, il faut une clé personnelle ou de production.
 
