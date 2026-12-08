@@ -1,0 +1,88 @@
+"""Requêtes Riot de la boucle de suivi : historique sauté en pleine partie, détails demandés en même temps."""
+
+from __future__ import annotations
+
+import asyncio
+
+import pytest
+
+from cogs.tracking import MID_GAME_SKIP_SECONDS
+from riot_api import RiotAPIError
+
+from .conftest import PA, PB, make_live_game
+
+START_S = 1_700_000_000  # début des parties de make_live_game (gameStartTime en ms)
+
+
+def in_game(riot, puuid: str, start_ms: int = START_S * 1000) -> None:
+    riot.live_games[puuid] = {**make_live_game(1, [(puuid, 103, 100)]), "gameStartTime": start_ms}
+
+
+async def ids_requested(tracking, riot, now: float) -> int:
+    riot.calls.clear()
+    await tracking.run_cycle(now=now)
+    return riot.calls["match_ids"]
+
+
+async def test_historique_saute_en_pleine_partie(tracked_bot, tracking, riot) -> None:
+    in_game(riot, PA)
+    # Bob ne joue pas : son historique est toujours demandé.
+    assert await ids_requested(tracking, riot, START_S + MID_GAME_SKIP_SECONDS) == 1
+
+
+@pytest.mark.parametrize(
+    ("start_ms", "elapsed"),
+    [
+        (START_S * 1000, MID_GAME_SKIP_SECONDS - 60),  # partie récente : la précédente peut encore arriver
+        (0, 3600),  # écran de chargement : pas d'heure de début
+    ],
+)
+async def test_historique_demande_en_debut_de_partie(tracked_bot, tracking, riot, start_ms, elapsed) -> None:
+    in_game(riot, PA, start_ms)
+    assert await ids_requested(tracking, riot, START_S + elapsed) == 2
+
+
+async def test_historique_demande_si_spectator_en_erreur(tracked_bot, tracking, riot) -> None:
+    riot.fail_live[PA] = RiotAPIError(503, "down")
+    assert await ids_requested(tracking, riot, START_S + 3600) == 2
+
+
+async def test_fin_de_partie_detectee_des_qu_elle_est_finie(tracked_bot, tracking, riot, channel) -> None:
+    await tracking.run_cycle(now=START_S)  # premier passage : état initial
+    in_game(riot, PA)
+    riot.match_ids[PA] = ["EUW1_200", "EUW1_100"]  # ne devrait pas être lu en pleine partie
+    await tracking.run_cycle(now=START_S + MID_GAME_SKIP_SECONDS)
+    assert not any(m.get("view") for m in channel.sent)  # pas d'alerte de fin : historique pas lu
+
+    del riot.live_games[PA]
+    await tracking.run_cycle(now=START_S + 1800)
+    assert any(m.get("view") for m in channel.sent)  # alerte de fin de partie
+
+
+async def test_details_des_parties_demandes_en_meme_temps(tracked_bot, tracking, riot, channel) -> None:
+    await tracking.run_cycle()
+    riot.match_ids = {PA: ["EUW1_400", "EUW1_100"], PB: ["EUW1_301", "EUW1_300", "EUW1_100"]}
+    in_flight, peak = 0, 0
+    fetch = riot.get_match_detail
+
+    async def slow_detail(match_id: str):
+        nonlocal in_flight, peak
+        in_flight += 1
+        peak = max(peak, in_flight)
+        await asyncio.sleep(0.01)
+        in_flight -= 1
+        return await fetch(match_id)
+
+    riot.get_match_detail = slow_detail
+    await tracking.run_cycle()
+
+    assert peak == 3
+    # Alertes toujours dans l'ordre chronologique des parties.
+    alerts = [m for m in channel.sent if m.get("view")]
+    assert [_match_id(m["view"]) for m in alerts] == ["EUW1_300", "EUW1_301", "EUW1_400"]
+
+
+def _match_id(view) -> str:
+    """Partie d'une alerte, d'après son bouton « Détails » (custom_id details:<match_id>)."""
+    ids = [getattr(child, "item", child).custom_id or "" for child in view.children]
+    return next(cid for cid in ids if cid.startswith("details:")).removeprefix("details:")
