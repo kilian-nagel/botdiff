@@ -142,7 +142,7 @@ class FakeRiot(RiotAPI):
         self.match_id_filters.append((queue, match_type))
         if puuid in self.fail_match_ids:
             raise self.fail_match_ids[puuid]
-        return list(self.match_ids.get(puuid, []))[:count]
+        return list(self.match_ids.get(puuid, []))[start : start + count]
 
     async def get_match_detail(self, match_id: str):
         self.calls["match_detail"] += 1

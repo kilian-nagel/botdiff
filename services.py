@@ -13,7 +13,7 @@ from embeds.profile import build_profile_embed
 from embeds.utils import Champion
 from i18n import DEFAULT_LANGUAGE, t
 from lolalytics import Lolalytics, LolalyticsError
-from models import NORMAL_SR_QUEUES, QUEUE_RANKED_SOLO, PlayerRef
+from models import NORMAL_SR_QUEUES, QUEUE_RANKED_SOLO, Match, PlayerRef
 from ranks import find_solo_queue
 from riot_api import RiotAPI, RiotAPIError
 
@@ -26,6 +26,9 @@ HISTORY_MATCH_COUNT = 5
 CHAMPION_MATCH_COUNT = 20  # parties parcourues par /champion (de la file choisie)
 CHAMPION_QUEUE_RANKED = "ranked"  # classées Solo/Duo (par défaut)
 CHAMPION_QUEUE_NORMAL = "normal"  # normales de la Faille de l'invocateur
+# Riot range l'ARAM dans type=normal : on pagine pour trouver 20 normales de la Faille,
+# sans dépasser ce nombre de pages (chaque page coûte jusqu'à 20 requêtes de match).
+CHAMPION_NORMAL_MAX_PAGES = 3
 
 Message = tuple[list[discord.Embed], list[discord.File], discord.ui.View]
 
@@ -89,6 +92,40 @@ async def load_history(riot: RiotAPI, player: PlayerRef, lang: str = DEFAULT_LAN
     return await build_history_embed(player, matches, lang)
 
 
+async def _fetch_matches(riot: RiotAPI, match_ids: list[str]) -> list[Match]:
+    """Détails des matchs, dans l'ordre ; ceux qu'on n'arrive pas à récupérer sont ignorés."""
+    results = await asyncio.gather(*(riot.get_match(mid) for mid in match_ids), return_exceptions=True)
+    matches = []
+    for mid, match in zip(match_ids, results, strict=True):
+        if isinstance(match, BaseException):
+            logger.warning("Impossible de récupérer le match %s : %s", mid, match)
+            continue
+        matches.append(match)
+    return matches
+
+
+async def _recent_matches(riot: RiotAPI, puuid: str, queue: int) -> list[Match]:
+    ids = await riot.get_match_ids(puuid, count=CHAMPION_MATCH_COUNT, queue=queue)
+    return await _fetch_matches(riot, ids)
+
+
+async def _recent_normal_sr_matches(riot: RiotAPI, puuid: str) -> list[Match]:
+    """Les CHAMPION_MATCH_COUNT dernières normales de la Faille (sans l'ARAM ni les modes spéciaux).
+
+    Le filtre Riot type=normal inclut l'ARAM : on remonte page par page jusqu'à en avoir assez,
+    dans la limite de CHAMPION_NORMAL_MAX_PAGES pages.
+    """
+    found: list[Match] = []
+    for page in range(CHAMPION_NORMAL_MAX_PAGES):
+        ids = await riot.get_match_ids(
+            puuid, count=CHAMPION_MATCH_COUNT, start=page * CHAMPION_MATCH_COUNT, match_type="normal"
+        )
+        found += [m for m in await _fetch_matches(riot, ids) if m.queue_id in NORMAL_SR_QUEUES]
+        if len(found) >= CHAMPION_MATCH_COUNT or len(ids) < CHAMPION_MATCH_COUNT:
+            break
+    return found[:CHAMPION_MATCH_COUNT]
+
+
 async def load_champion_comparison(
     riot: RiotAPI,
     lolalytics: Lolalytics,
@@ -103,20 +140,14 @@ async def load_champion_comparison(
     `queue` : « ranked » (classées Solo/Duo) ou « normal » (normales de la Faille).
     """
     if queue == CHAMPION_QUEUE_NORMAL:
-        ids = riot.get_match_ids(player.puuid, count=CHAMPION_MATCH_COUNT, match_type="normal")
+        scan = _recent_normal_sr_matches(riot, player.puuid)
     else:
-        ids = riot.get_match_ids(player.puuid, count=CHAMPION_MATCH_COUNT, queue=QUEUE_RANKED_SOLO)
-    entries, match_ids = await asyncio.gather(
-        riot.league_entries(platform, player.puuid, COMMAND_CACHE_S), ids
+        scan = _recent_matches(riot, player.puuid, queue=QUEUE_RANKED_SOLO)
+    entries, matches = await asyncio.gather(
+        riot.league_entries(platform, player.puuid, COMMAND_CACHE_S), scan
     )
-    results = await asyncio.gather(*(riot.get_match(mid) for mid in match_ids), return_exceptions=True)
     parts = []
-    for mid, match in zip(match_ids, results, strict=True):
-        if isinstance(match, BaseException):
-            logger.warning("Impossible de récupérer le match %s : %s", mid, match)
-            continue
-        if queue == CHAMPION_QUEUE_NORMAL and match.queue_id not in NORMAL_SR_QUEUES:
-            continue  # ARAM & co : pas comparable aux moyennes de la Faille
+    for match in matches:
         part = match.participant(player.puuid)
         if part and part.champion.lower() == champion.key.lower() and not match.is_remake(part):
             parts.append(part)
@@ -144,7 +175,7 @@ async def load_champion_comparison(
         reference,
         tier=tier,
         position=position,
-        scanned=len(match_ids),
+        scanned=len(matches),
         queue=queue,
         lang=lang,
     )
