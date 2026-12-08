@@ -6,23 +6,27 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Le bot Discord qui suit les parties League of Legends de vos amis : alertes de fin de partie, rangs, tilts, récaps de session, classement de la semaine et objectifs de rang.">
+        <meta name="description" content="Le bot Discord qui suit les parties League of Legends de vos amis : alertes de partie, rangs, tilts, récaps de session, classement de la semaine et objectifs de rang.">
       
       
       
-        <link rel="canonical" href="https://obitw.github.io/botdiff/commandes/">
+        <link rel="canonical" href="https://obitw.github.io/botdiff/fr/commands/">
       
       
-        <link rel="prev" href="..">
+        <link rel="prev" href="../">
       
       
-        <link rel="next" href="../fonctionnement/">
+        <link rel="next" href="../how-it-works/">
       
       
         
+          <link rel="alternate" href="../../commands/" hreflang="en">
+        
+          <link rel="alternate" href="./" hreflang="fr">
+        
       
       
-      <link rel="icon" href="../images/avatar.png">
+      <link rel="icon" href="../../images/avatar.png">
       <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
@@ -31,10 +35,10 @@
       
     
     
-      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -53,7 +57,7 @@
       
     
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -64,12 +68,13 @@
   
   
   
+  
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="BotDiff">
   <meta property="og:locale" content="fr_FR">
   <meta property="og:title" content="Commandes · BotDiff">
-  <meta property="og:description" content="Le bot Discord qui suit les parties League of Legends de vos amis : alertes de fin de partie, rangs, tilts, récaps de session, classement de la semaine et objectifs de rang.">
-  <meta property="og:url" content="https://obitw.github.io/botdiff/commandes/">
+  <meta property="og:description" content="Le bot Discord qui suit les parties League of Legends de vos amis : alertes de partie, rangs, tilts, récaps de session, classement de la semaine et objectifs de rang.">
+  <meta property="og:url" content="https://obitw.github.io/botdiff/fr/commands/">
   <meta property="og:image" content="https://obitw.github.io/botdiff/images/social.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
@@ -77,7 +82,7 @@
   <meta property="og:image:alt" content="BotDiff, le bot Discord qui suit les parties League of Legends">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Commandes · BotDiff">
-  <meta name="twitter:description" content="Le bot Discord qui suit les parties League of Legends de vos amis : alertes de fin de partie, rangs, tilts, récaps de session, classement de la semaine et objectifs de rang.">
+  <meta name="twitter:description" content="Le bot Discord qui suit les parties League of Legends de vos amis : alertes de partie, rangs, tilts, récaps de session, classement de la semaine et objectifs de rang.">
   <meta name="twitter:image" content="https://obitw.github.io/botdiff/images/social.png">
   
   <meta name="theme-color" content="#f5b82e">
@@ -117,9 +122,9 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="En-tête">
-    <a href=".." title="BotDiff" class="md-header__button md-logo" aria-label="BotDiff" data-md-component="logo">
+    <a href="../" title="BotDiff" class="md-header__button md-logo" aria-label="BotDiff" data-md-component="logo">
       
-  <img src="../images/avatar.png" alt="logo">
+  <img src="../../images/avatar.png" alt="logo">
 
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -149,9 +154,9 @@
     
     
     
-    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="amber"  aria-label="Passer en mode clair"  type="radio" name="__palette" id="__palette_0">
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="amber"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
     
-      <label class="md-header__button md-icon" title="Passer en mode clair" for="__palette_1" hidden>
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
       </label>
     
@@ -159,9 +164,9 @@
     
     
     
-    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="amber"  aria-label="Passer en mode sombre"  type="radio" name="__palette" id="__palette_1">
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="amber"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
     
-      <label class="md-header__button md-icon" title="Passer en mode sombre" for="__palette_0" hidden>
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_0" hidden>
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
       </label>
     
@@ -172,6 +177,32 @@
     
       <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
     
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Sélectionner la langue">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="../../commands/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
     
     
       
@@ -254,9 +285,9 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href=".." title="BotDiff" class="md-nav__button md-logo" aria-label="BotDiff" data-md-component="logo">
+    <a href="../" title="BotDiff" class="md-nav__button md-logo" aria-label="BotDiff" data-md-component="logo">
       
-  <img src="../images/avatar.png" alt="logo">
+  <img src="../../images/avatar.png" alt="logo">
 
     </a>
     BotDiff
@@ -283,7 +314,7 @@
   
   
     <li class="md-nav__item">
-      <a href=".." class="md-nav__link">
+      <a href="../" class="md-nav__link">
         
   
   
@@ -650,7 +681,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../fonctionnement/" class="md-nav__link">
+      <a href="../how-it-works/" class="md-nav__link">
         
   
   
@@ -1160,6 +1191,7 @@ $remove Faker#T1
 $list
 </code></pre></div>
 <p>Affiche les joueurs suivis sur le serveur, avec le membre Discord lié à chacun.</p>
+<p><img alt="/list" src="../images/list.png" width="340" /></p>
 <h3 id="link-lier-un-compte-a-un-membre-discord"><code>/link</code> — lier un compte à un membre Discord<a class="headerlink" href="#link-lier-un-compte-a-un-membre-discord" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code>/link riot_id:Faker [tag:T1] [member:@Quelqu'un]
 $link Faker                 → lie Faker à toi
@@ -1185,7 +1217,7 @@ $history Faker        → un joueur suivi
 $history Faker#T1     → n'importe quel joueur
 </code></pre></div>
 <p>Une ligne par partie : résultat, champion, KDA, CS, file et durée. Bouton vers DPM.LOL.</p>
-<p><img src="images/history.png" alt="/history" width="420"></p>
+<p><img alt="/history" src="../images/history.png" width="420" /></p>
 <p>Sans pseudo, la commande prend <strong>ton compte lié</strong> (s'il y en a plusieurs, il faut préciser lequel). Elle marche aussi pour des joueurs non suivis, à condition de donner le tag.</p>
 <h3 id="profile-profil-complet"><code>/profile</code> — profil complet<a class="headerlink" href="#profile-profil-complet" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code>/profile [riot_id:Faker] [tag:T1]
@@ -1193,7 +1225,7 @@ $profile
 $profile Faker#T1
 </code></pre></div>
 <p>Niveau, rang Solo/Duo et Flex (LP, victoires, défaites, winrate), moyennes sur les 10 dernières parties (KDA, CS/min, dégâts) et 3 champions les plus joués. Mêmes règles que <code>/history</code> pour le pseudo.</p>
-<p><img src="images/profile.png" alt="/profile" width="520"></p>
+<p><img alt="/profile" src="../images/profile.png" width="520" /></p>
 <h3 id="champion-tes-stats-sur-un-champion-face-a-la-moyenne-de-ton-rang"><code>/champion</code> — tes stats sur un champion face à la moyenne de ton rang<a class="headerlink" href="#champion-tes-stats-sur-un-champion-face-a-la-moyenne-de-ton-rang" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code>/champion champion:Ahri [riot_id:Faker] [tag:T1]
 $champion Ahri
@@ -1210,6 +1242,7 @@ $champion "Lee Sin" "Hide on bush#KR1"
 <li>Le nom du champion se tape comme on veut : <code>wukong</code>, <code>leesin</code>, <code>Lee Sin</code>, ou juste le début s'il n'y a pas d'ambiguïté (<code>lee</code>). Avec <code>$</code>, un pseudo qui contient des espaces se met entre guillemets.</li>
 </ul>
 <p>Si lolalytics est injoignable ou change sa page, la commande le dit au lieu d'afficher des chiffres faux.</p>
+<p><img alt="/champion" src="../images/champion.png" width="520" /></p>
 <h3 id="leaderboard-classement-de-la-semaine"><code>/leaderboard</code> — classement de la semaine<a class="headerlink" href="#leaderboard-classement-de-la-semaine" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code>/leaderboard [week:This week|Last week]
 $leaderboard                    → semaine en cours
@@ -1217,8 +1250,8 @@ $leaderboard last week          → semaine dernière
 $leaderboard semaine dernière   → pareil
 $leaderboard 1                  → pareil
 </code></pre></div>
-<p>Deux classements : le plus de parties jouées, et le plus de victoires (à égalité, le meilleur winrate). Détails dans <a href="../fonctionnement/#classement-de-la-semaine">fonctionnement.md</a>.</p>
-<p><img src="images/leaderboard.png" alt="/leaderboard" width="520"></p>
+<p>Deux classements : le plus de parties jouées, et le plus de victoires (à égalité, le meilleur winrate). Détails dans <a href="../how-it-works/#classement-de-la-semaine">Fonctionnement</a>.</p>
+<p><img alt="/leaderboard" src="../images/leaderboard.png" width="520" /></p>
 <h2 id="objectifs-de-rang">Objectifs de rang<a class="headerlink" href="#objectifs-de-rang" title="Permanent link">&para;</a></h2>
 <p>Une seule commande, <code>/goal</code>, pour ne pas encombrer la liste des commandes de Discord. Son premier paramètre, <strong>action</strong>, est proposé par Discord :</p>
 <table>
@@ -1257,7 +1290,7 @@ $leaderboard 1                  → pareil
 </tr>
 </tbody>
 </table>
-<p>Il faut d'abord avoir <strong>lié son compte</strong> avec <code>/link</code>. Le fonctionnement (point quotidien, alertes) est détaillé dans <a href="../fonctionnement/#objectifs-de-rang">fonctionnement.md</a>.</p>
+<p>Il faut d'abord avoir <strong>lié son compte</strong> avec <code>/link</code>. Le fonctionnement (point quotidien, alertes) est détaillé dans <a href="../how-it-works/#objectifs-de-rang">Fonctionnement</a>.</p>
 <h3 id="fixer-mon-objectif">Fixer mon objectif<a class="headerlink" href="#fixer-mon-objectif" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code>/goal action:Fixer mon objectif rank:Gold [division:II] [deadline:31/12/2026] [riot_id:Faker] [tag:T1]
 $goal set gold                   → Gold IV
@@ -1289,7 +1322,7 @@ $goal remove
 $goal all
 </code></pre></div>
 <p>Les objectifs en cours sur le serveur, avec la progression de chacun.</p>
-<p><img src="images/goals.png" alt="/goals" width="460"></p>
+<p><img alt="/goals" src="../images/goals.png" width="460" /></p>
 <h2 id="administration-gestionnaires">Administration (gestionnaires)<a class="headerlink" href="#administration-gestionnaires" title="Permanent link">&para;</a></h2>
 <h3 id="setup_channel-salon-des-alertes"><code>/setup_channel</code> — salon des alertes<a class="headerlink" href="#setup_channel-salon-des-alertes" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code>/setup_channel
@@ -1346,7 +1379,7 @@ $test_alert Faker#T1 session
       <nav class="md-footer__inner md-grid" aria-label="Pied de page" >
         
           
-          <a href=".." class="md-footer__link md-footer__link--prev" aria-label="Précédent: Accueil">
+          <a href="../" class="md-footer__link md-footer__link--prev" aria-label="Précédent: Accueil">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -1363,7 +1396,7 @@ $test_alert Faker#T1 session
         
         
           
-          <a href="../fonctionnement/" class="md-footer__link md-footer__link--next" aria-label="Suivant: Fonctionnement">
+          <a href="../how-it-works/" class="md-footer__link md-footer__link--next" aria-label="Suivant: Fonctionnement">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Suivant
@@ -1406,10 +1439,10 @@ $test_alert Faker#T1 session
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.instant", "navigation.tracking", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copi\u00e9 dans le presse-papier", "clipboard.copy": "Copier dans le presse-papier", "search.result.more.one": "1 de plus sur cette page", "search.result.more.other": "# de plus sur cette page", "search.result.none": "Aucun document trouv\u00e9", "search.result.one": "1 document trouv\u00e9", "search.result.other": "# documents trouv\u00e9s", "search.result.placeholder": "Taper pour d\u00e9marrer la recherche", "search.result.term.missing": "Non trouv\u00e9", "select.version": "S\u00e9lectionner la version"}, "version": null}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tracking", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copi\u00e9 dans le presse-papier", "clipboard.copy": "Copier dans le presse-papier", "search.result.more.one": "1 de plus sur cette page", "search.result.more.other": "# de plus sur cette page", "search.result.none": "Aucun document trouv\u00e9", "search.result.one": "1 document trouv\u00e9", "search.result.other": "# documents trouv\u00e9s", "search.result.placeholder": "Taper pour d\u00e9marrer la recherche", "search.result.term.missing": "Non trouv\u00e9", "select.version": "S\u00e9lectionner la version"}, "version": null}</script>
     
     
-      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>
