@@ -18,7 +18,7 @@ from urllib.parse import quote
 import aiohttp
 
 import audit
-from models import Match
+from models import LiveGame, Match
 
 logger = logging.getLogger("botdiff.riot_api")
 
@@ -30,6 +30,7 @@ SUMMONER_V4_URL = "https://{platform}.api.riotgames.com/lol/summoner/v4/summoner
 LEAGUE_V4_PUUID_URL = "https://{platform}.api.riotgames.com/lol/league/v4/entries/by-puuid/{puuid}"
 MATCH_V5_IDS_URL = "https://{region}.api.riotgames.com/lol/match/v5/matches/by-puuid/{puuid}/ids"
 MATCH_V5_DETAIL_URL = "https://{region}.api.riotgames.com/lol/match/v5/matches/{match_id}"
+SPECTATOR_V5_URL = "https://{platform}.api.riotgames.com/lol/spectator/v5/active-games/by-summoner/{puuid}"
 
 # Limites d'une clé de développement : 20 requêtes / 1 s et 100 requêtes / 2 min.
 DEFAULT_RATE_LIMITS: list[tuple[int, float]] = [(20, 1.0), (100, 120.0)]
@@ -61,6 +62,7 @@ _ENDPOINTS = (
     ("/riot/account/v1/accounts/by-puuid/", "account-v1 by-puuid"),
     ("/lol/summoner/v4/", "summoner-v4"),
     ("/lol/league/v4/", "league-v4"),
+    ("/lol/spectator/v5/", "spectator-v5"),
 )
 
 
@@ -391,3 +393,14 @@ class RiotAPI:
     async def get_league_entries_by_puuid(self, platform: str, puuid: str) -> list[dict[str, Any]]:
         url = LEAGUE_V4_PUUID_URL.format(platform=platform, puuid=puuid)
         return await self._request(url)
+
+    # ── Spectator-V5 ────────────────────────────────────────
+    async def get_active_game(self, platform: str, puuid: str) -> LiveGame | None:
+        """Partie en cours du joueur, ou None s'il ne joue pas (Riot répond 404)."""
+        url = SPECTATOR_V5_URL.format(platform=platform, puuid=puuid)
+        try:
+            return LiveGame.from_api(await self._request(url))
+        except RiotAPIError as exc:
+            if exc.status == 404:
+                return None
+            raise

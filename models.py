@@ -94,6 +94,60 @@ class Match:
         return self.queue_id == QUEUE_RANKED_SOLO
 
 
+# Parties en cours sans alerte : personnalisées, outil d'entraînement, tutoriels.
+LIVE_IGNORED_GAME_TYPES = frozenset({"CUSTOM_GAME", "TUTORIAL_GAME"})
+LIVE_IGNORED_GAME_MODES = frozenset({"PRACTICETOOL", "TUTORIAL"})
+
+
+@dataclass(frozen=True)
+class LiveParticipant:
+    puuid: str
+    champion_id: int
+    team_id: int
+
+
+@dataclass(frozen=True)
+class LiveGame:
+    """Partie en cours, d'après Spectator-V5."""
+
+    game_id: int
+    queue_id: int
+    game_type: str
+    game_mode: str
+    participants: tuple[LiveParticipant, ...]
+    started_at: int | None = None  # horodatage Unix (secondes) ; None pendant l'écran de chargement
+
+    @classmethod
+    def from_api(cls, data: dict[str, Any]) -> LiveGame:
+        start = data.get("gameStartTime") or 0
+        return cls(
+            game_id=data.get("gameId", 0),
+            queue_id=data.get("gameQueueConfigId", 0),
+            game_type=data.get("gameType", ""),
+            game_mode=data.get("gameMode", ""),
+            participants=tuple(
+                LiveParticipant(
+                    puuid=p.get("puuid") or "",
+                    champion_id=p.get("championId", 0),
+                    team_id=p.get("teamId", 0),
+                )
+                for p in data.get("participants", [])
+            ),
+            started_at=start // 1000 if start > 0 else None,
+        )
+
+    def participant(self, puuid: str) -> LiveParticipant | None:
+        return next((p for p in self.participants if p.puuid == puuid), None)
+
+    @property
+    def worth_an_alert(self) -> bool:
+        return (
+            self.queue_id != 0
+            and self.game_type not in LIVE_IGNORED_GAME_TYPES
+            and self.game_mode not in LIVE_IGNORED_GAME_MODES
+        )
+
+
 def _end_timestamp(info: dict[str, Any]) -> int | None:
     """Fin de partie en secondes Unix, à partir des horodatages Riot (millisecondes)."""
     if end := info.get("gameEndTimestamp"):

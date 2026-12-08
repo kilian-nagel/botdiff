@@ -2,7 +2,7 @@
 
 # BotDiff
 
-Bot Discord qui suit des comptes League of Legends. À la fin de chaque partie, il poste une alerte dans un salon : champion, KDA, CS, dégâts, objets et LP gagnés ou perdus. Il annonce aussi les changements de rang, les séries de victoires ou de défaites et les tilts, raconte la session de chacun quand il arrête de jouer, tient un classement de la semaine des joueurs suivis et suit les objectifs de rang de chacun.
+Bot Discord qui suit des comptes League of Legends. Il prévient quand un joueur lance une partie, et à la fin de chaque partie, il poste une alerte dans un salon : champion, KDA, CS, dégâts, objets et LP gagnés ou perdus. Il annonce aussi les changements de rang, les séries de victoires ou de défaites et les tilts, raconte la session de chacun quand il arrête de jouer, tient un classement de la semaine des joueurs suivis et suit les objectifs de rang de chacun.
 
 **[➕ Ajouter BotDiff à ton serveur Discord](https://discord.com/oauth2/authorize?client_id=1483480810429485146&permissions=2147503104&integration_type=0&scope=bot+applications.commands)** · [📖 Documentation](https://obitw.github.io/botdiff/)
 

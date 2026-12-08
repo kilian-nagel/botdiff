@@ -14,7 +14,7 @@ hide:
 [Voir les commandes](commandes.md){ .md-button }
 </p>
 
-À la fin de chaque partie, BotDiff poste une alerte dans un salon de votre serveur : champion, KDA, CS, dégâts, objets et LP gagnés ou perdus. Il annonce les montées et descentes de rang, les séries de victoires ou de défaites, repère les tilts, raconte la session de chacun quand il arrête de jouer, tient un classement de la semaine et suit les objectifs de rang.
+BotDiff prévient quand un joueur lance une partie, puis, à la fin de chaque partie, poste une alerte dans un salon de votre serveur : champion, KDA, CS, dégâts, objets et LP gagnés ou perdus. Il annonce les montées et descentes de rang, les séries de victoires ou de défaites, repère les tilts, raconte la session de chacun quand il arrête de jouer, tient un classement de la semaine et suit les objectifs de rang.
 
 <p align="center"><img src="images/alerte.png" alt="Alerte de fin de partie" width="560"></p>
 

@@ -27,6 +27,7 @@ from bot import BotDiff  # noqa: E402
 from cogs.commands import CommandsCog  # noqa: E402
 from cogs.tracking import TrackingCog  # noqa: E402
 from database import Database  # noqa: E402
+from models import LiveGame  # noqa: E402
 from riot_api import RiotAPI, RiotAPIError  # noqa: E402
 
 PA, PB = "puuid-A", "puuid-B"
@@ -97,6 +98,22 @@ MATCHES: dict[str, dict[str, Any]] = {
 }
 
 
+def make_live_game(
+    game_id: int, players: list[tuple[str, int, int]], queue: int = 420, game_type: str = "MATCHED_GAME"
+) -> dict[str, Any]:
+    """Partie en cours au format Spectator-V5 ; players : (puuid, championId, teamId)."""
+    return {
+        "gameId": game_id,
+        "gameQueueConfigId": queue,
+        "gameType": game_type,
+        "gameMode": "CLASSIC",
+        "gameStartTime": 1_700_000_000_000,
+        "participants": [
+            {"puuid": puuid, "championId": champ, "teamId": team} for puuid, champ, team in players
+        ],
+    }
+
+
 # ── Faux client Riot ────────────────────────────────────────
 class FakeRiot(RiotAPI):
     """Remplace les appels HTTP ; get_match / get_recent_matches restent ceux du vrai client."""
@@ -109,6 +126,8 @@ class FakeRiot(RiotAPI):
         self.fail_match_ids: dict[str, Exception] = {}
         self.accounts = {PA: ("Alice", "EUW"), PB: ("Bob", "EUW")}
         self.calls: Counter[str] = Counter()
+        self.live_games: dict[str, dict[str, Any]] = {}  # puuid → partie en cours (Spectator-V5)
+        self.fail_live: dict[str, Exception] = {}
 
     async def get_match_ids(self, puuid: str, count: int = 5, start: int = 0, queue: int | None = None):
         self.calls["match_ids"] += 1
@@ -150,6 +169,13 @@ class FakeRiot(RiotAPI):
 
     async def get_summoner_by_puuid(self, platform: str, puuid: str):
         return {"summonerLevel": 321, "profileIconId": 1}
+
+    async def get_active_game(self, platform: str, puuid: str) -> LiveGame | None:
+        self.calls["live"] += 1
+        if puuid in self.fail_live:
+            raise self.fail_live[puuid]
+        raw = self.live_games.get(puuid)
+        return LiveGame.from_api(copy.deepcopy(raw)) if raw else None
 
 
 # ── Faux objets Discord ─────────────────────────────────────
@@ -247,8 +273,12 @@ def no_network(monkeypatch: pytest.MonkeyPatch) -> None:
     async def fake_version() -> str:
         return "99.1.1"
 
+    async def fake_champions() -> dict[int, embeds.utils.Champion]:
+        return {103: embeds.utils.Champion("Ahri", "Ahri"), 62: embeds.utils.Champion("MonkeyKing", "Wukong")}
+
     monkeypatch.setattr(embeds.images, "download_image", fake_download)
     monkeypatch.setattr(embeds.utils, "get_ddragon_version", fake_version)
+    monkeypatch.setattr(embeds.utils, "get_champions", fake_champions)
 
 
 @pytest.fixture
