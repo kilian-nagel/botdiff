@@ -39,6 +39,8 @@ class Participant:
     items: tuple[int, ...]
     spells: tuple[int, int]
     early_surrender: bool
+    gold: int = 0
+    position: str = ""  # TOP, JUNGLE, MIDDLE, BOTTOM, UTILITY ; vide hors Faille
 
     @property
     def kda(self) -> float:
@@ -61,6 +63,8 @@ class Participant:
             items=tuple(p[f"item{i}"] for i in range(7) if p.get(f"item{i}")),
             spells=(p.get("summoner1Id", 0), p.get("summoner2Id", 0)),
             early_surrender=bool(p.get("gameEndedInEarlySurrender", False)),
+            gold=p.get("goldEarned", 0),
+            position=p.get("teamPosition") or "",
         )
 
 

@@ -13,6 +13,7 @@ async def test_chargement_des_extensions(bot) -> None:
         names = sorted(c.name for c in bot.tree.get_commands())
         assert names == [
             "add",
+            "champion",
             "goal",
             "history",
             "language",

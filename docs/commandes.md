@@ -18,6 +18,7 @@ Les deux font exactement la même chose, avec les mêmes réponses. **Toutes** l
 | `/unlink` | `$unlink Faker` | Retirer cette liaison | le membre lié, ou un gestionnaire |
 | `/history` | `$history` | 5 dernières parties | tout le monde |
 | `/profile` | `$profile` | Rangs, moyennes, champions favoris | tout le monde |
+| `/champion` | `$champion Ahri` | Tes stats sur un champion face à la moyenne de ton rang | tout le monde |
 | `/leaderboard` | `$leaderboard` | Classement de la semaine | tout le monde |
 | `/goal` | `$goal set gold II` | Objectifs de rang : se fixer, voir, tout le serveur, abandonner | voir [Objectifs de rang](#objectifs-de-rang) |
 | `/setup_channel` | `$setup_channel` | Choisir le salon des alertes | gestionnaires |
@@ -132,6 +133,26 @@ $profile Faker#T1
 Niveau, rang Solo/Duo et Flex (LP, victoires, défaites, winrate), moyennes sur les 10 dernières parties (KDA, CS/min, dégâts) et 3 champions les plus joués. Mêmes règles que `/history` pour le pseudo.
 
 <img src="images/profile.png" alt="/profile" width="520">
+
+### `/champion` — tes stats sur un champion face à la moyenne de ton rang
+
+```
+/champion champion:Ahri [riot_id:Faker] [tag:T1]
+$champion Ahri
+$champion Lee Sin
+$champion Ahri Faker#T1
+$champion "Lee Sin" "Hide on bush#KR1"
+```
+
+Compare tes moyennes par partie sur le champion à celles des joueurs de ton rang Solo/Duo, au poste où tu le joues le plus. Les moyennes viennent de [lolalytics](https://lolalytics.com) (patch actuel, Solo/Duo).
+
+- **Tes parties** : celles sur ce champion parmi tes **20 dernières classées Solo/Duo** (les remakes ne comptent pas).
+- **Stats comparées** : KDA, kills, morts, assists, CS, dégâts aux champions, or. 🟢 mieux que la moyenne, 🔴 moins bien, ⚪ à moins de 5 % (pour les morts, moins c'est mieux).
+- **Non classé** : comparaison avec tous les rangs.
+- Pas de vision : lolalytics ne la donne pas.
+- Le nom du champion se tape comme on veut : `wukong`, `leesin`, `Lee Sin`, ou juste le début s'il n'y a pas d'ambiguïté (`lee`). Avec `$`, un pseudo qui contient des espaces se met entre guillemets.
+
+Si lolalytics est injoignable ou change sa page, la commande le dit au lieu d'afficher des chiffres faux.
 
 ### `/leaderboard` — classement de la semaine
 
