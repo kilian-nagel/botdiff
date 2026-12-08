@@ -327,6 +327,55 @@ MESSAGES: dict[str, dict[str, str]] = {
         "fr": "🎭 Champion le plus joué : **{champion}** ({wins}V / {losses}D)",
         "en": "🎭 Most played: **{champion}** ({wins}W / {losses}L)",
     },
+    # ── /champion : stats sur un champion comparées à lolalytics ─
+    "champion_unknown": {
+        "fr": "Champion inconnu : **{champion}**.",
+        "en": "Unknown champion: **{champion}**.",
+    },
+    "champion_no_games": {
+        "fr": "Aucune partie de **{champion}** dans les {count} dernières classées Solo/Duo de **{player}**.",
+        "en": "No **{champion}** game in **{player}**'s last {count} Ranked Solo/Duo games.",
+    },
+    "lolalytics_unavailable": {
+        "fr": "Impossible de récupérer les moyennes sur lolalytics pour le moment. Réessaie plus tard.",
+        "en": "Couldn't get the averages from lolalytics right now. Try again later.",
+    },
+    "champ_title": {"fr": "📊  {champion} — {player}", "en": "📊  {champion} — {player}"},
+    "champ_reference": {
+        "fr": "Comparé aux joueurs **{tier}** en **{lane}**",
+        "en": "Compared to **{tier}** players in **{lane}**",
+    },
+    "champ_sample": {"fr": " ({games} parties sur lolalytics)", "en": " ({games} games on lolalytics)"},
+    "champ_yours": {
+        "fr": "**{games}** sur {champion} parmi les {count} dernières classées Solo/Duo",
+        "en": "**{games}** on {champion} in the last {count} Ranked Solo/Duo games",
+    },
+    "champ_all_tiers": {"fr": "tous rangs", "en": "all ranks"},
+    "champ_main_lane": {"fr": "poste principal", "en": "main role"},
+    "champ_line": {
+        "fr": "{icon} **{stat}** : {mine} · moyenne {average} ({gap})",
+        "en": "{icon} **{stat}**: {mine} · average {average} ({gap})",
+    },
+    "champ_summary": {
+        "fr": "Au-dessus de la moyenne sur **{better}** stats sur {total}.",
+        "en": "Above average on **{better}** of {total} stats.",
+    },
+    "champ_footer": {
+        "fr": "Moyennes par partie : lolalytics.com · patch actuel · Solo/Duo",
+        "en": "Per-game averages: lolalytics.com · current patch · Solo/Duo",
+    },
+    "champ_stat_kda": {"fr": "KDA", "en": "KDA"},
+    "champ_stat_kills": {"fr": "Kills", "en": "Kills"},
+    "champ_stat_deaths": {"fr": "Morts", "en": "Deaths"},
+    "champ_stat_assists": {"fr": "Assists", "en": "Assists"},
+    "champ_stat_cs": {"fr": "CS", "en": "CS"},
+    "champ_stat_damage": {"fr": "Dégâts", "en": "Damage"},
+    "champ_stat_gold": {"fr": "Or", "en": "Gold"},
+    "lane_TOP": {"fr": "top", "en": "top"},
+    "lane_JUNGLE": {"fr": "jungle", "en": "jungle"},
+    "lane_MIDDLE": {"fr": "mid", "en": "mid"},
+    "lane_BOTTOM": {"fr": "ADC", "en": "ADC"},
+    "lane_UTILITY": {"fr": "support", "en": "support"},
     # ── Alerte « en game » ─────────────────────────────────
     "live_title": {"fr": "🎮  Partie en cours", "en": "🎮  Game in progress"},
     "live_unranked": {"fr": "Non classé", "en": "Unranked"},
@@ -486,6 +535,10 @@ COMMAND_TEXTS_FR = {
     "II": "II",
     "I": "I",
     "Tagline (e.g. T1)": "Tagline (ex : T1)",
+    "Your stats on a champion compared to the average at your rank (lolalytics).": (
+        "Tes stats sur un champion comparées à la moyenne de ton rang (lolalytics)."
+    ),
+    "Champion (e.g. Ahri)": "Champion (ex : Ahri)",
     "Tagline (optional if the name is tracked and unique on the server)": (
         "Tagline (facultatif si le pseudo est suivi et unique sur le serveur)"
     ),

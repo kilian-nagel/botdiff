@@ -57,6 +57,7 @@ Puis, sur Discord : `/setup_channel` dans le salon des alertes, et `/add Faker T
 | `/unlink` | `$unlink Faker` | Retirer cette liaison |
 | `/history` | `$history` | 5 dernières parties (sans pseudo : ton compte lié) |
 | `/profile` | `$profile` | Rangs, moyennes, champions favoris |
+| `/champion` | `$champion Ahri` | Tes stats sur un champion face à la moyenne de ton rang (lolalytics) |
 | `/leaderboard` | `$leaderboard last week` | Classement de la semaine |
 | `/goal` | `$goal set platinum IV 31/12` | Objectifs de rang : se fixer, voir (`show`), tout le serveur (`all`), abandonner (`remove`) |
 | `/setup_channel` 🔒 | `$setup_channel` | Choisir le salon des alertes |

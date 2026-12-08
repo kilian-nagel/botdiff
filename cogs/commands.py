@@ -14,11 +14,12 @@ from discord.app_commands import locale_str as _
 from discord.ext import commands
 
 from database import TrackedPlayer
+from embeds import utils as embed_utils
 from embeds.goals import build_goals_embed
 from embeds.leaderboard import build_week_embeds
 from embeds.match import build_match_embed, intro_key
 from embeds.session import build_session_embed
-from embeds.utils import COLOR_INFO
+from embeds.utils import COLOR_INFO, Champion, champion_choices, find_champion
 from goals import (
     DIVISIONS,
     GOAL_TIERS,
@@ -40,6 +41,7 @@ from ranks import APEX_TIERS, Rank, find_solo_queue
 from services import (
     COMMAND_CACHE_S,
     UserFacingError,
+    load_champion_comparison,
     load_history,
     load_profile,
     resolve_player,
@@ -347,6 +349,47 @@ class CommandsCog(commands.Cog):
         with timed("send"):
             await interaction.followup.send(embeds=embeds, files=files, view=view)
 
+    @app_commands.guild_only()
+    @app_commands.command(
+        name="champion",
+        description=_("Your stats on a champion compared to the average at your rank (lolalytics)."),
+    )
+    @app_commands.describe(
+        champion=_("Champion (e.g. Ahri)"), riot_id=RIOT_ID_OR_SELF_DESC, tag=TAG_OPTIONAL_DESC
+    )
+    async def champion(
+        self,
+        interaction: discord.Interaction,
+        champion: str,
+        riot_id: str | None = None,
+        tag: str | None = None,
+    ) -> None:
+        champions = await embed_utils.get_champions()
+        if riot_id and not tag and (both := find_champion(f"{champion} {riot_id}", champions)):
+            # « $champion Lee Sin » : les deux mots forment le nom du champion.
+            champion, riot_id = both.name, None
+        found = find_champion(champion, champions)
+        if found is None:
+            raise UserFacingError("champion_unknown", champion=champion)
+        own, tag = self._own_or_tracked_tag(interaction, riot_id, tag)
+        await interaction.response.defer(thinking=True)
+        player = own or await self._player(interaction, riot_id or "", tag or "")
+        with timed("build"):
+            embed = await load_champion_comparison(
+                self.bot.riot, self.bot.lolalytics, self.bot.platform, player, found, self.lang(interaction)
+            )
+        with timed("send"):
+            await interaction.followup.send(embed=embed)
+
+    @champion.autocomplete("champion")
+    async def _champion_autocomplete(
+        self, interaction: discord.Interaction, current: str
+    ) -> list[app_commands.Choice[str]]:
+        found: list[Champion] = champion_choices(
+            current, await embed_utils.get_champions(), AUTOCOMPLETE_LIMIT
+        )
+        return [app_commands.Choice(name=c.name, value=c.name) for c in found]
+
     # ── Objectifs de rang ───────────────────────────────────
     # Une seule commande avec une action, pour ne pas encombrer la liste des commandes de Discord.
     @app_commands.guild_only()
@@ -598,6 +641,7 @@ class CommandsCog(commands.Cog):
     @unlink.autocomplete("riot_id")
     @history.autocomplete("riot_id")
     @profile.autocomplete("riot_id")
+    @champion.autocomplete("riot_id")
     @goal.autocomplete("riot_id")
     async def _riot_id_autocomplete(
         self, interaction: discord.Interaction, current: str
@@ -614,6 +658,7 @@ class CommandsCog(commands.Cog):
     @unlink.autocomplete("tag")
     @history.autocomplete("tag")
     @profile.autocomplete("tag")
+    @champion.autocomplete("tag")
     @goal.autocomplete("tag")
     async def _tag_autocomplete(
         self, interaction: discord.Interaction, current: str

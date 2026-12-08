@@ -146,3 +146,30 @@ async def get_champions() -> dict[int, Champion]:
     except Exception as exc:
         logger.warning("Impossible de récupérer la liste des champions : %s", exc)
     return _champions
+
+
+def _normalize(text: str) -> str:
+    return "".join(ch for ch in text.lower() if ch.isalnum())
+
+
+def find_champion(query: str, champions: dict[int, Champion]) -> Champion | None:
+    """Champion d'après son nom, sans tenir compte des majuscules, espaces et apostrophes.
+
+    « wukong » et « monkeyking », « lee sin » et « leesin », « kogmaw » : nom exact d'abord,
+    sinon début de nom s'il est le seul à correspondre (« lee » → Lee Sin).
+    """
+    wanted = _normalize(query)
+    if not wanted:
+        return None
+    for champion in champions.values():
+        if wanted in (_normalize(champion.name), _normalize(champion.key)):
+            return champion
+    starts = [c for c in champions.values() if _normalize(c.name).startswith(wanted)]
+    return starts[0] if len(starts) == 1 else None
+
+
+def champion_choices(query: str, champions: dict[int, Champion], limit: int) -> list[Champion]:
+    """Champions dont le nom contient la saisie, par ordre alphabétique (autocomplétion)."""
+    wanted = _normalize(query)
+    found = sorted((c for c in champions.values() if wanted in _normalize(c.name)), key=lambda c: c.name)
+    return found[:limit]

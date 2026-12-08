@@ -7,10 +7,14 @@ import logging
 
 import discord
 
+from embeds.champion import PlayerAverages, build_champion_embed, main_position
 from embeds.history import build_history_embed
 from embeds.profile import build_profile_embed
+from embeds.utils import Champion
 from i18n import DEFAULT_LANGUAGE, t
-from models import PlayerRef
+from lolalytics import Lolalytics, LolalyticsError
+from models import QUEUE_RANKED_SOLO, PlayerRef
+from ranks import find_solo_queue
 from riot_api import RiotAPI, RiotAPIError
 
 logger = logging.getLogger("botdiff.services")
@@ -19,6 +23,7 @@ PROFILE_MATCH_COUNT = 10
 # Âge maximal des données Riot réutilisées par les commandes (la boucle de suivi les rafraîchit toutes les 2 min)
 COMMAND_CACHE_S = 150
 HISTORY_MATCH_COUNT = 5
+CHAMPION_MATCH_COUNT = 20  # classées Solo/Duo parcourues par /champion
 
 Message = tuple[list[discord.Embed], list[discord.File], discord.ui.View]
 
@@ -80,3 +85,50 @@ async def load_history(riot: RiotAPI, player: PlayerRef, lang: str = DEFAULT_LAN
     if not matches:
         raise UserFacingError("no_recent_games", player=player.display)
     return await build_history_embed(player, matches, lang)
+
+
+async def load_champion_comparison(
+    riot: RiotAPI,
+    lolalytics: Lolalytics,
+    platform: str,
+    player: PlayerRef,
+    champion: Champion,
+    lang: str = DEFAULT_LANGUAGE,
+) -> discord.Embed:
+    """Parties du joueur sur ce champion (parmi ses dernières classées Solo/Duo) face à lolalytics."""
+    entries, match_ids = await asyncio.gather(
+        riot.league_entries(platform, player.puuid, COMMAND_CACHE_S),
+        riot.get_match_ids(player.puuid, count=CHAMPION_MATCH_COUNT, queue=QUEUE_RANKED_SOLO),
+    )
+    results = await asyncio.gather(*(riot.get_match(mid) for mid in match_ids), return_exceptions=True)
+    parts = []
+    for mid, match in zip(match_ids, results, strict=True):
+        if isinstance(match, BaseException):
+            logger.warning("Impossible de récupérer le match %s : %s", mid, match)
+            continue
+        part = match.participant(player.puuid)
+        if part and part.champion.lower() == champion.key.lower() and not match.is_remake(part):
+            parts.append(part)
+    if not parts:
+        raise UserFacingError(
+            "champion_no_games", champion=champion.name, player=player.display, count=CHAMPION_MATCH_COUNT
+        )
+
+    solo = find_solo_queue(entries)
+    tier = solo.get("tier") if solo else None
+    position = main_position(parts)
+    try:
+        reference = await lolalytics.averages(champion.key, tier, position)
+    except LolalyticsError as exc:
+        logger.error("lolalytics indisponible : %s", exc)
+        raise UserFacingError("lolalytics_unavailable") from exc
+    return build_champion_embed(
+        player,
+        champion.name,
+        PlayerAverages.of(parts),
+        reference,
+        tier=tier,
+        position=position,
+        scanned=len(match_ids),
+        lang=lang,
+    )

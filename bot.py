@@ -15,6 +15,7 @@ from database import Database
 from embeds import utils as embed_utils
 from embeds.views import MatchDetailsButton, ProfileButton
 from i18n import CommandTranslator, VariantPicker
+from lolalytics import Lolalytics
 from riot_api import RiotAPI
 
 logger = logging.getLogger("botdiff.bot")
@@ -39,6 +40,8 @@ class BotDiff(commands.Bot):
         self.riot = riot_api
         self.db = db
         self.platform = platform
+        # Moyennes par champion et par rang (commande /champion).
+        self.lolalytics = Lolalytics()
         # Formulations des messages : tirées au hasard, sans répéter les dernières (par serveur).
         self.variants = VariantPicker()
 
@@ -83,5 +86,6 @@ class BotDiff(commands.Bot):
             task.cancel()
         await super().close()  # décharge les cogs (arrête la boucle de suivi)
         await self.riot.close()
+        await self.lolalytics.close()
         await embed_utils.close_session()
         self.db.close()
