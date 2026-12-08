@@ -3,85 +3,87 @@ hide:
   - navigation
 ---
 
-<p align="center"><img src="images/avatar.png" alt="" width="128"></p>
+<p align="center" markdown>![](images/avatar.png){ width="128" }</p>
 
 # BotDiff { style="text-align:center" }
 
-<p align="center"><strong>Le bot Discord qui suit les parties League of Legends de vos amis.</strong></p>
+<p align="center"><strong>The Discord bot that follows your friends' League of Legends games.</strong></p>
 
 <p align="center" markdown>
-[:fontawesome-brands-discord: Ajouter BotDiff à mon serveur](https://discord.com/oauth2/authorize?client_id=1483480810429485146&permissions=2147503104&integration_type=0&scope=bot+applications.commands){ .md-button .md-button--primary }
-[Voir les commandes](commandes.md){ .md-button }
+[:fontawesome-brands-discord: Add BotDiff to my server](https://discord.com/oauth2/authorize?client_id=1483480810429485146&permissions=2147503104&integration_type=0&scope=bot+applications.commands){ .md-button .md-button--primary }
+[See the commands](commands.md){ .md-button }
 </p>
 
-BotDiff prévient quand un joueur lance une partie, puis, à la fin de chaque partie, poste une alerte dans un salon de votre serveur : champion, KDA, CS, dégâts, objets et LP gagnés ou perdus. Il annonce les montées et descentes de rang, les séries de victoires ou de défaites, repère les tilts, raconte la session de chacun quand il arrête de jouer, tient un classement de la semaine et suit les objectifs de rang.
+BotDiff tells you when a player starts a game, then, at the end of every game, posts an alert in a channel of your server: champion, KDA, CS, damage, items and LP gained or lost. It announces rank ups and rank downs, win and lose streaks, spots tilts, tells the story of everyone's session when they stop playing, keeps a weekly leaderboard and tracks rank goals.
 
-<p align="center"><img src="images/alerte.png" alt="Alerte de fin de partie" width="560"></p>
+<p align="center" markdown>![End-of-game alert](images/alerte.png){ width="560" }</p>
 
-## Ce que fait BotDiff
+## What BotDiff does
 
 <div class="grid" markdown>
 
 <figure markdown>
-![Profil d'un joueur](images/profile.png)
-<figcaption><code>/profile</code> : rangs, moyennes, champions favoris</figcaption>
+![Player profile](images/profile.png)
+<figcaption><code>/profile</code>: ranks, averages, favorite champions</figcaption>
 </figure>
 
 <figure markdown>
-![Historique](images/history.png)
-<figcaption><code>/history</code> : les 5 dernières parties</figcaption>
+![Match history](images/history.png)
+<figcaption><code>/history</code>: the last 5 games</figcaption>
 </figure>
 
 <figure markdown>
-![Classement de la semaine](images/leaderboard.png)
-<figcaption><code>/leaderboard</code> : le classement de la semaine</figcaption>
+![Weekly leaderboard](images/leaderboard.png)
+<figcaption><code>/leaderboard</code>: this week's leaderboard</figcaption>
 </figure>
 
 <figure markdown>
-![Objectifs de rang](images/goals.png)
-<figcaption><code>/goal</code> : se fixer un objectif de rang</figcaption>
+![Rank goals](images/goals.png)
+<figcaption><code>/goal</code>: set yourself a rank goal</figcaption>
 </figure>
 
 <figure markdown>
-![Changement de rang](images/rang.png)
-<figcaption>Annonce des changements de rang</figcaption>
+![Rank change](images/rang.png)
+<figcaption>Rank change announcements</figcaption>
 </figure>
 
 <figure markdown>
-![Récap de session](images/session.png)
-<figcaption>Récap de session quand un joueur s'arrête</figcaption>
+![Session recap](images/session.png)
+<figcaption>Session recap when a player stops</figcaption>
 </figure>
 
 <figure markdown>
-![Alerte tilt](images/tilt.png)
-<figcaption>Alerte tilt après une mauvaise série</figcaption>
+![Tilt alert](images/tilt.png)
+<figcaption>Tilt alert after a bad streak</figcaption>
 </figure>
 
 <figure markdown>
-![Détails d'une partie](images/details.png)
-<figcaption>Bouton 📊 Détails sous chaque alerte</figcaption>
+![Game details](images/details.png)
+<figcaption>📊 Details button under every alert</figcaption>
 </figure>
 
 </div>
 
-## Démarrer en 3 étapes
+The screenshots show the bot in French; switch it to English with `/language`.
 
-1. [**Invitez BotDiff**](https://discord.com/oauth2/authorize?client_id=1483480810429485146&permissions=2147503104&integration_type=0&scope=bot+applications.commands) sur votre serveur (il faut la permission « Gérer le serveur »).
-2. Dans le salon où vous voulez les alertes, tapez **`/setup_channel`**.
-3. Ajoutez chaque joueur à suivre avec **`/add`**, par exemple `/add riot_id:Faker tag:T1`.
+## Get started in 3 steps
 
-C'est tout : la prochaine partie terminée d'un joueur suivi apparaîtra dans le salon.
+1. [**Invite BotDiff**](https://discord.com/oauth2/authorize?client_id=1483480810429485146&permissions=2147503104&integration_type=0&scope=bot+applications.commands) to your server (you need the "Manage Server" permission).
+2. In the channel where you want the alerts, type **`/setup_channel`**.
+3. Add each player to follow with **`/add`**, for example `/add riot_id:Faker tag:T1`.
 
-!!! tip "Slash ou `$`, au choix"
-    Toutes les commandes marchent en slash (`/history`) ou avec le préfixe `$`, comme Mudae (`$history Faker#T1`).
-    Le bot parle français ou anglais : `/language`.
+That's it: the next game finished by a tracked player will show up in the channel.
+
+!!! tip "Slash or `$`, your choice"
+    Every command works as a slash command (`/history`) or with the `$` prefix, like Mudae (`$history Faker#T1`).
+    The bot speaks English or French: `/language`.
 
 <p align="center" markdown>
-[:fontawesome-brands-discord: Ajouter BotDiff à mon serveur](https://discord.com/oauth2/authorize?client_id=1483480810429485146&permissions=2147503104&integration_type=0&scope=bot+applications.commands){ .md-button .md-button--primary }
+[:fontawesome-brands-discord: Add BotDiff to my server](https://discord.com/oauth2/authorize?client_id=1483480810429485146&permissions=2147503104&integration_type=0&scope=bot+applications.commands){ .md-button .md-button--primary }
 </p>
 
-## Pour aller plus loin
+## Learn more
 
-- [**Commandes**](commandes.md) : chaque commande en détail, et comment écrire les arguments avec `$`.
-- [**Fonctionnement**](fonctionnement.md) : alertes, rangs, tilt, récap de session, classement, objectifs.
-- [**Héberger le bot**](installation.md) : faire tourner votre propre instance de BotDiff avec Docker, si vous préférez ne pas utiliser le bot public.
+- [**Commands**](commands.md): every command in detail, and how to write the arguments with `$`.
+- [**How it works**](how-it-works.md): alerts, ranks, tilt, session recap, leaderboard, goals.
+- [**Host the bot**](installation.md): run your own BotDiff instance with Docker, if you'd rather not use the public bot.
