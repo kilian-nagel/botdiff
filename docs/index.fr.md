@@ -23,6 +23,16 @@ BotDiff prévient quand un joueur lance une partie, puis, à la fin de chaque pa
 <div class="grid" markdown>
 
 <figure markdown>
+![Alerte en game](images/live.png)
+<figcaption>Alerte quand un ami lance une partie</figcaption>
+</figure>
+
+<figure markdown>
+![/champion](images/champion.png)
+<figcaption><code>/champion</code> : tes stats sur un champion face à ton rang</figcaption>
+</figure>
+
+<figure markdown>
 ![Profil d'un joueur](images/profile.png)
 <figcaption><code>/profile</code> : rangs, moyennes, champions favoris</figcaption>
 </figure>

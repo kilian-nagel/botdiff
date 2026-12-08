@@ -65,7 +65,7 @@ Les images de `docs/images/` sont générées par le vrai code de rendu du bot, 
 python -m tools.apercus   # depuis la racine du dépôt ; Firefox et un accès réseau (icônes Data Dragon) requis
 ```
 
-Relance-le quand l'affichage d'un message change, et commite les images.
+Chaque capture existe en anglais (`images/x.png`, pour les pages anglaises et le README) et en français (`images/x.fr.png`, choisie automatiquement pour les pages françaises par mkdocs-static-i18n). Les pages font toujours référence à `images/x.png`. Relance-le quand l'affichage d'un message change, et commite les images.
 
 ## Ajouter une commande
 

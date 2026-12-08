@@ -14,6 +14,10 @@ Commands work as slash commands (`/history`) or with the `$` prefix, like Mudae 
 
 <table>
   <tr>
+    <td align="center"><img src="docs/images/live.png" alt="Game started alert"><br>Game started alert</td>
+    <td align="center"><img src="docs/images/champion.png" alt="/champion"><br><code>/champion</code></td>
+  </tr>
+  <tr>
     <td align="center"><img src="docs/images/profile.png" alt="/profile"><br><code>/profile</code></td>
     <td align="center"><img src="docs/images/history.png" alt="/history"><br><code>/history</code></td>
   </tr>
@@ -31,7 +35,7 @@ Commands work as slash commands (`/history`) or with the `$` prefix, like Mudae 
   </tr>
 </table>
 
-<sub>Rendered by the bot's own code with fictional players (<code>python -m tools.apercus</code>). The screenshots show the bot in French.</sub>
+<sub>Rendered by the bot's own code with fictional players (<code>python -m tools.apercus</code>).</sub>
 
 ## Quick start
 

@@ -80,6 +80,8 @@ $list
 
 Shows the players tracked on the server, with the Discord member linked to each one.
 
+![/list](images/list.png){ width="340" }
+
 ### `/link` — link an account to a Discord member
 
 ```
@@ -153,6 +155,8 @@ Compares your per-game averages on the champion with those of players at your So
 - Type the champion name however you like: `wukong`, `leesin`, `Lee Sin`, or just the beginning if it's unambiguous (`lee`). With `$`, a name containing spaces goes in quotes.
 
 If lolalytics can't be reached or changes its page, the command says so instead of showing wrong numbers.
+
+![/champion](images/champion.png){ width="520" }
 
 ### `/leaderboard` — this week's leaderboard
 

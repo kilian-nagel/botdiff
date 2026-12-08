@@ -6,6 +6,8 @@ avec Firefox (headless). Les icônes viennent de Data Dragon (accès réseau req
 
     python -m tools.apercus            # depuis la racine du dépôt : régénère docs/images/*.png
 
+Chaque capture existe en anglais (docs/images/x.png, pages anglaises de la doc et README)
+et en français (docs/images/x.fr.png, pages françaises : choisie par mkdocs-static-i18n).
 À relancer quand l'affichage d'un message change.
 """
 
@@ -27,16 +29,20 @@ from PIL import Image, ImageChops
 
 from database import PlayerResults, TrackedPlayer
 from embeds import utils as eutils
+from embeds.champion import PlayerAverages, build_champion_embed
 from embeds.goals import build_goals_embed
 from embeds.history import build_history_embed
 from embeds.leaderboard import build_leaderboard_embed
+from embeds.live import build_live_embed
 from embeds.match import build_match_embed, build_team_details_embed
+from embeds.players import build_list_embed
 from embeds.profile import build_profile_embed
 from embeds.session import build_session_embed
 from goals import Goal, evaluate
 from i18n import VariantPicker, t, variant
 from leaderboard import TIMEZONE, Week
-from models import Match, PlayerRef
+from lolalytics import ChampionAverages
+from models import LiveGame, Match, PlayerRef
 from ranks import Rank, RankChange, lp_line
 from sessions import Session, SessionGame
 
@@ -44,7 +50,13 @@ ROOT = Path(__file__).resolve().parent.parent
 IMAGES = ROOT / "docs" / "images"
 AVATAR = IMAGES / "avatar.png"
 OUT = Path(tempfile.mkdtemp(prefix="botdiff-apercus-"))
-LANG = "fr"
+LANGUAGES = ("en", "fr")
+LANG = "en"  # langue en cours de génération (voir generate)
+# Ce que Discord affiche autour des messages, dans chaque langue.
+CHROME = {
+    "en": {"today": "Today at {time}", "channel": "#alerts", "member": "member"},
+    "fr": {"today": "Aujourd'hui à {time}", "channel": "#alertes", "member": "membre"},
+}
 
 K = PlayerRef("Kaelis", "EUW", "p-kaelis")
 M = PlayerRef("Mira", "EUW", "p-mira")
@@ -169,9 +181,11 @@ def md(text: str | None) -> str:
         s = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", s)
         s = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r"<a>\1</a>", s)
         s = re.sub(
-            r"&lt;@!?(\d+)&gt;", lambda m: f'<span class="mention">@{NAMES.get(m[1], "membre")}</span>', s
+            r"&lt;@!?(\d+)&gt;",
+            lambda m: f'<span class="mention">@{NAMES.get(m[1], CHROME[LANG]["member"])}</span>',
+            s,
         )
-        s = re.sub(r"&lt;#(\d+)&gt;", r'<span class="mention">#alertes</span>', s)
+        s = re.sub(r"&lt;#(\d+)&gt;", f'<span class="mention">{CHROME[LANG]["channel"]}</span>', s)
         out.append(f'<div class="{cls}">{s or "&nbsp;"}</div>' if cls else (s or ""))
     joined = ""
     for i, piece in enumerate(out):
@@ -211,7 +225,11 @@ def embed_html(e: discord.Embed, files: dict[str, str]) -> str:
     if img := d.get("image"):
         parts.append(f'<img class="image" src="{src(img["url"], files)}">')
     if footer := d.get("footer"):
-        parts.append(f'<div class="footer">{html.escape(footer["text"])}</div>')
+        text = footer["text"]
+        if e.timestamp is not None:
+            when = e.timestamp.astimezone(TIMEZONE).strftime("%H:%M")
+            text += "  •  " + CHROME[LANG]["today"].format(time=when)
+        parts.append(f'<div class="footer">{html.escape(text)}</div>')
     thumb = ""
     if th := d.get("thumbnail"):
         thumb = f'<img class="thumb" src="{src(th["url"], files)}">'
@@ -271,9 +289,11 @@ a { color:#00a8fc; }
 def page(
     name: str, content: str | None, embeds: list[discord.Embed], files: list[discord.File], view=None
 ) -> None:
+    out = OUT / LANG
+    out.mkdir(exist_ok=True)
     mapping = {}
     for f in files:
-        path = OUT / f"{name}-{f.filename}"
+        path = out / f"{name}-{f.filename}"
         f.fp.seek(0)
         path.write_bytes(f.fp.read())
         mapping[f.filename] = path.name
@@ -281,16 +301,18 @@ def page(
     text = f'<div class="content">{md(content)}</div>' if content else ""
     doc = f"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>{CSS}</style></head><body>
 <div class="msg"><img class="avatar" src="{AVATAR.as_uri()}"><div>
-<div class="head"><span class="name">BotDiff</span><span class="app">APP</span><span class="time">Aujourd'hui à 21:47</span></div>
+<div class="head"><span class="name">BotDiff</span><span class="app">APP</span><span class="time">{CHROME[LANG]["today"].format(time="21:47")}</span></div>
 {text}{body}{buttons_html(view)}</div></div></body></html>"""
-    (OUT / f"{name}.html").write_text(doc)
+    (out / f"{name}.html").write_text(doc)
 
 
 def tracked(ref: PlayerRef, tier=None, div=None, lp=None, discord_id=None) -> TrackedPlayer:
     return TrackedPlayer(ref.riot_id, ref.tag, ref.puuid, 1, None, 0, tier, div, lp, discord_id)
 
 
-async def main() -> None:
+async def generate(lang: str) -> None:
+    global LANG
+    LANG = lang
     # 1. Alerte de fin de partie (premade de deux joueurs suivis).
     lp = {
         K.puuid: lp_line(Rank("GOLD", "II", 71), Rank("GOLD", "I", 12)),
@@ -423,19 +445,70 @@ async def main() -> None:
     embed = build_session_embed(tracked(T, "SILVER", "I", 88, 34567), session, LANG, OnlyFirst())
     page("session", None, [embed], [])
 
+    # 10. /list.
+    players = [
+        tracked(K, discord_id=12345),
+        tracked(M, discord_id=23456),
+        tracked(T, discord_id=34567),
+        tracked(Z),
+        tracked(N),
+    ]
+    page("list", None, [build_list_embed(players, LANG)], [])
+
+    # 11. Alerte en game : deux joueurs suivis dans la même partie.
+    # Début à 21:44, juste avant l'heure affichée du message (21:47).
+    started = int(now.replace(hour=21, minute=44, second=0, microsecond=0).timestamp()) * 1000
+    live = LiveGame.from_api(
+        {
+            "gameId": 7000000002,
+            "gameQueueConfigId": 420,
+            "gameType": "MATCHED_GAME",
+            "gameMode": "CLASSIC",
+            "gameStartTime": started,
+            "participants": [
+                {"puuid": K.puuid, "championId": 103, "teamId": 100},  # Ahri
+                {"puuid": M.puuid, "championId": 222, "teamId": 100},  # Jinx
+            ],
+        }
+    )
+    live_players = [tracked(K, "GOLD", "I", 12), tracked(M, "GOLD", "IV", 62)]
+    live_players[0].streak = 4
+    page(
+        "live",
+        variant(LANG, "game_started_many", 0, names="**Kaelis#EUW**, **Mira#EUW**"),
+        [await build_live_embed(live, live_players, LANG)],
+        [],
+    )
+
+    # 12. /champion : Ahri, comparé aux joueurs Gold en mid.
+    mine = PlayerAverages(games=7, kills=8.1, deaths=5.3, assists=7.0, cs=188.6, damage=28940, gold=12480)
+    reference = ChampionAverages(
+        kills=7.3, deaths=6.2, assists=7.5, cs=196.3, damage=26420, gold=12240, games=346536
+    )
+    embed = build_champion_embed(
+        K, "Ahri", mine, reference, tier="GOLD", position="MIDDLE", scanned=20, lang=LANG
+    )
+    page("champion", None, [embed], [])
+
+
+async def main() -> None:
+    for lang in LANGUAGES:
+        await generate(lang)
     await eutils.close_session()
 
 
 def capture() -> None:
-    """Capture chaque page avec Firefox, recadrée sur le message."""
+    """Capture chaque page avec Firefox, recadrée sur le message (x.png en anglais, x.fr.png en français)."""
     firefox = shutil.which("firefox")
     if firefox is None:
         sys.exit("Firefox est nécessaire pour les captures.")
     IMAGES.mkdir(parents=True, exist_ok=True)
     profile = OUT / "firefox-profile"
     profile.mkdir()
-    for page_path in sorted(OUT.glob("*.html")):
-        raw = OUT / f"{page_path.stem}.raw.png"
+    for page_path in sorted(OUT.glob("*/*.html")):
+        lang = page_path.parent.name
+        name = page_path.stem if lang == "en" else f"{page_path.stem}.{lang}"
+        raw = page_path.parent / f"{page_path.stem}.raw.png"
         subprocess.run(
             [firefox, "--headless", "--no-remote", "--profile", str(profile), "--window-size=700,1400",
              "--screenshot", str(raw), page_path.as_uri()],
@@ -446,8 +519,8 @@ def capture() -> None:
         box = ImageChops.difference(image, background).getbbox()
         assert box is not None, page_path.name
         image = image.crop((0, 0, min(image.width, box[2] + 16), min(image.height, box[3] + 16)))
-        image.save(IMAGES / f"{page_path.stem}.png", optimize=True)
-        print(f"docs/images/{page_path.stem}.png")
+        image.save(IMAGES / f"{name}.png", optimize=True)
+        print(f"docs/images/{name}.png")
 
 
 if __name__ == "__main__":

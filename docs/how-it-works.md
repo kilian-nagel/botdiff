@@ -20,6 +20,8 @@ When a tracked player starts a game, the bot says so in the alert channel (Riot 
 - No alert for custom games, the practice tool and tutorials.
 - A game that has already started when the player is added (or when the bot starts) is announced too.
 
+![Game started alert](images/live.png){ width="560" }
+
 ## End-of-game alert
 
 For each finished game, an alert is posted in the alert channel. The sentence above the cards depends on the result: "🏆 GG **Faker#T1**, another one in the bag!" after a win, "💀 **Faker#T1** lost. Jungle's fault, obviously." after a loss. If tracked players were on opposite teams, the sentence stays neutral. Remakes don't get an alert.

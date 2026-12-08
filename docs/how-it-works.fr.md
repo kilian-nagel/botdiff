@@ -20,6 +20,8 @@ Quand un joueur suivi lance une partie, le bot le signale dans le salon d'alerte
 - Pas d'alerte pour les parties personnalisées, l'outil d'entraînement et les tutoriels.
 - Une partie déjà commencée quand on ajoute le joueur (ou quand le bot démarre) est annoncée aussi.
 
+![Alerte en game](images/live.png){ width="560" }
+
 ## Alerte de fin de partie
 
 Pour chaque partie terminée, une alerte est postée dans le salon d'alerte. La phrase au-dessus des cartes dépend du résultat : « 🏆 GG **Faker#T1**, une de plus dans la poche ! » après une victoire, « 💀 **Faker#T1** a perdu. C'est la faute de la jungle, évidemment. » après une défaite. Si des joueurs suivis étaient dans des équipes opposées, la phrase reste neutre. Les remakes ne donnent pas d'alerte.

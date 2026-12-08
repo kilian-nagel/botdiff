@@ -23,6 +23,16 @@ BotDiff tells you when a player starts a game, then, at the end of every game, p
 <div class="grid" markdown>
 
 <figure markdown>
+![Game started alert](images/live.png)
+<figcaption>Alert when a friend starts a game</figcaption>
+</figure>
+
+<figure markdown>
+![/champion](images/champion.png)
+<figcaption><code>/champion</code>: your stats on a champion against your rank</figcaption>
+</figure>
+
+<figure markdown>
 ![Player profile](images/profile.png)
 <figcaption><code>/profile</code>: ranks, averages, favorite champions</figcaption>
 </figure>
@@ -64,7 +74,7 @@ BotDiff tells you when a player starts a game, then, at the end of every game, p
 
 </div>
 
-The screenshots show the bot in French; switch it to English with `/language`.
+The bot speaks French by default: switch it to English with `/language en`.
 
 ## Get started in 3 steps
 

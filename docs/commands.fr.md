@@ -80,6 +80,8 @@ $list
 
 Affiche les joueurs suivis sur le serveur, avec le membre Discord lié à chacun.
 
+![/list](images/list.png){ width="340" }
+
 ### `/link` — lier un compte à un membre Discord
 
 ```
@@ -153,6 +155,8 @@ Compare tes moyennes par partie sur le champion à celles des joueurs de ton ran
 - Le nom du champion se tape comme on veut : `wukong`, `leesin`, `Lee Sin`, ou juste le début s'il n'y a pas d'ambiguïté (`lee`). Avec `$`, un pseudo qui contient des espaces se met entre guillemets.
 
 Si lolalytics est injoignable ou change sa page, la commande le dit au lieu d'afficher des chiffres faux.
+
+![/champion](images/champion.png){ width="520" }
 
 ### `/leaderboard` — classement de la semaine
 
