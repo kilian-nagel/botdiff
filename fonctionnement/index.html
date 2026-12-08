@@ -408,6 +408,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#alerte-en-game" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Alerte en game
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#alerte-de-fin-de-partie" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -601,6 +612,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#alerte-en-game" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Alerte en game
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#alerte-de-fin-de-partie" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -751,6 +773,14 @@
 <li>Un serveur sans salon d'alerte (<code>/setup_channel</code>) n'est pas suivi : aucune requête n'est faite pour lui.</li>
 <li>Une erreur sur un joueur (compte introuvable, API indisponible) n'empêche pas le traitement des autres.</li>
 </ul>
+<h2 id="alerte-en-game">Alerte en game<a class="headerlink" href="#alerte-en-game" title="Permanent link">&para;</a></h2>
+<p>Quand un joueur suivi lance une partie, le bot le signale dans le salon d'alerte (API Riot Spectator-V5, au même rythme que le suivi : toutes les 2 minutes). Une phrase au-dessus, puis une ligne par joueur suivi dans la partie : champion, rang Solo/Duo et série en cours à partir de 3 parties. Le pied de l'alerte donne la file de jeu et l'heure de début.</p>
+<ul>
+<li>Si plusieurs joueurs suivis sont dans <strong>la même partie</strong>, il n'y a qu'une alerte. S'ils sont dans des équipes opposées, elle le précise (⚔️).</li>
+<li>Chaque partie n'est annoncée qu'une fois, même si le bot redémarre pendant qu'elle se joue.</li>
+<li>Pas d'alerte pour les parties personnalisées, l'outil d'entraînement et les tutoriels.</li>
+<li>Une partie déjà commencée quand on ajoute le joueur (ou quand le bot démarre) est annoncée aussi.</li>
+</ul>
 <h2 id="alerte-de-fin-de-partie">Alerte de fin de partie<a class="headerlink" href="#alerte-de-fin-de-partie" title="Permanent link">&para;</a></h2>
 <p>Pour chaque partie terminée, une alerte est postée dans le salon d'alerte. La phrase au-dessus des cartes dépend du résultat : « 🏆 GG <strong>Faker#T1</strong>, une de plus dans la poche ! » après une victoire, « 💀 <strong>Faker#T1</strong> a perdu. C'est la faute de la jungle, évidemment. » après une défaite. Si des joueurs suivis étaient dans des équipes opposées, la phrase reste neutre. Les remakes ne donnent pas d'alerte.</p>
 <p>Si plusieurs joueurs suivis étaient dans <strong>la même partie</strong>, il n'y a qu'un message, avec une carte par joueur.</p>
@@ -843,7 +873,8 @@
 <ul>
 <li>Les requêtes respectent les limites de débit de la clé (<code>RIOT_RATE_LIMITS</code>). Si Riot renvoie quand même une erreur 429, le bot attend le délai demandé (<code>Retry-After</code>).</li>
 <li>Un joueur suivi sur plusieurs serveurs Discord n'est interrogé qu'une fois par cycle, et les parties terminées sont gardées en cache.</li>
-<li>Tous les joueurs suivis doivent être sur le même serveur de jeu (<code>RIOT_PLATFORM</code>). Un joueur d'un autre serveur de la même région (EUNE avec EUW, par exemple) aura ses parties détectées, mais pas son rang.</li>
+<li>Chaque cycle fait <strong>2 requêtes par joueur suivi</strong> (dernières parties et partie en cours), plus le détail des parties terminées et les rangs. Avec une clé de développement (100 requêtes par 2 minutes), au-delà d'une quarantaine de joueurs, le limiteur étale les requêtes et les alertes arrivent un peu plus tard.</li>
+<li>Tous les joueurs suivis doivent être sur le même serveur de jeu (<code>RIOT_PLATFORM</code>). Un joueur d'un autre serveur de la même région (EUNE avec EUW, par exemple) aura ses parties détectées, mais pas son rang ni l'alerte en game.</li>
 <li>Une clé API <strong>de développement</strong> expire toutes les 24 h. Pour un usage permanent, il faut une clé personnelle ou de production.</li>
 </ul>
 <h2 id="journal-des-commandes-et-des-evenements">Journal des commandes et des événements<a class="headerlink" href="#journal-des-commandes-et-des-evenements" title="Permanent link">&para;</a></h2>
