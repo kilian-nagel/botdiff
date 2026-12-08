@@ -13,7 +13,7 @@ from embeds.profile import build_profile_embed
 from embeds.utils import Champion
 from i18n import DEFAULT_LANGUAGE, t
 from lolalytics import Lolalytics, LolalyticsError
-from models import QUEUE_RANKED_SOLO, PlayerRef
+from models import NORMAL_SR_QUEUES, QUEUE_RANKED_SOLO, PlayerRef
 from ranks import find_solo_queue
 from riot_api import RiotAPI, RiotAPIError
 
@@ -23,7 +23,9 @@ PROFILE_MATCH_COUNT = 10
 # Âge maximal des données Riot réutilisées par les commandes (la boucle de suivi les rafraîchit toutes les 2 min)
 COMMAND_CACHE_S = 150
 HISTORY_MATCH_COUNT = 5
-CHAMPION_MATCH_COUNT = 20  # classées Solo/Duo parcourues par /champion
+CHAMPION_MATCH_COUNT = 20  # parties parcourues par /champion (de la file choisie)
+CHAMPION_QUEUE_RANKED = "ranked"  # classées Solo/Duo (par défaut)
+CHAMPION_QUEUE_NORMAL = "normal"  # normales de la Faille de l'invocateur
 
 Message = tuple[list[discord.Embed], list[discord.File], discord.ui.View]
 
@@ -94,11 +96,18 @@ async def load_champion_comparison(
     player: PlayerRef,
     champion: Champion,
     lang: str = DEFAULT_LANGUAGE,
+    queue: str = CHAMPION_QUEUE_RANKED,
 ) -> discord.Embed:
-    """Parties du joueur sur ce champion (parmi ses dernières classées Solo/Duo) face à lolalytics."""
+    """Parties du joueur sur ce champion (parmi ses dernières de la file choisie) face à lolalytics.
+
+    `queue` : « ranked » (classées Solo/Duo) ou « normal » (normales de la Faille).
+    """
+    if queue == CHAMPION_QUEUE_NORMAL:
+        ids = riot.get_match_ids(player.puuid, count=CHAMPION_MATCH_COUNT, match_type="normal")
+    else:
+        ids = riot.get_match_ids(player.puuid, count=CHAMPION_MATCH_COUNT, queue=QUEUE_RANKED_SOLO)
     entries, match_ids = await asyncio.gather(
-        riot.league_entries(platform, player.puuid, COMMAND_CACHE_S),
-        riot.get_match_ids(player.puuid, count=CHAMPION_MATCH_COUNT, queue=QUEUE_RANKED_SOLO),
+        riot.league_entries(platform, player.puuid, COMMAND_CACHE_S), ids
     )
     results = await asyncio.gather(*(riot.get_match(mid) for mid in match_ids), return_exceptions=True)
     parts = []
@@ -106,12 +115,18 @@ async def load_champion_comparison(
         if isinstance(match, BaseException):
             logger.warning("Impossible de récupérer le match %s : %s", mid, match)
             continue
+        if queue == CHAMPION_QUEUE_NORMAL and match.queue_id not in NORMAL_SR_QUEUES:
+            continue  # ARAM & co : pas comparable aux moyennes de la Faille
         part = match.participant(player.puuid)
         if part and part.champion.lower() == champion.key.lower() and not match.is_remake(part):
             parts.append(part)
     if not parts:
         raise UserFacingError(
-            "champion_no_games", champion=champion.name, player=player.display, count=CHAMPION_MATCH_COUNT
+            "champion_no_games",
+            champion=champion.name,
+            player=player.display,
+            count=CHAMPION_MATCH_COUNT,
+            queue=t(lang, f"champ_queue_{queue}"),
         )
 
     solo = find_solo_queue(entries)
@@ -130,5 +145,6 @@ async def load_champion_comparison(
         tier=tier,
         position=position,
         scanned=len(match_ids),
+        queue=queue,
         lang=lang,
     )

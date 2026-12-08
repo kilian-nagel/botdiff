@@ -124,13 +124,22 @@ class FakeRiot(RiotAPI):
         self.ranks: dict[str, tuple[str, str]] = {PA: ("GOLD", "I"), PB: ("SILVER", "II")}
         self.lps: dict[str, int] = {}
         self.fail_match_ids: dict[str, Exception] = {}
+        self.match_id_filters: list[tuple[int | None, str | None]] = []  # (queue, type) demandés
         self.accounts = {PA: ("Alice", "EUW"), PB: ("Bob", "EUW")}
         self.calls: Counter[str] = Counter()
         self.live_games: dict[str, dict[str, Any]] = {}  # puuid → partie en cours (Spectator-V5)
         self.fail_live: dict[str, Exception] = {}
 
-    async def get_match_ids(self, puuid: str, count: int = 5, start: int = 0, queue: int | None = None):
+    async def get_match_ids(
+        self,
+        puuid: str,
+        count: int = 5,
+        start: int = 0,
+        queue: int | None = None,
+        match_type: str | None = None,
+    ):
         self.calls["match_ids"] += 1
+        self.match_id_filters.append((queue, match_type))
         if puuid in self.fail_match_ids:
             raise self.fail_match_ids[puuid]
         return list(self.match_ids.get(puuid, []))[:count]

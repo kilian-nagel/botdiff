@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from discord.app_commands import Choice
 
 import lolalytics
 from embeds.champion import compare
@@ -30,10 +31,18 @@ class FakeLolalytics:
         return self.result
 
 
-def _game(match_id: str, champ: str, kills: int, deaths: int, assists: int, position: str = "MIDDLE") -> dict:
+def _game(
+    match_id: str,
+    champ: str,
+    kills: int,
+    deaths: int,
+    assists: int,
+    position: str = "MIDDLE",
+    queue: int = 420,
+) -> dict:
     part = make_participant(PA, 100, True, champ, kills=kills, deaths=deaths, assists=assists, damage=22000)
     part.update(goldEarned=12000, teamPosition=position)
-    return make_match(match_id, [part])
+    return make_match(match_id, [part], queue=queue)
 
 
 @pytest.fixture
@@ -79,6 +88,52 @@ async def test_comparaison(bot, cmds, ahri_games, fake_lola) -> None:
         "Au-dessus de la moyenne sur **3** stats sur 7."
     )
     assert embed.footer.text == "Moyennes par partie : lolalytics.com · patch actuel · Solo/Duo"
+
+
+async def test_classees_par_defaut(bot, cmds, riot, ahri_games, fake_lola) -> None:
+    await invoke(cmds, cmds.champion, FakeInteraction(bot), "Ahri", "Alice", "EUW")
+    assert riot.match_id_filters == [(420, None)]
+
+
+@pytest.fixture
+def ahri_normals(monkeypatch: pytest.MonkeyPatch, riot: Any) -> None:
+    games = {
+        "EUW1_911": _game("EUW1_911", "Ahri", 6, 2, 8, queue=400),  # Draft
+        "EUW1_912": _game("EUW1_912", "Ahri", 20, 10, 30, queue=450),  # ARAM : ignorée
+        "EUW1_913": _game("EUW1_913", "Ahri", 4, 6, 6, queue=490),  # Quickplay
+    }
+    for match_id, data in games.items():
+        monkeypatch.setitem(MATCHES, match_id, data)
+    riot.match_ids[PA] = list(games)
+
+
+async def test_parties_normales(bot, cmds, riot, ahri_normals, fake_lola) -> None:
+    it = FakeInteraction(bot)
+    await invoke(cmds, cmds.champion, it, "Ahri", "Alice", "EUW", Choice(name="Normal", value="normal"))
+
+    assert riot.match_id_filters == [(None, "normal")]
+    description = embeds_of(it.sent[0])[0].description
+    assert "**2 parties** sur Ahri parmi les 3 dernières normales" in description
+    # Seules la Draft et la Quickplay comptent : 10/8/14 → 5.0 kills de moyenne (l'ARAM aurait tout faussé).
+    assert "**Kills** : 5.0 · moyenne 5.0" in description
+
+
+async def test_file_sans_pseudo(bot, cmds, riot, ahri_normals, fake_lola) -> None:
+    """« $champion Ahri normal » : le 2e mot est la file, pas un pseudo."""
+    bot.db.add_player("Alice", "EUW", PA, 1)
+    bot.db.link_discord(PA, 1, 42)
+    it = FakeInteraction(bot)
+    await invoke(cmds, cmds.champion, it, "Ahri", "normal")
+    assert riot.match_id_filters == [(None, "normal")]
+    assert embeds_of(it.sent[0])[0].title == "📊  Ahri — Alice#EUW"
+
+
+async def test_aucune_partie_normale(bot, cmds, ahri_normals, fake_lola) -> None:
+    it = FakeInteraction(bot)
+    await invoke(cmds, cmds.champion, it, "Wukong", "Alice", "EUW", Choice(name="Normal", value="normal"))
+    assert it.sent[0]["content"] == (
+        "❌ Aucune partie de **Wukong** dans les 20 dernières normales de **Alice#EUW**."
+    )
 
 
 async def test_lee_sin_en_deux_mots(bot, cmds, ahri_games, fake_lola, monkeypatch) -> None:
