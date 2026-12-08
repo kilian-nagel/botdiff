@@ -296,20 +296,12 @@ class RiotAPI:
 
     # ── Match-V5 ────────────────────────────────────────────
     async def get_match_ids(
-        self,
-        puuid: str,
-        count: int = 5,
-        start: int = 0,
-        queue: int | None = None,
-        match_type: str | None = None,
+        self, puuid: str, count: int = 5, start: int = 0, queue: int | None = None
     ) -> list[str]:
-        """IDs des dernières parties ; `match_type` filtre par type Riot (« ranked », « normal »…)."""
         url = MATCH_V5_IDS_URL.format(region=self.region, puuid=puuid)
         params: dict[str, Any] = {"start": start, "count": count}
         if queue is not None:
             params["queue"] = queue
-        if match_type is not None:
-            params["type"] = match_type
         return await self._request(url, params=params)
 
     async def get_match_detail(self, match_id: str) -> dict[str, Any]:

@@ -13,7 +13,7 @@ from embeds.profile import build_profile_embed
 from embeds.utils import Champion
 from i18n import DEFAULT_LANGUAGE, t
 from lolalytics import Lolalytics, LolalyticsError
-from models import NORMAL_SR_QUEUES, QUEUE_RANKED_SOLO, Match, PlayerRef
+from models import NORMAL_SR_QUEUES, QUEUE_RANKED_SOLO, Match, PlayerRef, match_sort_key
 from ranks import find_solo_queue
 from riot_api import RiotAPI, RiotAPIError
 
@@ -26,9 +26,6 @@ HISTORY_MATCH_COUNT = 5
 CHAMPION_MATCH_COUNT = 20  # parties parcourues par /champion (de la file choisie)
 CHAMPION_QUEUE_RANKED = "ranked"  # classées Solo/Duo (par défaut)
 CHAMPION_QUEUE_NORMAL = "normal"  # normales de la Faille de l'invocateur
-# Riot range l'ARAM dans type=normal : on pagine pour trouver 20 normales de la Faille,
-# sans dépasser ce nombre de pages (chaque page coûte jusqu'à 20 requêtes de match).
-CHAMPION_NORMAL_MAX_PAGES = 3
 
 Message = tuple[list[discord.Embed], list[discord.File], discord.ui.View]
 
@@ -110,20 +107,16 @@ async def _recent_matches(riot: RiotAPI, puuid: str, queue: int) -> list[Match]:
 
 
 async def _recent_normal_sr_matches(riot: RiotAPI, puuid: str) -> list[Match]:
-    """Les CHAMPION_MATCH_COUNT dernières normales de la Faille (sans l'ARAM ni les modes spéciaux).
+    """Les CHAMPION_MATCH_COUNT dernières normales de la Faille (ni ARAM, ni Flex).
 
-    Le filtre Riot type=normal inclut l'ARAM : on remonte page par page jusqu'à en avoir assez,
-    dans la limite de CHAMPION_NORMAL_MAX_PAGES pages.
+    Une liste d'IDs par file (Riot filtre lui-même), puis les plus récentes toutes files confondues :
+    au plus 4 listes + 20 détails, sans jamais télécharger d'ARAM.
     """
-    found: list[Match] = []
-    for page in range(CHAMPION_NORMAL_MAX_PAGES):
-        ids = await riot.get_match_ids(
-            puuid, count=CHAMPION_MATCH_COUNT, start=page * CHAMPION_MATCH_COUNT, match_type="normal"
-        )
-        found += [m for m in await _fetch_matches(riot, ids) if m.queue_id in NORMAL_SR_QUEUES]
-        if len(found) >= CHAMPION_MATCH_COUNT or len(ids) < CHAMPION_MATCH_COUNT:
-            break
-    return found[:CHAMPION_MATCH_COUNT]
+    ids_by_queue = await asyncio.gather(
+        *(riot.get_match_ids(puuid, count=CHAMPION_MATCH_COUNT, queue=q) for q in sorted(NORMAL_SR_QUEUES))
+    )
+    ids = sorted({mid for ids in ids_by_queue for mid in ids}, key=match_sort_key, reverse=True)
+    return await _fetch_matches(riot, ids[:CHAMPION_MATCH_COUNT])
 
 
 async def load_champion_comparison(

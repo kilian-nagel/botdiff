@@ -92,7 +92,7 @@ async def test_comparaison(bot, cmds, ahri_games, fake_lola) -> None:
 
 async def test_classees_par_defaut(bot, cmds, riot, ahri_games, fake_lola) -> None:
     await invoke(cmds, cmds.champion, FakeInteraction(bot), "Ahri", "Alice", "EUW")
-    assert riot.match_id_filters == [(420, None)]
+    assert riot.match_id_queues == [420]
 
 
 @pytest.fixture
@@ -111,7 +111,7 @@ async def test_parties_normales(bot, cmds, riot, ahri_normals, fake_lola) -> Non
     it = FakeInteraction(bot)
     await invoke(cmds, cmds.champion, it, "Ahri", "Alice", "EUW", Choice(name="Normal", value="normal"))
 
-    assert riot.match_id_filters == [(None, "normal")]
+    assert riot.match_id_queues == [400, 430, 480, 490]
     description = embeds_of(it.sent[0])[0].description
     # L'ARAM n'est pas comptée dans les parties parcourues.
     assert "**2 parties** sur Ahri parmi les 2 dernières normales" in description
@@ -119,32 +119,32 @@ async def test_parties_normales(bot, cmds, riot, ahri_normals, fake_lola) -> Non
     assert "**Kills** : 5.0 · moyenne 5.0" in description
 
 
-async def test_normales_au_dela_des_aram(bot, cmds, riot, monkeypatch, fake_lola) -> None:
-    """Un joueur qui fait surtout de l'ARAM : on remonte plus loin pour trouver 20 normales de la Faille."""
+async def test_normales_sans_telecharger_les_aram(bot, cmds, riot, monkeypatch, fake_lola) -> None:
+    """Joueur qui fait surtout de l'ARAM : une liste par file normale, puis les 20 plus récentes seulement."""
     ids = []
     for i in range(70):
         match_id = f"EUW1_{1000 - i}"
-        queue = 400 if i % 2 else 450  # une ARAM sur deux
+        queue = (400, 490)[i % 4 // 2] if i % 2 else 450  # une ARAM sur deux, Draft et Quickplay mêlées
         monkeypatch.setitem(MATCHES, match_id, _game(match_id, "Ahri", 5, 5, 5, queue=queue))
         ids.append(match_id)
     riot.match_ids[PA] = ids
     it = FakeInteraction(bot)
     await invoke(cmds, cmds.champion, it, "Ahri", "Alice", "EUW", Choice(name="Normal", value="normal"))
 
-    assert riot.match_id_filters == [(None, "normal")] * 2  # 2 pages de 20 suffisent
+    assert riot.match_id_queues == [400, 430, 480, 490]
+    assert riot.calls["match_detail"] == 20  # aucune ARAM téléchargée
     assert "**20 parties** sur Ahri parmi les 20 dernières normales" in embeds_of(it.sent[0])[0].description
 
 
-async def test_normales_pages_limitees(bot, cmds, riot, monkeypatch, fake_lola) -> None:
-    """Que de l'ARAM : on s'arrête après CHAMPION_NORMAL_MAX_PAGES pages."""
-    ids = [f"EUW1_{1000 - i}" for i in range(100)]
+async def test_que_des_aram(bot, cmds, riot, monkeypatch, fake_lola) -> None:
+    ids = [f"EUW1_{1000 - i}" for i in range(30)]
     for match_id in ids:
         monkeypatch.setitem(MATCHES, match_id, _game(match_id, "Ahri", 5, 5, 5, queue=450))
     riot.match_ids[PA] = ids
     it = FakeInteraction(bot)
     await invoke(cmds, cmds.champion, it, "Ahri", "Alice", "EUW", Choice(name="Normal", value="normal"))
 
-    assert len(riot.match_id_filters) == 3
+    assert riot.calls["match_detail"] == 0
     assert it.sent[0]["content"].startswith("❌ Aucune partie de **Ahri**")
 
 
@@ -154,7 +154,7 @@ async def test_file_sans_pseudo(bot, cmds, riot, ahri_normals, fake_lola) -> Non
     bot.db.link_discord(PA, 1, 42)
     it = FakeInteraction(bot)
     await invoke(cmds, cmds.champion, it, "Ahri", "normal")
-    assert riot.match_id_filters == [(None, "normal")]
+    assert riot.match_id_queues == [400, 430, 480, 490]
     assert embeds_of(it.sent[0])[0].title == "📊  Ahri — Alice#EUW"
 
 
