@@ -1,0 +1,125 @@
+"""Alerte « en game » : un joueur suivi vient de lancer une partie (Spectator-V5)."""
+
+from __future__ import annotations
+
+import pytest
+
+from cogs.tracking import TrackingCog
+from models import LiveGame
+from riot_api import RiotAPI, RiotAPIError
+
+from .conftest import CHANNEL_2, CHANNEL_ID, GUILD_2, GUILD_ID, PA, PB, embeds_of, make_live_game, variants_of
+
+AHRI, WUKONG = 103, 62
+
+
+async def test_alerte_quand_un_joueur_lance_une_partie(tracked_bot, tracking, riot, channel, db) -> None:
+    db.update_rank(PA, GUILD_ID, "GOLD", "I", 50)
+    db.update_streak(PA, GUILD_ID, 3)
+    riot.live_games[PA] = make_live_game(1, [(PA, AHRI, 100), ("x", WUKONG, 200)])
+
+    await tracking.run_cycle()
+
+    (alert,) = channel.sent
+    assert alert["content"] in variants_of("game_started", names="**Alice#EUW**")
+    embed = embeds_of(alert)[0]
+    assert embed.title == "🎮  Partie en cours"
+    assert embed.description == "🔹 **Alice#EUW** — Ahri  •  Gold I  •  🔥 3 victoires d'affilée"
+    assert embed.footer.text == "Classée Solo/Duo"
+    assert embed.thumbnail.url.endswith("/99.1.1/img/champion/Ahri.png")
+    assert embed.timestamp is not None
+
+
+async def test_une_seule_alerte_par_partie(tracked_bot, tracking, riot, channel) -> None:
+    riot.live_games[PA] = make_live_game(1, [(PA, AHRI, 100)])
+    await tracking.run_cycle()
+    await tracking.run_cycle()
+    # Même après un redémarrage : la partie annoncée est gardée en base.
+    await TrackingCog(tracked_bot).run_cycle()
+    assert len(channel.sent) == 1
+
+    riot.live_games[PA] = make_live_game(2, [(PA, AHRI, 100)])
+    await tracking.run_cycle()
+    assert len(channel.sent) == 2
+
+
+async def test_joueurs_suivis_dans_la_meme_partie(tracked_bot, tracking, riot, channel) -> None:
+    game = make_live_game(1, [(PA, AHRI, 100), (PB, WUKONG, 200)])
+    riot.live_games = {PA: game, PB: game}
+
+    await tracking.run_cycle()
+
+    (alert,) = channel.sent
+    assert alert["content"] in variants_of("game_started_many", names="**Alice#EUW**, **Bob#EUW**")
+    assert embeds_of(alert)[0].description == (
+        "🔹 **Alice#EUW** — Ahri  •  Non classé\n"
+        "🔸 **Bob#EUW** — Wukong  •  Non classé\n\n"
+        "⚔️ Dans des équipes opposées"
+    )
+
+
+async def test_champion_inconnu(tracked_bot, tracking, riot, channel) -> None:
+    riot.live_games[PA] = make_live_game(1, [(PA, 9999, 100)], queue=450)
+    await tracking.run_cycle()
+    embed = embeds_of(channel.sent[0])[0]
+    assert embed.description.startswith("🔹 **Alice#EUW** — #9999")
+    assert embed.footer.text == "ARAM"
+    assert embed.thumbnail.url is None
+
+
+@pytest.mark.parametrize(
+    "game",
+    [
+        make_live_game(1, [(PA, AHRI, 100)], queue=0, game_type="CUSTOM_GAME"),
+        {**make_live_game(1, [(PA, AHRI, 100)], queue=0), "gameMode": "PRACTICETOOL"},
+    ],
+)
+async def test_pas_d_alerte_pour_les_parties_personnalisees(
+    tracked_bot, tracking, riot, channel, game
+) -> None:
+    riot.live_games[PA] = game
+    await tracking.run_cycle()
+    assert channel.sent == []
+
+
+async def test_erreur_spectator_n_empeche_pas_les_autres(tracked_bot, tracking, riot, channel) -> None:
+    riot.fail_live[PA] = RiotAPIError(500, "boom")
+    riot.live_games[PB] = make_live_game(1, [(PB, AHRI, 100)])
+    await tracking.run_cycle()
+    (alert,) = channel.sent
+    assert alert["content"] in variants_of("game_started", names="**Bob#EUW**")
+
+
+async def test_un_appel_spectator_par_joueur_et_par_cycle(bot, db, riot, tracking) -> None:
+    for guild, chan in ((GUILD_ID, CHANNEL_ID), (GUILD_2, CHANNEL_2)):
+        db.add_player("Alice", "EUW", PA, guild)
+        db.set_channel(guild, chan)
+    await tracking.run_cycle()
+    assert riot.calls["live"] == 1
+
+
+async def test_get_active_game_404_veut_dire_pas_en_partie(monkeypatch) -> None:
+    client = RiotAPI("key", rate_limits=[])
+    urls = []
+
+    async def not_found(url, params=None):
+        urls.append(url)
+        raise RiotAPIError(404, "Data not found")
+
+    monkeypatch.setattr(client, "_request", not_found)
+    assert await client.get_active_game("euw1", "p-1") is None
+    assert urls == ["https://euw1.api.riotgames.com/lol/spectator/v5/active-games/by-summoner/p-1"]
+
+    async def server_error(url, params=None):
+        raise RiotAPIError(503, "down")
+
+    monkeypatch.setattr(client, "_request", server_error)
+    with pytest.raises(RiotAPIError):
+        await client.get_active_game("euw1", "p-1")
+
+
+def test_partie_en_cours_depuis_l_api() -> None:
+    game = LiveGame.from_api({**make_live_game(7, [(PA, AHRI, 100)]), "gameStartTime": 0})
+    assert game.game_id == 7 and game.queue_id == 420 and game.started_at is None
+    assert game.participant(PA).champion_id == AHRI
+    assert game.worth_an_alert

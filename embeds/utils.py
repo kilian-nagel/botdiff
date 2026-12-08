@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
+from dataclasses import dataclass
 
 import aiohttp
 
@@ -13,6 +14,7 @@ logger = logging.getLogger("botdiff.embeds.utils")
 
 # ── URLs ────────────────────────────────────────────────────
 DDRAGON_VERSION_URL = "https://ddragon.leagueoflegends.com/api/versions.json"
+DDRAGON_CHAMPIONS_URL = "https://ddragon.leagueoflegends.com/cdn/{version}/data/en_US/champion.json"
 DDRAGON_CHAMPION_ICON = "https://ddragon.leagueoflegends.com/cdn/{version}/img/champion/{champion}.png"
 DDRAGON_PROFILE_ICON = "https://ddragon.leagueoflegends.com/cdn/{version}/img/profileicon/{icon_id}.png"
 DDRAGON_ITEM_ICON = "https://ddragon.leagueoflegends.com/cdn/{version}/img/item/{item_id}.png"
@@ -116,3 +118,31 @@ async def get_ddragon_version() -> str:
     except Exception as exc:
         logger.warning("Impossible de récupérer la version Data Dragon : %s", exc)
     return _ddragon_version
+
+
+# ── Champions par identifiant numérique (Spectator-V5 ne donne que championId) ──
+@dataclass(frozen=True)
+class Champion:
+    key: str  # nom de fichier Data Dragon (ex : MonkeyKing)
+    name: str  # nom affiché (ex : Wukong)
+
+
+_champions: dict[int, Champion] = {}
+_champions_version = ""
+
+
+async def get_champions() -> dict[int, Champion]:
+    """Table championId → champion, rechargée quand la version Data Dragon change."""
+    global _champions, _champions_version
+    version = await get_ddragon_version()
+    if _champions and version == _champions_version:
+        return _champions
+    try:
+        async with get_session().get(DDRAGON_CHAMPIONS_URL.format(version=version)) as resp:
+            if resp.status == 200:
+                data = (await resp.json()).get("data", {})
+                _champions = {int(c["key"]): Champion(c["id"], c["name"]) for c in data.values()}
+                _champions_version = version
+    except Exception as exc:
+        logger.warning("Impossible de récupérer la liste des champions : %s", exc)
+    return _champions

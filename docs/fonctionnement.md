@@ -11,6 +11,15 @@ Toutes les **2 minutes**, le bot regarde les 5 dernières parties de chaque joue
 - Un serveur sans salon d'alerte (`/setup_channel`) n'est pas suivi : aucune requête n'est faite pour lui.
 - Une erreur sur un joueur (compte introuvable, API indisponible) n'empêche pas le traitement des autres.
 
+## Alerte en game
+
+Quand un joueur suivi lance une partie, le bot le signale dans le salon d'alerte (API Riot Spectator-V5, au même rythme que le suivi : toutes les 2 minutes). Une phrase au-dessus, puis une ligne par joueur suivi dans la partie : champion, rang Solo/Duo et série en cours à partir de 3 parties. Le pied de l'alerte donne la file de jeu et l'heure de début.
+
+- Si plusieurs joueurs suivis sont dans **la même partie**, il n'y a qu'une alerte. S'ils sont dans des équipes opposées, elle le précise (⚔️).
+- Chaque partie n'est annoncée qu'une fois, même si le bot redémarre pendant qu'elle se joue.
+- Pas d'alerte pour les parties personnalisées, l'outil d'entraînement et les tutoriels.
+- Une partie déjà commencée quand on ajoute le joueur (ou quand le bot démarre) est annoncée aussi.
+
 ## Alerte de fin de partie
 
 Pour chaque partie terminée, une alerte est postée dans le salon d'alerte. La phrase au-dessus des cartes dépend du résultat : « 🏆 GG **Faker#T1**, une de plus dans la poche ! » après une victoire, « 💀 **Faker#T1** a perdu. C'est la faute de la jungle, évidemment. » après une défaite. Si des joueurs suivis étaient dans des équipes opposées, la phrase reste neutre. Les remakes ne donnent pas d'alerte.
@@ -131,7 +140,8 @@ Les noms des commandes (`/add`, `/history`…) restent les mêmes dans les deux 
 
 - Les requêtes respectent les limites de débit de la clé (`RIOT_RATE_LIMITS`). Si Riot renvoie quand même une erreur 429, le bot attend le délai demandé (`Retry-After`).
 - Un joueur suivi sur plusieurs serveurs Discord n'est interrogé qu'une fois par cycle, et les parties terminées sont gardées en cache.
-- Tous les joueurs suivis doivent être sur le même serveur de jeu (`RIOT_PLATFORM`). Un joueur d'un autre serveur de la même région (EUNE avec EUW, par exemple) aura ses parties détectées, mais pas son rang.
+- Chaque cycle fait **2 requêtes par joueur suivi** (dernières parties et partie en cours), plus le détail des parties terminées et les rangs. Avec une clé de développement (100 requêtes par 2 minutes), au-delà d'une quarantaine de joueurs, le limiteur étale les requêtes et les alertes arrivent un peu plus tard.
+- Tous les joueurs suivis doivent être sur le même serveur de jeu (`RIOT_PLATFORM`). Un joueur d'un autre serveur de la même région (EUNE avec EUW, par exemple) aura ses parties détectées, mais pas son rang ni l'alerte en game.
 - Une clé API **de développement** expire toutes les 24 h. Pour un usage permanent, il faut une clé personnelle ou de production.
 
 ## Journal des commandes et des événements

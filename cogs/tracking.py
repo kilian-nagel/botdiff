@@ -19,12 +19,13 @@ from discord.ext import commands, tasks
 from database import GameStats, TrackedPlayer
 from embeds.goals import build_goals_embed
 from embeds.leaderboard import build_week_embeds
+from embeds.live import build_live_embed
 from embeds.match import build_match_embed, intro_key
 from embeds.session import build_session_embed
 from goals import Goal, GoalStatus, State, evaluate, player_rank, target_label, total_lp
 from i18n import DEFAULT_LANGUAGE, t, variant
 from leaderboard import TIMEZONE, Week, counts_for_leaderboard
-from models import Match, match_sort_key
+from models import LiveGame, Match, match_sort_key
 from ranks import Rank, RankChange, detect_rank_change, find_solo_queue, lp_delta, lp_line
 from riot_api import RiotAPIError
 from sessions import finished_sessions, worth_a_recap
@@ -82,8 +83,17 @@ class CycleCache:
 
         return await self._get(("rank", puuid), fetch)
 
-    async def prefetch_match_ids(self, puuids: set[str]) -> None:
-        await asyncio.gather(*(self.match_ids(p) for p in puuids), return_exceptions=True)
+    async def active_game(self, puuid: str) -> LiveGame | None:
+        return await self._get(
+            ("live", puuid), lambda: self.bot.riot.get_active_game(self.bot.platform, puuid)
+        )
+
+    async def prefetch(self, puuids: set[str]) -> None:
+        await asyncio.gather(
+            *(self.match_ids(p) for p in puuids),
+            *(self.active_game(p) for p in puuids),
+            return_exceptions=True,
+        )
 
 
 class TrackingCog(commands.Cog):
@@ -204,7 +214,7 @@ class TrackingCog(commands.Cog):
         cache = CycleCache(self.bot)
         channels = {gid: self._alert_channel(gid) for gid in by_guild}
         active = {p.puuid for p in players if channels[p.guild_id] is not None}
-        await cache.prefetch_match_ids(active)
+        await cache.prefetch(active)
 
         for guild_id, guild_players in by_guild.items():
             channel = channels[guild_id]
@@ -214,6 +224,10 @@ class TrackingCog(commands.Cog):
                 await self._process_guild(guild_id, guild_players, channel, cache)
             except Exception:
                 logger.exception("Erreur inattendue pour le serveur %s", guild_id)
+            try:
+                await self._post_live_alerts(guild_id, guild_players, channel, cache)
+            except Exception:
+                logger.exception("Erreur inattendue (alerte en game) pour le serveur %s", guild_id)
             try:
                 await self._post_session_recaps(guild_id, guild_players, channel, now or time.time())
             except Exception:
@@ -401,6 +415,45 @@ class TrackingCog(commands.Cog):
                 await channel.send(tilt_message(player, lang, index))
             except discord.HTTPException as exc:
                 logger.error("Impossible d'envoyer l'alerte tilt : %s", exc)
+
+    async def _post_live_alerts(
+        self, guild_id: int, players: list[TrackedPlayer], channel: Any, cache: CycleCache
+    ) -> None:
+        """Une alerte par partie qui vient de commencer (les joueurs suivis d'une même partie ensemble)."""
+        games: dict[int, LiveGame] = {}
+        new_players: dict[int, list[TrackedPlayer]] = defaultdict(list)
+        for player in players:
+            try:
+                game = await cache.active_game(player.puuid)
+            except RiotAPIError as exc:
+                logger.error("Erreur API (partie en cours) pour %s : %s", player.ref.display, exc)
+                continue
+            if game is None or game.game_id == player.live_game_id:
+                continue
+            # Retenue même sans alerte (partie personnalisée…) : on ne la redemande pas à Riot pour rien.
+            self.bot.db.update_live_game(player.puuid, guild_id, game.game_id)
+            player.live_game_id = game.game_id
+            if game.worth_an_alert:
+                games[game.game_id] = game
+                new_players[game.game_id].append(player)
+
+        lang = self.bot.db.get_language(guild_id)
+        for game_id, game in games.items():
+            game_players = new_players[game_id]
+            names = ", ".join(f"**{p.ref.display}**" for p in game_players)
+            key = "game_started_many" if len(game_players) > 1 else "game_started"
+            intro = self.bot.variants.pick(guild_id, lang, key, names=names)
+            embed = await build_live_embed(game, game_players, lang)
+            try:
+                await channel.send(content=intro, embed=embed)
+                log_event(
+                    "live_alert",
+                    game_id=game_id,
+                    guild_id=guild_id,
+                    players=[p.ref.display for p in game_players],
+                )
+            except discord.HTTPException as exc:
+                logger.error("Impossible d'envoyer l'alerte en game (partie %s) : %s", game_id, exc)
 
     async def _post_session_recaps(
         self, guild_id: int, players: list[TrackedPlayer], channel: Any, now: float

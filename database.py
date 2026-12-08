@@ -9,6 +9,7 @@ Tables :
 
 tracked_players.session_recap_at : fin de la dernière partie prise en compte par les récaps
 de session (voir sessions.py) ; match_results.duration sert à découper les sessions.
+tracked_players.live_game_id : dernière partie en cours annoncée (alerte « en game »).
 
 Le schéma est versionné avec PRAGMA user_version (voir MIGRATIONS).
 """
@@ -41,6 +42,7 @@ class TrackedPlayer:
     solo_rank: str | None = None
     solo_lp: int | None = None
     discord_id: int | None = None  # membre Discord lié au compte
+    live_game_id: int | None = None  # dernière partie en cours annoncée
 
     @property
     def ref(self) -> PlayerRef:
@@ -224,6 +226,10 @@ def _migration_9_sessions(conn: sqlite3.Connection) -> None:
     conn.execute("ALTER TABLE tracked_players ADD COLUMN session_recap_at INTEGER")
 
 
+def _migration_10_live_game(conn: sqlite3.Connection) -> None:
+    conn.execute("ALTER TABLE tracked_players ADD COLUMN live_game_id INTEGER")
+
+
 # L'index + 1 de chaque migration est la version de schéma qu'elle produit.
 MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [
     _migration_1_initial,
@@ -235,6 +241,7 @@ MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [
     _migration_7_goals,
     _migration_8_match_stats,
     _migration_9_sessions,
+    _migration_10_live_game,
 ]
 
 _GOAL_COLUMNS = (
@@ -244,7 +251,8 @@ _GOAL_COLUMNS = (
 _GOAL_UPDATABLE = {"start_lp", "last_lp", "last_played_at", "status", "achieved_at", "close_alert_sent"}
 
 _PLAYER_COLUMNS = (
-    "riot_id, tag, puuid, guild_id, last_match_id, streak, solo_tier, solo_rank, solo_lp, discord_id"
+    "riot_id, tag, puuid, guild_id, last_match_id, streak, solo_tier, solo_rank, solo_lp, discord_id,"
+    " live_game_id"
 )
 
 
@@ -349,6 +357,13 @@ class Database:
             self.conn.execute(
                 "UPDATE tracked_players SET last_match_id=? WHERE puuid=? AND guild_id=?",
                 (match_id, puuid, guild_id),
+            )
+
+    def update_live_game(self, puuid: str, guild_id: int, game_id: int) -> None:
+        with self.conn:
+            self.conn.execute(
+                "UPDATE tracked_players SET live_game_id=? WHERE puuid=? AND guild_id=?",
+                (game_id, puuid, guild_id),
             )
 
     def update_streak(self, puuid: str, guild_id: int, streak: int) -> None:

@@ -327,6 +327,12 @@ MESSAGES: dict[str, dict[str, str]] = {
         "fr": "🎭 Champion le plus joué : **{champion}** ({wins}V / {losses}D)",
         "en": "🎭 Most played: **{champion}** ({wins}W / {losses}L)",
     },
+    # ── Alerte « en game » ─────────────────────────────────
+    "live_title": {"fr": "🎮  Partie en cours", "en": "🎮  Game in progress"},
+    "live_unranked": {"fr": "Non classé", "en": "Unranked"},
+    "live_win_streak": {"fr": "🔥 {count} victoires d'affilée", "en": "🔥 {count}-game win streak"},
+    "live_lose_streak": {"fr": "🥶 {count} défaites d'affilée", "en": "🥶 {count}-game losing streak"},
+    "live_opposite_teams": {"fr": "⚔️ Dans des équipes opposées", "en": "⚔️ On opposite teams"},
     # ── Files de jeu ───────────────────────────────────────
     "queue_420": {"fr": "Classée Solo/Duo", "en": "Ranked Solo/Duo"},
     "queue_440": {"fr": "Classée Flex", "en": "Ranked Flex"},

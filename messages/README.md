@@ -25,6 +25,8 @@ Le bot se moque gentiment, pour faire rire le salon : les autres lisent l'alerte
 
 | Fichier | Quand | Paramètres |
 | --- | --- | --- |
+| `game_started` | Alerte en game : un joueur suivi lance une partie | `{names}` : pseudo déjà en gras |
+| `game_started_many` | Pareil, plusieurs joueurs suivis dans la même partie | `{names}` : pseudos en gras, séparés par des virgules |
 | `game_won` / `game_lost` | Première ligne de l'alerte de fin de partie : victoire / défaite (un joueur) | `{names}` : pseudo déjà en gras |
 | `game_won_many` / `game_lost_many` | Pareil, plusieurs joueurs suivis dans la même équipe | `{names}` : pseudos en gras, séparés par des virgules |
 | `game_finished_many` | Plusieurs joueurs suivis dans des équipes opposées : phrase neutre | `{names}` |
