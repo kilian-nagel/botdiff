@@ -20,6 +20,8 @@ Quand un joueur suivi lance une partie, le bot le signale dans le salon d'alerte
 - Pas d'alerte pour les parties personnalisées, l'outil d'entraînement et les tutoriels.
 - Une partie déjà commencée quand on ajoute le joueur (ou quand le bot démarre) est annoncée aussi.
 
+![Alerte en game](images/live.png){ width="560" }
+
 ## Alerte de fin de partie
 
 Pour chaque partie terminée, une alerte est postée dans le salon d'alerte. La phrase au-dessus des cartes dépend du résultat : « 🏆 GG **Faker#T1**, une de plus dans la poche ! » après une victoire, « 💀 **Faker#T1** a perdu. C'est la faute de la jungle, évidemment. » après une défaite. Si des joueurs suivis étaient dans des équipes opposées, la phrase reste neutre. Les remakes ne donnent pas d'alerte.
@@ -35,7 +37,7 @@ Chaque carte contient :
 - une image avec les objets et les sorts d'invocateur ;
 - la file de jeu et la durée.
 
-<img src="images/alerte.png" alt="Alerte de fin de partie" width="560">
+![Alerte de fin de partie](images/alerte.png){ width="560" }
 
 Sous l'alerte, des boutons :
 
@@ -45,7 +47,7 @@ Sous l'alerte, des boutons :
 
 Les boutons marchent encore après un redémarrage du bot.
 
-<img src="images/details.png" alt="Bouton Détails" width="520">
+![Bouton Détails](images/details.png){ width="520" }
 
 ## Rangs
 
@@ -55,7 +57,7 @@ Le rang Solo/Duo n'est vérifié qu'après une **partie classée Solo/Duo**. Qua
 - 🏆 changement de tier vers le haut (Gold I → Platinum IV), avec une bannière image ;
 - 📉 rank down, 💀 descente de tier, avec un petit mot de soutien.
 
-<img src="images/rang.png" alt="Changement de tier" width="520">
+![Changement de tier](images/rang.png){ width="520" }
 
 Les LP sont comparés en cumulé, donc une montée de division compte bien comme un gain (Gold II 90 LP → Gold I 10 LP = +20 LP).
 
@@ -63,7 +65,7 @@ Les LP sont comparés en cumulé, donc une montée de division compte bien comme
 
 À la **4ᵉ défaite d'affilée**, le bot poste une alerte tilt (« quelqu'un lui prend son clavier », « pose la souris, va boire un verre d'eau »…). Une seule fois par série : pas de nouvelle alerte à la 5ᵉ, 6ᵉ…
 
-<img src="images/tilt.png" alt="Alerte tilt" width="560"> Les remakes (moins de 4 minutes) sont ignorés : pas d'alerte, et ils ne comptent ni dans les séries ni dans le tilt.
+![Alerte tilt](images/tilt.png){ width="560" } Les remakes (moins de 4 minutes) sont ignorés : pas d'alerte, et ils ne comptent ni dans les séries ni dans le tilt.
 
 ## Récap de session
 
@@ -79,7 +81,7 @@ Quand un joueur arrête de jouer, le bot raconte sa soirée. Une **session**, ce
 - le nombre de parties, victoires et défaites, et la suite des résultats (✅✅❌❌❌❌) ;
 - les LP gagnés ou perdus en classée Solo/Duo, le temps passé en partie, le champion le plus joué.
 
-<img src="images/session.png" alt="Récap de session" width="520">
+![Récap de session](images/session.png){ width="520" }
 
 Comme le classement, le récap ne compte que les classées et les normales : une ARAM ne prolonge pas une session. Une session terminée depuis plus de 12 h (bot arrêté pendant la nuit, par exemple) n'a pas de récap, et les parties jouées avant la mise en place de la fonctionnalité non plus.
 
@@ -159,7 +161,7 @@ EVT {"type":"match_alert","match_id":"EUW1_123","guild_id":1,"players":"['Bob#EU
 - `src` : `slash` ou `prefix` (commandes « $ »).
 - Durées : `ms` est la durée totale vue par l'utilisateur (du clic à la réponse), `bot_ms` le traitement par le bot (réponse comprise), `discord_ms` le délai entre le clic et la réception par le bot (commandes slash uniquement).
 - `status` : `ok`, `user_error` (erreur expliquée à l'utilisateur, `error` contient la clé du message) ou `error` (bug, le détail est aussi dans les logs `ERROR`).
-- Événements : `match_alert` (alerte de partie envoyée), `weekly_recap` (classement hebdo), `goal_reminder` (point objectifs), `session_recap` (récap de session).
+- Événements : `match_alert` (alerte de partie envoyée), `live_alert` (alerte en game envoyée), `weekly_recap` (classement hebdo), `goal_reminder` (point objectifs), `session_recap` (récap de session).
 
 Toutes les minutes, une ligne `RIOT {json}` résume l'utilisation de l'API Riot depuis la précédente :
 

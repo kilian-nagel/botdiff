@@ -18,8 +18,9 @@ from embeds import utils as embed_utils
 from embeds.goals import build_goals_embed
 from embeds.leaderboard import build_week_embeds
 from embeds.match import build_match_embed, intro_key
+from embeds.players import build_list_embed
 from embeds.session import build_session_embed
-from embeds.utils import COLOR_INFO, Champion, champion_choices, find_champion
+from embeds.utils import Champion, champion_choices, find_champion
 from goals import (
     DIVISIONS,
     GOAL_TIERS,
@@ -200,19 +201,7 @@ class CommandsCog(commands.Cog):
         if not players:
             await interaction.response.send_message(t(lang, "list_empty"))
             return
-        embed = discord.Embed(
-            title=t(lang, "list_title"),
-            description="\n".join(
-                f"• **{p.ref.display}**" + (f" — <@{p.discord_id}>" if p.discord_id else "") for p in players
-            ),
-            color=COLOR_INFO,
-        )
-        linked = sum(1 for p in players if p.discord_id)
-        footer = t(lang, "list_footer", count=len(players))
-        if linked:
-            footer += t(lang, "list_footer_linked", count=linked)
-        embed.set_footer(text=footer)
-        await interaction.response.send_message(embed=embed)
+        await interaction.response.send_message(embed=build_list_embed(players, lang))
 
     @app_commands.guild_only()
     @app_commands.command(

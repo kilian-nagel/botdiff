@@ -2,17 +2,21 @@
 
 # BotDiff
 
-Bot Discord qui suit des comptes League of Legends. Il prévient quand un joueur lance une partie, et à la fin de chaque partie, il poste une alerte dans un salon : champion, KDA, CS, dégâts, objets et LP gagnés ou perdus. Il annonce aussi les changements de rang, les séries de victoires ou de défaites et les tilts, raconte la session de chacun quand il arrête de jouer, tient un classement de la semaine des joueurs suivis et suit les objectifs de rang de chacun.
+Discord bot that follows League of Legends accounts. It tells you when a player starts a game, and at the end of every game it posts an alert in a channel: champion, KDA, CS, damage, items and LP gained or lost. It also announces rank changes, win and lose streaks and tilts, tells the story of everyone's session when they stop playing, keeps a weekly leaderboard of the tracked players and tracks everyone's rank goals.
 
-**[➕ Ajouter BotDiff à ton serveur Discord](https://discord.com/oauth2/authorize?client_id=1483480810429485146&permissions=2147503104&integration_type=0&scope=bot+applications.commands)** · [📖 Documentation](https://obitw.github.io/botdiff/)
+**[➕ Add BotDiff to your Discord server](https://discord.com/oauth2/authorize?client_id=1483480810429485146&permissions=2147503104&integration_type=0&scope=bot+applications.commands)** · [📖 Documentation](https://obitw.github.io/botdiff/) · [🇫🇷 Documentation en français](https://obitw.github.io/botdiff/fr/)
 
-Les commandes marchent en slash (`/history`) ou avec le préfixe `$`, comme Mudae (`$history Faker#T1`). Le bot parle français ou anglais (`/language`).
+Commands work as slash commands (`/history`) or with the `$` prefix, like Mudae (`$history Faker#T1`). The bot speaks French (default) or English (`/language en`).
 
-## Aperçu
+## Preview
 
-<p align="center"><img src="docs/images/alerte.png" alt="Alerte de fin de partie" width="560"></p>
+<p align="center"><img src="docs/images/alerte.png" alt="End-of-game alert" width="560"></p>
 
 <table>
+  <tr>
+    <td align="center"><img src="docs/images/live.png" alt="Game started alert"><br>Game started alert</td>
+    <td align="center"><img src="docs/images/champion.png" alt="/champion"><br><code>/champion</code></td>
+  </tr>
   <tr>
     <td align="center"><img src="docs/images/profile.png" alt="/profile"><br><code>/profile</code></td>
     <td align="center"><img src="docs/images/history.png" alt="/history"><br><code>/history</code></td>
@@ -22,55 +26,55 @@ Les commandes marchent en slash (`/history`) ou avec le préfixe `$`, comme Muda
     <td align="center"><img src="docs/images/goals.png" alt="/goals"><br><code>/goals</code></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/images/details.png" alt="Bouton Détails"><br>Bouton 📊 Détails</td>
-    <td align="center"><img src="docs/images/rang.png" alt="Changement de rang"><br>Changement de rang</td>
+    <td align="center"><img src="docs/images/details.png" alt="Details button"><br>📊 Details button</td>
+    <td align="center"><img src="docs/images/rang.png" alt="Rank change"><br>Rank change</td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/images/session.png" alt="Récap de session"><br>Récap de session</td>
-    <td align="center"><img src="docs/images/tilt.png" alt="Alerte tilt"><br>Alerte tilt</td>
+    <td align="center"><img src="docs/images/session.png" alt="Session recap"><br>Session recap</td>
+    <td align="center"><img src="docs/images/tilt.png" alt="Tilt alert"><br>Tilt alert</td>
   </tr>
 </table>
 
-<sub>Rendus générés par le code du bot avec des joueurs fictifs (<code>python -m tools.apercus</code>).</sub>
+<sub>Rendered by the bot's own code with fictional players (<code>python -m tools.apercus</code>).</sub>
 
-## Démarrage rapide
+## Quick start
 
-Le plus simple : [inviter le bot](https://discord.com/oauth2/authorize?client_id=1483480810429485146&permissions=2147503104&integration_type=0&scope=bot+applications.commands), puis `/setup_channel` dans le salon des alertes et `/add Faker T1` pour chaque joueur à suivre.
+The easiest way: [invite the bot](https://discord.com/oauth2/authorize?client_id=1483480810429485146&permissions=2147503104&integration_type=0&scope=bot+applications.commands), then `/setup_channel` in the alert channel and `/add Faker T1` for each player to follow.
 
-Pour héberger ta propre instance :
+To host your own instance:
 
 ```bash
-cp .env.example .env   # renseigner DISCORD_TOKEN et RIOT_API_KEY
+cp .env.example .env   # fill in DISCORD_TOKEN and RIOT_API_KEY
 docker compose up -d
 ```
 
-Puis, sur Discord : `/setup_channel` dans le salon des alertes, et `/add Faker T1` pour chaque joueur à suivre.
+Then, on Discord: `/setup_channel` in the alert channel, and `/add Faker T1` for each player to follow.
 
-## Commandes
+## Commands
 
-| Slash | Avec `$` | À quoi ça sert |
+| Slash | With `$` | What it does |
 | --- | --- | --- |
-| `/add` | `$add Faker#T1` | Suivre un joueur |
-| `/remove` | `$remove Faker` | Ne plus suivre un joueur |
-| `/list` | `$list` | Liste des joueurs suivis |
-| `/link` | `$link Faker` | Lier un compte suivi à un membre Discord |
-| `/unlink` | `$unlink Faker` | Retirer cette liaison |
-| `/history` | `$history` | 5 dernières parties (sans pseudo : ton compte lié) |
-| `/profile` | `$profile` | Rangs, moyennes, champions favoris |
-| `/champion` | `$champion Ahri` | Tes stats sur un champion face à la moyenne de ton rang (lolalytics) |
-| `/leaderboard` | `$leaderboard last week` | Classement de la semaine |
-| `/goal` | `$goal set platinum IV 31/12` | Objectifs de rang : se fixer, voir (`show`), tout le serveur (`all`), abandonner (`remove`) |
-| `/setup_channel` 🔒 | `$setup_channel` | Choisir le salon des alertes |
-| `/language` 🔒 | `$language en` | Langue du bot sur le serveur |
-| `/test_alert` 🔒 | `$test_alert Faker#T1 session` | Tester le rendu d'une alerte (fin de partie ou récap de session) |
+| `/add` | `$add Faker#T1` | Track a player |
+| `/remove` | `$remove Faker` | Stop tracking a player |
+| `/list` | `$list` | List the tracked players |
+| `/link` | `$link Faker` | Link a tracked account to a Discord member |
+| `/unlink` | `$unlink Faker` | Remove that link |
+| `/history` | `$history` | Last 5 games (without a name: your linked account) |
+| `/profile` | `$profile` | Ranks, averages, favorite champions |
+| `/champion` | `$champion Ahri` | Your stats on a champion against the average at your rank (lolalytics) |
+| `/leaderboard` | `$leaderboard last week` | This week's leaderboard |
+| `/goal` | `$goal set platinum IV 31/12` | Rank goals: set one, see one (`show`), whole server (`all`), give up (`remove`) |
+| `/setup_channel` 🔒 | `$setup_channel` | Choose the alert channel |
+| `/language` 🔒 | `$language en` | Bot language on the server |
+| `/test_alert` 🔒 | `$test_alert Faker#T1 session` | Preview an alert (end of game or session recap) |
 
-🔒 : réservé aux membres qui ont la permission « Gérer le serveur ». **Toutes** les commandes marchent avec `$`.
+🔒: restricted to members with the "Manage Server" permission. **Every** command works with `$`.
 
 ## Documentation
 
-📖 **Documentation en ligne : https://obitw.github.io/botdiff/**
+📖 **Online documentation: https://obitw.github.io/botdiff/** (English, with a French version)
 
-- [Commandes](docs/commandes.md) : chaque commande en détail, et comment écrire les arguments avec `$`
-- [Fonctionnement](docs/fonctionnement.md) : alertes, rangs, tilt, récap de session, classement, objectifs de rang, comptes liés, langue
-- [Installation et déploiement](docs/installation.md) : configuration, Docker, CI/CD, secrets, annonces #github
-- [Développement](docs/developpement.md) : architecture, tests, ajouter une commande, traductions, migrations, contribuer
+- [Commands](docs/commands.md): every command in detail, and how to write the arguments with `$`
+- [How it works](docs/how-it-works.md): alerts, ranks, tilt, session recap, leaderboard, rank goals, linked accounts, language
+- [Installation and deployment](docs/installation.md): configuration, Docker, CI/CD, secrets, #github announcements
+- [Development](docs/development.md): architecture, tests, adding a command, translations, migrations, contributing

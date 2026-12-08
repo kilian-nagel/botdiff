@@ -32,7 +32,7 @@ cogs/tracking.py      boucle de suivi (toutes les 2 min), alertes, rangs, tilt, 
 services.py           chargement profil / historique, erreurs montrées à l'utilisateur
 riot_api.py           client de l'API Riot : limiteur de débit, cache des parties
 lolalytics.py         moyennes par champion, rang et poste lues sur lolalytics.com (/champion)
-models.py             données d'un match (Match, Participant, PlayerRef)
+models.py             données d'un match (Match, Participant, PlayerRef, LiveGame)
 ranks.py              comparaison des rangs, LP, messages de montée / descente
 leaderboard.py        classement hebdomadaire : bornes de la semaine, tri
 goals.py              objectifs de rang : distance, progression, état, dates limites
@@ -50,7 +50,7 @@ embeds/               rendu Discord
   session.py          récap de session
   views.py            boutons Profil / Détails / DPM.LOL
   images.py           images (objets, champions, bannière de rang)
-  utils.py            couleurs, noms des files, session HTTP, version Data Dragon
+  utils.py            couleurs, noms des files, session HTTP, version et champions Data Dragon
 .github/workflows/    CI et déploiement
 .github/scripts/      annonce des mises à jour dans #github
 tools/apercus.py      captures des messages pour la doc (docs/images/)
@@ -65,7 +65,7 @@ Les images de `docs/images/` sont générées par le vrai code de rendu du bot, 
 python -m tools.apercus   # depuis la racine du dépôt ; Firefox et un accès réseau (icônes Data Dragon) requis
 ```
 
-Relance-le quand l'affichage d'un message change, et commite les images.
+Chaque capture existe en anglais (`images/x.png`, pour les pages anglaises et le README) et en français (`images/x.fr.png`, choisie automatiquement pour les pages françaises par mkdocs-static-i18n). Les pages font toujours référence à `images/x.png`. Relance-le quand l'affichage d'un message change, et commite les images.
 
 ## Ajouter une commande
 
@@ -73,7 +73,7 @@ Relance-le quand l'affichage d'un message change, et commite les images.
 2. Description et paramètres **en anglais**, entourés de `_()` (`from discord.app_commands import locale_str as _`), et leur traduction française dans `COMMAND_TEXTS_FR` (`i18n.py`). Un test échoue s'il en manque une.
 3. Les messages envoyés passent par `t(lang, "clé")` (voir ci-dessous), avec `lang = self.lang(interaction)`.
 4. Pour une commande réservée : `@app_commands.default_permissions(manage_guild=True)`. La version `$` vérifie la même permission.
-5. Ajoute son nom dans `tests/test_startup.py`, des tests dans `tests/`, et une ligne dans [commandes.md](commandes.md).
+5. Ajoute son nom dans `tests/test_startup.py`, des tests dans `tests/`, et une ligne dans [Commandes](commands.md) (pages anglaise et française).
 
 ## Textes et traductions
 
@@ -115,7 +115,7 @@ Les migrations s'appliquent toutes seules au démarrage. **Attention aux conflit
 
 | Table | Contenu |
 | --- | --- |
-| `tracked_players` | joueurs suivis par serveur : Riot ID, PUUID, dernier match, série, rang, LP, membre Discord lié |
+| `tracked_players` | joueurs suivis par serveur : Riot ID, PUUID, dernier match, série, rang, LP, membre Discord lié, dernière partie en cours annoncée |
 | `config` | salon d'alerte de chaque serveur |
 | `match_results` | résultat de chaque partie détectée (classement) |
 | `guild_settings` | langue de chaque serveur |
@@ -132,6 +132,8 @@ Les migrations s'appliquent toutes seules au démarrage. **Attention aux conflit
 
 Le site https://obitw.github.io/botdiff/ est généré par [MkDocs Material](https://squidfunk.github.io/mkdocs-material/) à partir du dossier `docs/` et de `mkdocs.yml`. Le workflow `.github/workflows/docs.yml` le vérifie sur chaque PR (`mkdocs build --strict`) et le publie sur la branche `gh-pages` à chaque merge sur `main`.
 
+Le site est bilingue avec [mkdocs-static-i18n](https://ultrabug.github.io/mkdocs-static-i18n/) : anglais par défaut (`page.md`), français sous `/fr/` (`page.fr.md`). Chaque page existe dans les deux langues : pense à mettre les deux à jour.
+
 Pour le voir en local :
 
 ```bash
@@ -139,4 +141,4 @@ pip install -r requirements-docs.txt
 mkdocs serve   # http://127.0.0.1:8000
 ```
 
-Une nouvelle page s'ajoute dans `docs/`, puis dans la section `nav` de `mkdocs.yml`.
+Une nouvelle page s'ajoute dans `docs/` (`page.md` et `page.fr.md`), puis dans la section `nav` de `mkdocs.yml`, avec son titre français dans `nav_translations`.

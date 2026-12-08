@@ -1,70 +1,70 @@
-# Installation et déploiement
+# Installation and deployment
 
-!!! info "Pas besoin d'héberger le bot pour l'utiliser"
-    Pour simplement utiliser BotDiff, [invitez le bot public](https://discord.com/oauth2/authorize?client_id=1483480810429485146&permissions=2147503104&integration_type=0&scope=bot+applications.commands) sur votre serveur. Cette page explique comment faire tourner **votre propre instance**.
+!!! info "You don't need to host the bot to use it"
+    To simply use BotDiff, [invite the public bot](https://discord.com/oauth2/authorize?client_id=1483480810429485146&permissions=2147503104&integration_type=0&scope=bot+applications.commands) to your server. This page explains how to run **your own instance**.
 
-## Prérequis
+## Requirements
 
-- Docker et Docker Compose ;
-- un bot Discord, créé sur le [portail développeur](https://discord.com/developers/applications) :
-  - scopes `bot` et `applications.commands` ;
-  - permissions `Send Messages`, `Embed Links`, `Use Application Commands` ;
-  - intent **Message Content** activé (*Bot → Privileged Gateway Intents*), pour les commandes `$`. Sans lui, le bot démarre quand même, mais seules les commandes slash marchent (un message le signale dans les logs) ;
-- une clé API Riot ([portail développeur Riot](https://developer.riotgames.com/)).
+- Docker and Docker Compose;
+- a Discord bot, created on the [developer portal](https://discord.com/developers/applications):
+  - scopes `bot` and `applications.commands`;
+  - permissions `Send Messages`, `Embed Links`, `Use Application Commands`;
+  - **Message Content** intent enabled (*Bot → Privileged Gateway Intents*), for `$` commands. Without it, the bot still starts, but only slash commands work (a message says so in the logs);
+- a Riot API key ([Riot developer portal](https://developer.riotgames.com/)).
 
-## Lancer le bot
+## Run the bot
 
 ```bash
 git clone git@github.com:obitw/botdiff.git
 cd botdiff
-cp .env.example .env   # puis renseigner DISCORD_TOKEN et RIOT_API_KEY
+cp .env.example .env   # then fill in DISCORD_TOKEN and RIOT_API_KEY
 docker compose up -d
 ```
 
-Ensuite, sur le serveur Discord : `/setup_channel` dans le salon des alertes, puis `/add` pour chaque joueur.
+Then, on the Discord server: `/setup_channel` in the alert channel, then `/add` for each player.
 
 ## Configuration (`.env`)
 
-| Variable | Défaut | Rôle |
+| Variable | Default | Purpose |
 | --- | --- | --- |
-| `DISCORD_TOKEN` | | Token du bot Discord |
-| `RIOT_API_KEY` | | Clé API Riot |
-| `RIOT_PLATFORM` | `euw1` | Serveur de jeu des joueurs suivis (`euw1`, `eun1`, `na1`, `kr`…) |
-| `RIOT_REGION` | déduite | Région de routage, déduite du serveur (`euw1` → `europe`) |
-| `RIOT_RATE_LIMITS` | `20:1,100:120` | Limites de débit de la clé (`requêtes:secondes`, séparées par des virgules) |
-| `BOTDIFF_DATA_DIR` | `/app/data` | Dossier de la base SQLite |
-| `BOTDIFF_TIMEZONE` | `Europe/Paris` | Fuseau des semaines du classement et de l'heure du récap du lundi |
-| `BACKUP_WEBHOOK` | | URL d'un webhook Discord pour les sauvegardes de la base (facultatif, voir plus bas) |
+| `DISCORD_TOKEN` | | Discord bot token |
+| `RIOT_API_KEY` | | Riot API key |
+| `RIOT_PLATFORM` | `euw1` | Game server of the tracked players (`euw1`, `eun1`, `na1`, `kr`…) |
+| `RIOT_REGION` | derived | Routing region, derived from the server (`euw1` → `europe`) |
+| `RIOT_RATE_LIMITS` | `20:1,100:120` | Key rate limits (`requests:seconds`, comma-separated) |
+| `BOTDIFF_DATA_DIR` | `/app/data` | Folder of the SQLite database |
+| `BOTDIFF_TIMEZONE` | `Europe/Paris` | Time zone for the leaderboard weeks and the Monday recap time |
+| `BACKUP_WEBHOOK` | | URL of a Discord webhook for database backups (optional, see below) |
 
 ## Docker
 
 ```bash
 docker compose logs -f                     # logs
-docker compose restart                     # redémarrer
-git pull && docker compose up -d --build   # mettre à jour à la main
+docker compose restart                     # restart
+git pull && docker compose up -d --build   # update by hand
 ```
 
-La base SQLite est dans le volume `botdiff_data`. Le bot tourne sous un utilisateur sans droits root et redémarre tout seul s'il plante (`restart: unless-stopped`).
+The SQLite database lives in the `botdiff_data` volume. The bot runs as a non-root user and restarts on its own if it crashes (`restart: unless-stopped`).
 
-## Sauvegardes de la base
+## Database backups
 
-Toute la mémoire du bot est dans un fichier SQLite (`botdiff.db`, volume `botdiff_data`) : joueurs suivis, liaisons Discord, salons, langue, historique du classement, objectifs. Pour ne pas la perdre (volume supprimé, panne du VPS, migration ratée), le bot l'envoie dans un **salon Discord privé** (#saves sur le serveur de dev) :
+All of the bot's memory is in one SQLite file (`botdiff.db`, `botdiff_data` volume): tracked players, Discord links, channels, language, leaderboard history, goals. So as not to lose it (deleted volume, VPS failure, failed migration), the bot sends it to a **private Discord channel** (#saves on the dev server):
 
-- **chaque nuit à 4 h**, et **à chaque démarrage** (donc après chaque déploiement) ;
-- copie cohérente (API de sauvegarde de SQLite, même pendant que le bot écrit), compressée : `botdiff-AAAA-MM-JJ-HHMM.db.gz` ;
-- avec un résumé : joueurs suivis, serveurs, objectifs en cours, parties enregistrées.
+- **every night at 4:00**, and **on every start** (so after every deployment);
+- consistent copy (SQLite backup API, even while the bot is writing), compressed: `botdiff-YYYY-MM-DD-HHMM.db.gz`;
+- with a summary: tracked players, servers, goals in progress, recorded games.
 
-Pour l'activer, ajoute dans le `.env` **du VPS** l'URL du webhook du salon, puis redémarre (`docker compose up -d`) :
+To enable it, add the channel's webhook URL to the `.env` **on the VPS**, then restart (`docker compose up -d`):
 
 ```
 BACKUP_WEBHOOK=https://discord.com/api/webhooks/...
 ```
 
-⚠️ Cette URL permet à n'importe qui de poster dans le salon : ne la mets jamais dans le dépôt (il est public). Le salon doit rester privé, car la base contient les identifiants Discord des membres et les comptes Riot suivis.
+⚠️ This URL lets anyone post in the channel: never put it in the repository (it's public). The channel must stay private, because the database contains members' Discord IDs and the tracked Riot accounts.
 
-### Restaurer une sauvegarde
+### Restore a backup
 
-Sur le VPS, dans le dossier du bot, après avoir téléchargé le fichier voulu depuis le salon :
+On the VPS, in the bot's folder, after downloading the file you want from the channel:
 
 ```bash
 gunzip botdiff-2026-12-03-0400.db.gz                            # → botdiff-2026-12-03-0400.db
@@ -73,54 +73,54 @@ docker cp botdiff-2026-12-03-0400.db "$(docker compose ps -aq botdiff)":/app/dat
 docker compose start botdiff
 ```
 
-Les droits du fichier sont remis en place au démarrage. Si la sauvegarde vient d'une version plus ancienne du bot, les migrations manquantes s'appliquent toutes seules. Avant de restaurer, garde une copie de la base actuelle : `docker cp "$(docker compose ps -aq botdiff)":/app/data/botdiff.db ./botdiff-avant-restauration.db`.
+File permissions are restored at startup. If the backup comes from an older version of the bot, the missing migrations apply on their own. Before restoring, keep a copy of the current database: `docker cp "$(docker compose ps -aq botdiff)":/app/data/botdiff.db ./botdiff-before-restore.db`.
 
-## Déploiement automatique (GitHub Actions)
+## Automatic deployment (GitHub Actions)
 
-Le workflow `.github/workflows/deploy.yml` :
+The `.github/workflows/deploy.yml` workflow:
 
-1. sur chaque **pull request** : lance `ruff` et `pytest` ;
-2. sur chaque **push sur `main`** (donc chaque merge) : lance les tests, puis, s'ils passent, se connecte en SSH au VPS pour faire `git pull` et `docker compose up -d --build` ;
-3. après un déploiement réussi : annonce les changements dans le salon **#github** (voir plus bas).
+1. on every **pull request**: runs `ruff` and `pytest`;
+2. on every **push to `main`** (so every merge): runs the tests, then, if they pass, connects to the VPS over SSH to run `git pull` and `docker compose up -d --build`;
+3. after a successful deployment: announces the changes in the **#github** channel (see below).
 
-On peut aussi relancer un déploiement à la main : onglet *Actions* → *CI / Déploiement* → *Run workflow*, ou `gh workflow run deploy.yml`. Ça redémarre le bot (utile après avoir changé un réglage sur le portail Discord), sans nouvelle annonce.
+You can also re-run a deployment by hand: *Actions* tab → *CI / Déploiement* → *Run workflow*, or `gh workflow run deploy.yml`. It restarts the bot (useful after changing a setting on the Discord portal), without a new announcement.
 
 ### Secrets
 
-À créer dans l'environnement GitHub `production` (*Settings → Environments*), ou avec `gh secret set <NOM> --env production` :
+To create in the GitHub `production` environment (*Settings → Environments*), or with `gh secret set <NAME> --env production`:
 
-| Secret | Contenu |
+| Secret | Content |
 | --- | --- |
-| `VPS_HOST` | IP ou domaine du VPS |
-| `VPS_USER` | utilisateur SSH (membre du groupe `docker`) |
-| `VPS_PORT` | port SSH (facultatif, `22` par défaut) |
-| `VPS_APP_DIR` | chemin du dépôt cloné sur le VPS |
-| `VPS_SSH_KEY` | clé privée dédiée au déploiement |
-| `VPS_KNOWN_HOSTS` | sortie de `ssh-keyscan -p <port> <host>`, lancée depuis ta machine |
-| `DISCORD_NEWS_WEBHOOK` | URL du webhook du salon #github (facultatif) |
+| `VPS_HOST` | IP or domain of the VPS |
+| `VPS_USER` | SSH user (member of the `docker` group) |
+| `VPS_PORT` | SSH port (optional, `22` by default) |
+| `VPS_APP_DIR` | path of the cloned repository on the VPS |
+| `VPS_SSH_KEY` | private key dedicated to deployment |
+| `VPS_KNOWN_HOSTS` | output of `ssh-keyscan -p <port> <host>`, run from your machine |
+| `DISCORD_NEWS_WEBHOOK` | URL of the #github channel webhook (optional) |
 
-### Annonces dans #github
+### Announcements in #github
 
-Après chaque déploiement, `.github/scripts/announce.py` poste dans #github la liste des changements déployés :
+After each deployment, `.github/scripts/announce.py` posts the list of deployed changes in #github:
 
-- le **titre de chaque pull request** mergée, avec son lien ;
-- ou le message du commit, pour un push direct sur `main`.
+- the **title of each merged pull request**, with its link;
+- or the commit message, for a direct push to `main`.
 
-Le préfixe du titre devient un emoji : `feat:` ✨, `fix:` 🐛, `perf:` ⚡, `refactor:` ♻️, `docs:` 📝, `test:` 🧪, `ci:` ⚙️, `chore:` 🔧. D'où l'intérêt de titres de PR clairs.
+The title prefix becomes an emoji: `feat:` ✨, `fix:` 🐛, `perf:` ⚡, `refactor:` ♻️, `docs:` 📝, `test:` 🧪, `ci:` ⚙️, `chore:` 🔧. Hence the point of clear PR titles.
 
-Pour créer le webhook : paramètres du salon → *Intégrations* → *Webhooks* → *Nouveau webhook* → *Copier l'URL*, puis `gh secret set DISCORD_NEWS_WEBHOOK --env production`. Sans ce secret, l'étape ne fait rien. Si l'envoi échoue, le déploiement reste réussi.
+To create the webhook: channel settings → *Integrations* → *Webhooks* → *New Webhook* → *Copy Webhook URL*, then `gh secret set DISCORD_NEWS_WEBHOOK --env production`. Without this secret, the step does nothing. If sending fails, the deployment is still successful.
 
-Pour tester le message sans rien envoyer :
+To test the message without sending anything:
 
 ```bash
-ANNOUNCE_DRY_RUN=1 GITHUB_REPOSITORY=obitw/botdiff python3 .github/scripts/announce.py <sha avant> <sha après>
+ANNOUNCE_DRY_RUN=1 GITHUB_REPOSITORY=obitw/botdiff python3 .github/scripts/announce.py <sha before> <sha after>
 ```
 
-## Branche `main` protégée
+## Protected `main` branch
 
-Sur `main` :
+On `main`:
 
-- on passe **par une pull request** (pas de push direct, sauf pour l'admin du dépôt) ;
-- le check **`tests`** doit passer avant de merger ;
-- **aucune approbation** n'est exigée : chaque collaborateur peut merger sa PR lui-même ;
-- force-push et suppression de `main` interdits.
+- changes go **through a pull request** (no direct push, except for the repository admin);
+- the **`tests`** check must pass before merging;
+- **no approval** is required: each collaborator can merge their own PR;
+- force-push and deletion of `main` are forbidden.

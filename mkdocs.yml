@@ -1,7 +1,7 @@
 site_name: BotDiff
 site_description: >-
-  Le bot Discord qui suit les parties League of Legends de vos amis : alertes de fin de
-  partie, rangs, tilts, récaps de session, classement de la semaine et objectifs de rang.
+  The Discord bot that follows your friends' League of Legends games: game alerts, ranks,
+  tilts, session recaps, weekly leaderboard and rank goals.
 site_url: https://obitw.github.io/botdiff/
 repo_url: https://github.com/obitw/botdiff
 repo_name: obitw/botdiff
@@ -9,7 +9,7 @@ edit_uri: edit/main/docs/
 
 theme:
   name: material
-  language: fr
+  language: en
   custom_dir: overrides
   logo: images/avatar.png
   favicon: images/avatar.png
@@ -20,16 +20,15 @@ theme:
       accent: amber
       toggle:
         icon: material/weather-sunny
-        name: Passer en mode clair
+        name: Switch to light mode
     - media: "(prefers-color-scheme: light)"
       scheme: default
       primary: indigo
       accent: amber
       toggle:
         icon: material/weather-night
-        name: Passer en mode sombre
+        name: Switch to dark mode
   features:
-    - navigation.instant
     - navigation.tracking
     - navigation.top
     - navigation.footer
@@ -37,14 +36,39 @@ theme:
     - search.highlight
     - content.code.copy
 
+plugins:
+  - search
+  # Anglais par défaut (page.md), français sous /fr/ (page.fr.md).
+  - i18n:
+      docs_structure: suffix
+      reconfigure_material: true
+      reconfigure_search: true
+      languages:
+        - locale: en
+          name: English
+          default: true
+          build: true
+        - locale: fr
+          name: Français
+          build: true
+          site_description: >-
+            Le bot Discord qui suit les parties League of Legends de vos amis : alertes de partie,
+            rangs, tilts, récaps de session, classement de la semaine et objectifs de rang.
+          nav_translations:
+            Home: Accueil
+            Commands: Commandes
+            How it works: Fonctionnement
+            Host the bot: Héberger le bot
+
 nav:
-  - Accueil: index.md
-  - Commandes: commandes.md
-  - Fonctionnement: fonctionnement.md
-  - Héberger le bot: installation.md
+  - Home: index.md
+  - Commands: commands.md
+  - How it works: how-it-works.md
+  - Host the bot: installation.md
 
 not_in_nav: |
-  developpement.md
+  development.md
+  development.fr.md
 
 markdown_extensions:
   - admonition

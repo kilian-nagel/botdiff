@@ -1,0 +1,178 @@
+# How it works
+
+What the bot does on its own, without anyone asking.
+
+## Game tracking
+
+Every **2 minutes**, the bot looks at the last 5 games of each tracked player (Riot Match-V5 API) and spots the ones it hasn't processed yet.
+
+- **First pass** after a player is added: it records the current state (last game, rank) **without alerting**.
+- If the bot was down for a long time, only the last 5 games of each player are caught up.
+- A server without an alert channel (`/setup_channel`) isn't tracked: no request is made for it.
+- An error on one player (account not found, API unavailable) doesn't stop the others from being processed.
+
+## Game started alert
+
+When a tracked player starts a game, the bot says so in the alert channel (Riot Spectator-V5 API, at the same pace as tracking: every 2 minutes). A sentence on top, then one line per tracked player in the game: champion, Solo/Duo rank and current streak from 3 games. The footer shows the queue and the start time.
+
+- If several tracked players are in **the same game**, there's only one alert. If they're on opposite teams, it says so (⚔️).
+- Each game is announced only once, even if the bot restarts while it's being played.
+- No alert for custom games, the practice tool and tutorials.
+- A game that has already started when the player is added (or when the bot starts) is announced too.
+
+![Game started alert](images/live.png){ width="560" }
+
+## End-of-game alert
+
+For each finished game, an alert is posted in the alert channel. The sentence above the cards depends on the result: "🏆 GG **Faker#T1**, another one in the bag!" after a win, "💀 **Faker#T1** lost. Jungle's fault, obviously." after a loss. If tracked players were on opposite teams, the sentence stays neutral. Remakes don't get an alert.
+
+If several tracked players were in **the same game**, there's only one message, with one card per player.
+
+Each card contains:
+
+- the champion and the result (🏆 Victory, 💀 Defeat), with the matching color;
+- in **Ranked Solo/Duo**: the LP gained or lost and the current rank (📈 **+21 LP** • Gold II (54 LP));
+- a current streak from 3 games (🔥 Win streak: 4, 🥶 Lose streak: 3);
+- the KDA, CS (and CS/min), damage and vision score;
+- an image with the items and summoner spells;
+- the queue and the duration.
+
+![End-of-game alert](images/alerte.png){ width="560" }
+
+Under the alert, buttons:
+
+- **👤 Profile**: shows the player's profile (like `/profile`);
+- **📊 Details**: table of the 10 players in the game (KDA, damage), tracked players in bold;
+- **DPM.LOL**: link to the player's page.
+
+The buttons keep working after the bot restarts.
+
+![Details button](images/details.png){ width="520" }
+
+## Ranks
+
+The Solo/Duo rank is only checked after a **Ranked Solo/Duo game**. When it changes, a message follows the alert:
+
+- 📈 rank up within the same tier (Gold II → Gold I);
+- 🏆 tier up (Gold I → Platinum IV), with an image banner;
+- 📉 rank down, 💀 tier down, with a few words of support.
+
+![Tier change](images/rang.png){ width="520" }
+
+LP are compared cumulatively, so a division up does count as a gain (Gold II 90 LP → Gold I 10 LP = +20 LP).
+
+## Tilt alert
+
+On the **4th loss in a row**, the bot posts a tilt alert ("someone take their keyboard away", "put the mouse down, go drink some water"…). Only once per streak: no new alert on the 5th, 6th…
+
+![Tilt alert](images/tilt.png){ width="560" }
+
+Remakes (under 4 minutes) are ignored: no alert, and they count neither for streaks nor for tilt.
+
+## Session recap
+
+When a player stops playing, the bot tells the story of their evening. A **session** is a run of games with less than **2 h** between the end of one and the start of the next. Two hours after the last game, the bot posts a recap, **even for a single game**:
+
+- a verdict, which depends on the **order** of wins and losses, not just the record:
+  - 🎯 a single game won ("one game, one win, bedtime"), 🚪 a single game lost;
+  - 🏆 only wins, 💀 only losses;
+  - 🛑 **should have stopped**: the wins − losses balance, positive at some point, dropped by at least 3 (2 W then 4 L: "should have stopped after 2 games");
+  - 🔄 **comeback**: the balance climbed back by at least 3 from its lowest point, ending positive (3 L then 4 W);
+  - 😎 positive record, 😐 even, 📉 negative;
+  - 🥵 an extra line from 8 games;
+- the number of games, wins and losses, and the sequence of results (✅✅❌❌❌❌);
+- the LP gained or lost in Ranked Solo/Duo, the time spent in game, the most played champion.
+
+![Session recap](images/session.png){ width="520" }
+
+Like the leaderboard, the recap only counts ranked and normal games: an ARAM doesn't extend a session. A session that ended more than 12 h ago (bot down overnight, for example) gets no recap, and neither do games played before the feature was set up.
+
+## Messages that change
+
+Messages that come back often have about a hundred phrasings each, in French and English, so you don't read the same sentence twice in a week. The tone is mocking, with memes and famous lines slipped into the messages:
+
+- the game started and end-of-game announcements (one player or several in the same game);
+- division and tier ups and downs;
+- the tilt alert;
+- the rank goal messages;
+- the session recap verdicts.
+
+The phrasing is **picked at random** for each message, excluding the most recent ones on the server (half of the list): two messages in a row are never identical, even for two different players. For example, two people who set their goal one after the other get two different comments, and in the daily check, two players in the same situation don't get the same sentence. The texts live in `messages/<language>/<situation>.txt`, one phrasing per line: to add one, just add a line (rules and list of situations in [messages/README.md](https://github.com/obitw/botdiff/blob/main/messages/README.md)). The draw is done by `VariantPicker` (`i18n.py`).
+
+## Weekly leaderboard
+
+The bot records the result of every detected game that counts for the leaderboard:
+
+- **counted**: Ranked Solo/Duo and Flex, normals (Draft, Blind, Quickplay, Swiftplay);
+- **not counted**: ARAM, Arena, special modes, remakes, `/test_alert`.
+
+`/leaderboard` shows two rankings (top 10): most games played, and most wins (ties broken by win rate).
+
+A week runs from **Monday 00:00 to Sunday 23:59**, in the `BOTDIFF_TIMEZONE` time zone (Paris by default). Every **Monday at 10:00**, the bot posts the past week's leaderboard in the alert channel, on servers where someone played.
+
+Only games detected by the bot count. Removing a player deletes their results.
+
+## Rank goals
+
+Anyone can set themselves a Solo/Duo rank to reach (`/goal`, action "Set my goal"), up to Master, with an optional deadline. You first need to link your account with `/link`.
+
+- **Distance**: computed in cumulative LP (one division = 100 LP). The number of wins left is estimated at about **20 LP per win**.
+- **Progress**: starts from the rank when the goal was set; for an unranked player, from their first ranked game.
+- **Daily check at 19:00** in the alert channel, without mentioning anyone: progress, LP gained or lost since the day before, countdown when the deadline is near. The tone changes with the situation: very close (less than a division), on track, still far, unranked, dropped below their starting rank, no ranked game for 3 days.
+- **After a ranked game**: the linked member is mentioned when they reach their goal, and once when they get within a division.
+- **Deadline passed**: the goal is announced as failed at the next check, then closed.
+
+## Accounts linked to Discord members
+
+A tracked account can be linked to a Discord member (`/link`, or `/add … member`). It's used to:
+
+- run `/history`, `/profile` or `/goal` without typing anything: the bot uses your account;
+- set yourself a rank goal (required);
+- show who's who in `/list`.
+
+The bot's messages mention members without notifying them, except the "goal reached" and "very close" alerts.
+
+## Language
+
+All the bot's messages (replies, errors, alerts, leaderboard, buttons) are in **French** by default. `/language` switches them to English (or back to French) for the whole server.
+
+The **slash command descriptions** follow each member's Discord language: French for a French Discord, English otherwise. Discord doesn't allow setting them per server.
+
+Command names (`/add`, `/history`…) are the same in both languages.
+
+## Riot API limits
+
+- Requests respect the key's rate limits (`RIOT_RATE_LIMITS`). If Riot still returns a 429 error, the bot waits for the requested delay (`Retry-After`).
+- A player tracked on several Discord servers is only queried once per cycle, and finished games are kept in cache.
+- Each cycle makes **2 requests per tracked player** (current game, last games), plus the details of finished games and the ranks. A player who has been in a game for more than 10 minutes can't have finished a new one: their last games aren't requested again (1 request instead of 2). During the first 10 minutes they still are, because Riot takes a few minutes to publish the previous game.
+- With a development key (100 requests per 2 minutes), beyond about forty players who aren't playing, the limiter spreads out the requests and alerts arrive a bit later.
+- The details of finished games are requested at the same time, not one after the other.
+- All tracked players must be on the same game server (`RIOT_PLATFORM`). A player from another server in the same region (EUNE with EUW, for example) will have their games detected, but not their rank nor the game started alert.
+- A **development** API key expires every 24 h. For permanent use, you need a personal or production key.
+
+## Command and event log
+
+On top of the regular logs, the bot writes one structured line per executed command and per notable event,
+on the `botdiff.audit` logger:
+
+```
+CMD {"cmd":"goal set","src":"slash","status":"ok","ms":412,"guild_id":1,"guild":"My server","user_id":42,"user":"Alice","options":{"rank":"GOLD"}}
+EVT {"type":"match_alert","match_id":"EUW1_123","guild_id":1,"players":"['Bob#EUW']"}
+```
+
+- `src`: `slash` or `prefix` (`$` commands).
+- Durations: `ms` is the total time seen by the user (from click to reply), `bot_ms` the processing by the bot (reply included), `discord_ms` the delay between the click and the bot receiving it (slash commands only).
+- `status`: `ok`, `user_error` (error explained to the user, `error` holds the message key) or `error` (bug, details are also in the `ERROR` logs).
+- Events: `match_alert` (game alert sent), `live_alert` (game started alert sent), `weekly_recap` (weekly leaderboard), `goal_reminder` (goal check), `session_recap` (session recap).
+
+Every minute, a `RIOT {json}` line sums up Riot API usage since the previous one:
+
+```
+RIOT {"window_s":60,"requests":42,"status":{"200":40,"404":2},"endpoints":{"match-v5 match":{"n":12,"errors":0,"avg_ms":180}},"app_limit":"20:1,100:120","app_count":"3:1,45:120","method":{},"limiter_wait_s":0.0,"retry_after_s":0,"rate_limited":{},"local_limits":"20:1,100:120"}
+```
+
+- `app_limit` / `app_count`: key quotas and usage returned by Riot (`X-App-Rate-Limit*` headers), per "requests:seconds" window.
+- `status`: response codes (`429`: quota exceeded, `401`/`403`: invalid or expired key, `0`: network error).
+- `limiter_wait_s`: time spent waiting for the local limiter, `rate_limited`: 429s by type (`application`, `method`, `service`).
+
+These lines are used to monitor the bot's activity (command history, errors, response times) from a monitoring tool.
